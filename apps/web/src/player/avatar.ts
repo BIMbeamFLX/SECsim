@@ -10,6 +10,13 @@ import {
 import { BUILDER_FILE, GIGI_FALLBACK_FILE, GIGI_FILE } from '../assets';
 import { CONFIG } from '../config';
 import { makeCastIllustration } from '../npc/castIllustration';
+import {
+  applySeatBend,
+  buildSeatPose,
+  type SeatBend,
+  type SeatPose,
+  type SeatPoseOptions,
+} from '../npc/seatPose';
 import { addDistanceCull, cullLod, isSimpleShown } from '../render/distanceCull';
 import { currentDetailTier } from '../render/screenLod';
 import { simplifyGeometry, triangleCount } from '../render/simplify';
@@ -97,14 +104,14 @@ export function createPlaceholderAvatar(): Avatar {
   };
 }
 
-/** Body stance of a character avatar: on foot, or seated on a vehicle. */
+/** Body stance of a character avatar: on foot, seated on a vehicle, or on a seat (sit). */
 export type AvatarStance = Stance;
 
 /** State of a character avatar for the debug API. */
 export interface AvatarInfo {
   /** Model name, or "placeholder" while it is not shown. */
   model: string;
-  /** Dominant clip: idle, walk, run or ride; "none" for the placeholder. */
+  /** Dominant clip: idle, walk, run, ride or seat; "none" for the placeholder. */
   clip: string;
   loaded: boolean;
   /** True once loading has failed; the placeholder then stays. */
@@ -147,13 +154,21 @@ export interface CharacterAvatar extends Avatar {
   readonly ready: Promise<boolean>;
   /**
    * 'ride' stops the locomotion clips and blends into a seated pose (soles on y = 0 of the
-   * object, hands forward); 'stand' returns to idle, walk and run. Harmless before loading.
+   * object, hands forward); 'kick' holds the idle pose standing on a kick's deck; 'stand'
+   * returns to idle, walk and run. Harmless before loading.
    */
   setPose(stance: AvatarStance, immediate?: boolean): void;
   /** Advance the animation only, for callers that place `object` themselves. */
   tick(dt: number, speed?: number): void;
   /** Extra head turn about the vertical axis, radians; positive turns towards +x. */
   setHeadYaw(yaw: number): void;
+  /**
+   * Sit on a seat: build the seated pose on the loaded skeleton (npc/seatPose.ts, in the frame
+   * of `object`, so place it first) and hold it, with a lifted tail written into the geometry
+   * until it stands up. Null if the figure cannot sit: not loaded yet, failed, or without leg
+   * joints. sit(null) stands up.
+   */
+  sit(seat: SeatPoseOptions | null): SeatPose | null;
   info(): AvatarInfo;
 }
 
@@ -180,6 +195,8 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
   const details: { mesh: Mesh; full: BufferGeometry; simple: BufferGeometry; distant?: BufferGeometry }[] = [];
   let simple = false;
   let distant = false;
+  /** Bends that put back the vertices a seated pose moved (a lifted tail). */
+  let unbend: SeatBend[] = [];
   let pendingWalkS = 0;
   let walkSpeed = 0;
   const lod = cullLod(root);
@@ -269,7 +286,8 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
     object: root,
     ready,
     update(dt: number, pose: AvatarPose): void {
-      const riding = stance === 'ride';
+      // On a vehicle the vehicle places the figure; a detached one follows the pose.
+      const riding = stance === 'ride' || stance === 'kick';
       if (!(riding && isAttached())) {
         root.position.set(pose.x, pose.y, pose.z);
         if (riding) root.rotation.y = pose.heading;
@@ -301,8 +319,31 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
       animator?.setHeadYaw(yaw);
     },
     setPose(next: AvatarStance, immediate = false): void {
-      stance = next === 'ride' ? 'ride' : 'stand';
+      stance = next === 'ride' || next === 'kick' ? next : 'stand';
       animator?.setStance(stance, immediate);
+    },
+    sit(seat: SeatPoseOptions | null): SeatPose | null {
+      const figure = model;
+      // The pose measures the standing geometry.
+      for (const bend of unbend) applySeatBend(bend);
+      unbend = [];
+      const pose =
+        seat && figure && animator
+          ? animator.withIdlePose(() => buildSeatPose(figure, seat))
+          : null;
+      if (!pose?.seated) {
+        if (stance === 'sit') {
+          stance = 'stand';
+          animator?.setStance('stand', true);
+        }
+        animator?.setSeat(null);
+        return null;
+      }
+      animator?.setSeat(pose.clip);
+      stance = 'sit';
+      animator?.setStance('sit', true);
+      unbend = pose.bends.map(applySeatBend);
+      return pose;
     },
     info(): AvatarInfo {
       const state = animator?.info();

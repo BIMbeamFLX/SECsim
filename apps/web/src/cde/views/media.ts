@@ -21,10 +21,10 @@ import { copyButton, coverage, download, mediaUrl, player, publicUrl } from './m
 
 const VOICE_RULE = 'voice: assets/audio/voice/<speaker>/<hash>.ogg, hash = first 12 hex of '
   + 'sha1(line text) · video: assets/video/<unit key>/<name>.webm · '
-  + 'below the public folder. The game does not play them yet.';
+  + 'below the public folder. The kick-off uses named recordings from the voice manifest.';
 
 const GROUP_LABEL: Record<StoryGroup, string> = {
-  intro: 'Intro', sunday: 'Sunday', monday: 'Monday', w1: 'Week 1', w2: 'Week 2',
+  intro: 'Intro', sunday: 'Sunday', monday: 'Monday', tuesday: 'Tuesday', wednesday: 'Wednesday', thursday: 'Thursday', friday: 'Friday', w1: 'Week 1', w2: 'Week 2',
   w3: 'Week 3', w4: 'Week 4', w5: 'Week 5', w6: 'Week 6', talks: 'Talks', other: 'Other',
 };
 

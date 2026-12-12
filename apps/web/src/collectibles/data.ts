@@ -36,7 +36,8 @@ export const COLLECTIBLES: readonly CollectibleDef[] = [
       'sits, the more friends it reaches.',
     url: 'https://meshtastic.org',
     linkLabel: 'meshtastic.org, the official open source project',
-    foundAt: 'Won at table tennis against Pablo. He says he let you win. He did not.',
+    // needs Pablo's release
+    foundAt: 'Won at table tennis against Pablo. The ball saw everything. It keeps the receipt.',
   },
   {
     id: 'bitcoin-node',

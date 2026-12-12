@@ -3,88 +3,16 @@
  * Mapsky is an invented cohort member, not based on a real person (Felix, 2026-11-26). He is the
  * best map person on the island and wrong about servers. The joke is his centralising, his
  * hyperfocus and his pitch-deck energy; the game never labels him. At most two Russian words
- * per scene, only nu, davai, konechno; no accent spelling. Gigi's lines are fiction and need his
- * release, as all his lines. Weeks 1 and 2 are "Maps": the name is never explained.
+ * per scene, only nu, davai, konechno; no accent spelling. Gigi's lines here are fiction and need
+ * his release, as all his lines outside his kick-off: each one, and each stage direction that puts
+ * him on stage, carries "// needs Gigi's release" right above its text and stays text, without a
+ * voice (CLAUDE.md "Gigi's release"; tests/gigi-release.test.ts). Weeks 1 and 2 are "Maps": the
+ * name is never explained.
  */
 import { STORY_DIR } from '../assets';
 import type { NpcDef } from '../npc/logic';
-
-/** The two talks, in the order they are offered. */
-export type TalkId = 'pitch' | 'money';
-export const TALK_ORDER: readonly TalkId[] = ['pitch', 'money'];
-
-/** Slide art, drawn as inline SVG by view.ts. */
-export type ArtId =
-  | 'title'
-  | 'apps'
-  | 'server'
-  | 'tam'
-  | 'data'
-  | 'revenue'
-  | 'pay'
-  | 'ask'
-  | 'crash'
-  | 'mesh'
-  | 'tablet'
-  | 'cantino'
-  | 'agloe'
-  | 'datum'
-  | 'tiles'
-  | 'gateway'
-  | 'osm'
-  | 'timechain'
-  | 'nostr'
-  | 'summary';
-
-/** Optional fact behind a slide, for the Builder notebook. */
-export interface Builder {
-  text: string;
-  confidence: 'high' | 'medium';
-}
-
-/** What the projector shows. */
-export interface Screen {
-  title: string;
-  sub?: string;
-  art: ArtId;
-  /** Replaces the slide's Builder note from this beat on. */
-  builder?: Builder;
-}
-
-/** One spoken line; speaker null is a stage direction. screen swaps the projector from here. */
-export interface LineBeat {
-  speaker: string | null;
-  text: string;
-  screen?: Screen;
-}
-
-/** A choice card: any answer works; autoPick answers itself after autoAfterS seconds. */
-export interface ChoiceBeat {
-  choice: {
-    prompt: string;
-    options: { label: string; beats: LineBeat[] }[];
-    autoAfterS: number;
-    autoPick: number;
-  };
-}
-
-export type Beat = LineBeat | ChoiceBeat;
-
-export interface SlideDef {
-  screen: Screen;
-  beats: Beat[];
-  builder?: Builder;
-}
-
-export interface TalkDef {
-  id: TalkId;
-  title: string;
-  /** Strip above the slide. */
-  card: string;
-  slides: SlideDef[];
-  /** The three best lines, shown on the skip card. */
-  best: LineBeat[];
-}
+import type { AudioCaption, LineBeat, Screen, TalkDef, TalkFooter } from './types';
+import pitchUrl from './wepeace-pitch.ogg?url';
 
 const M = 'Mapsky';
 const say = (speaker: string, text: string): LineBeat => ({ speaker, text });
@@ -92,17 +20,67 @@ const stage = (text: string, screen?: Screen): LineBeat =>
   screen ? { speaker: null, text, screen } : { speaker: null, text };
 
 /**
- * The pitch plays on Monday after the welcome match (quest 'pitch', week 1, day 'monday'), so
- * its card names no weekday (newcomer check 2). The W2 talk keeps its Tuesday card.
+ * The pitch was built for week 1's Monday and moved to week 2, before his talk, on 2026-12-09
+ * (no quest ends on it yet); its card names no weekday (newcomer check 2). The W2 talk keeps its
+ * Tuesday card. Both cards name the annex while he stands in the courtyard: DESIGN-QUESTIONS 31.
  */
 const PITCH_CARD = 'MAPS · THE PITCH · THE ANNEX';
 const TALK_CARD = 'MAPS · TUESDAY TALKS · THE ANNEX';
+/** His startup's deck footer, on both talks. */
+const FOOTER: TalkFooter = { brand: 'MAPSKY', note: 'CONFIDENTIAL · DO NOT FORK' };
 
-/** W1 Monday, after the welcome match: the business pitch. */
-const PITCH: TalkDef = {
+/**
+ * The recorded pitch as heard, its six takes in order (the script in docs/MAPSKY.md). Each
+ * caption starts in the pause before its take and runs to the next; tests/pitch-captions.test.ts
+ * holds the speech measured in the file.
+ */
+const PITCH_CAPTIONS: readonly AudioCaption[] = [
+  {
+    fromS: 0,
+    toS: 5.3,
+    speaker: M,
+    text: "There are 400 map apps. That's why we can't agree on anything.",
+  },
+  { fromS: 5.3, toS: 7.4, speaker: M, text: "With wepeace, there'll be one." },
+  { fromS: 7.4, toS: 10.7, speaker: M, text: 'wepeace. One app to bring peace to all.' },
+  {
+    fromS: 10.7,
+    toS: 17,
+    speaker: M,
+    text: 'Our business model? Cafés pay for a pin. Boats pay to find the cafés.',
+  },
+  {
+    fromS: 17,
+    toS: 22.4,
+    speaker: M,
+    text: 'Today, Funchal. Tomorrow, the courtyard. We are raising 21 million euros.',
+  },
+  {
+    fromS: 22.4,
+    toS: 28.3,
+    speaker: M,
+    text: 'The backup server is in the same room. One kettle switch. Very efficient.',
+  },
+];
+
+/** Week 2, before his talk: the business pitch. */
+export const PITCH: TalkDef = {
   id: 'pitch',
+  speaker: 'mapsky',
   title: 'wepeace. One map.',
   card: PITCH_CARD,
+  prompt: "E · Mapsky's pitch",
+  footer: FOOTER,
+  // The pitch he recorded (a Piper voice, docs/ASSETS.md), on the opening slide, with its script
+  // as captions. It ends before Gigi's line: Gigi's lines outside his own talk stay text
+  // (CLAUDE.md, "Gigi's release").
+  audio: import.meta.env.VITE_DEMO_END === 'w1' ? undefined : {
+    url: pitchUrl,
+    slide: 0,
+    speakers: ['mapsky'],
+    label: { play: 'Play the 30s pitch (R)', stop: 'Stop pitch (R)', retry: 'Retry pitch (R)' },
+    captions: PITCH_CAPTIONS,
+  },
   slides: [
     {
       screen: { title: 'wepeace. One map. For everyone. Forever.', sub: 'Pre-seed. Deck v47.', art: 'title' },
@@ -124,6 +102,7 @@ const PITCH: TalkDef = {
       beats: [
         say(M, 'Every map app shows a different café in the same place. A crime against coffee.'),
         say(M, 'World peace needs one map app. I made it. It is called wepeace.'),
+        // needs Gigi's release
         say('Gigi', 'Four hundred and one, after this talk.'),
       ],
     },
@@ -181,7 +160,8 @@ const PITCH: TalkDef = {
         say(M, 'Premium feature: the shortest route. Free users get the scenic route. Always.'),
         say('Franchovy', 'Your map says my kitchen is a car park. Your map has never eaten here.'),
         say(M, 'It was a car park in 2019. I have a source.'),
-        // The pitch plays on Monday before any grill: no day, no barbecue as a false lead.
+        // No day, no barbecue: the pitch moved from week 1's Monday to week 2, so neither may
+        // become a false lead.
         say('Franchovy', 'My source is a kitchen. Come eat. Verify it.'),
       ],
     },
@@ -235,6 +215,7 @@ const PITCH: TalkDef = {
         say(M, 'Web Mercator. EPSG 3857.'),
         say('FLX600', 'So your one true map makes Madeira look bigger than it is.'),
         say(M, 'Madeira deserves it. It is the only lie in the deck. I made it with love.'),
+        // needs Gigi's release
         say('Gigi', 'Last question. Can I run Mapsky on my own phone, without you?'),
         say(M, 'Why would you want a map without me? I am the best part.'),
         {
@@ -287,6 +268,7 @@ const PITCH: TalkDef = {
         },
         say('BrainOrb', 'Nobody. That is the feature you just pitched against.'),
         say(M, 'Understood. One central map, on every device. Still one map. Central in my heart.'),
+        // needs Gigi's release
         say('Gigi', 'Verdict. Funding: zero euros. Coffee: unlimited. Servers: twenty-one.'),
         say(M, 'Deck v48 tonight. One bigger server, further from the kettle. Still pre-seed.'),
       ],
@@ -305,15 +287,28 @@ const PITCH: TalkDef = {
   ],
 };
 
+/**
+ * The money talk's last beat, Gigi's act in his name: one source, tagged once, which the
+ * talk shows as its stage direction and the W2 phone game's group chat without the brackets
+ * (missions/page.ts).
+ */
+// needs Gigi's release
+export const GROUP_REMOVAL =
+  '(Gigi removes Mapsky from the group. The map stays up on Shadrach’s laptop.)';
+
 /** W2 Tuesday: the funny talk, "Maps and Money". */
-const MONEY: TalkDef = {
+export const MONEY: TalkDef = {
   id: 'money',
+  speaker: 'mapsky',
   title: 'X MARKS THE MONEY',
   card: TALK_CARD,
+  prompt: "E · Mapsky's talk: X Marks the Money",
+  footer: FOOTER,
   slides: [
     {
       screen: { title: 'X MARKS THE MONEY', sub: 'Maps and Money', art: 'tablet' },
       beats: [
+        // needs Gigi's release
         say('Gigi', 'Five minutes, Mapsky.'),
         say(M, 'Five minutes is 0.0000095 of a year. I will be efficient.'),
         say(M, 'The oldest surveys were not for travellers. They were for tax collectors.'),
@@ -425,6 +420,7 @@ const MONEY: TalkDef = {
               {
                 label: 'Gigi',
                 beats: [
+                  // needs Gigi's release
                   say('Gigi', 'Somebody here has a copy. Somebody always has a copy. Shadrach?'),
                 ],
               },
@@ -440,6 +436,7 @@ const MONEY: TalkDef = {
         }),
         say(M, 'Davai. Thank you. Temporary. Central is back tomorrow. Probably.'),
         say(M, 'As I was saying, centralised maps have no single point of failure.'),
+        // needs Gigi's release
         say('Gigi', "He said it while Shadrach's laptop holds the projector. I love this week."),
       ],
     },
@@ -511,10 +508,11 @@ const MONEY: TalkDef = {
         say(M, 'Conclusion: Mapsky. One central app for all of it.'),
         stage("(Long pause. Shadrach's laptop fan is the only sound.)"),
         say(M, 'Questions?'),
+        // needs Gigi's release
         say('Gigi', 'Who is hosting the answer?'),
         say(M, '...Shadrach.'),
         say(M, 'You can keep the copies. All pins still need my signature.'),
-        stage('(Gigi removes Mapsky from the group. The map stays up on Shadrach’s laptop.)'),
+        stage(GROUP_REMOVAL),
       ],
     },
   ],
@@ -524,8 +522,6 @@ const MONEY: TalkDef = {
     say(M, 'As I was saying, centralised maps have no single point of failure.'),
   ],
 };
-
-export const TALKS: Readonly<Record<TalkId, TalkDef>> = { pitch: PITCH, money: MONEY };
 
 /** Where a daily line belongs; most fire from systems that come later. */
 export const TRIGGERS = [
@@ -582,6 +578,7 @@ export const MAPSKY_LINES: readonly DailyLine[] = [
   }),
   line('d03', 'decentralised', 'Decentralised is fine. Every user decides alone, freely, to use my server.', 'talk', {
     by: null,
+    // needs Gigi's release
     text: '(Gigi writes it on the quotes board at number one.)',
   }),
   line('d04', 'toilet', "Toilet? Second floor, 4.2 m north of the stairs. Or 'ahead'. Ahead is less precise.", 'talk', {
@@ -668,6 +665,7 @@ export const MAPSKY_LINES: readonly DailyLine[] = [
   }),
   line('d30', 'bbq-friday', "Demo Day question: 'What if your server dies?' Unfair. It only died four times. This week.", 'talk', {
     by: null,
+    // needs Gigi's release
     text: '(Gigi raises a glass: "To uptime." Mapsky: "To the next four.")',
   }),
 ];
@@ -710,25 +708,3 @@ export const MAPSKY_NPC: NpcDef = {
   facing: -Math.PI / 2,
   lines: poolLines('before'),
 };
-
-/** UI strings of the talk overlay. */
-export const UI = {
-  prompts: {
-    pitch: "E · Mapsky's pitch",
-    money: "E · Mapsky's talk: X Marks the Money",
-  } satisfies Record<TalkId, string>,
-  keys: [
-    ['Space', 'next'],
-    ['← →', 'slides'],
-    ['1–3', 'choose'],
-    ['B', 'Builder note'],
-    ['S', 'skip'],
-    ['Esc', 'leave'],
-  ] as const,
-  builderLabel: 'Builder note (optional)',
-  confidence: { high: 'Confidence: high', medium: 'Confidence: medium' },
-  slide: 'Slide',
-  autoPick: 'Nobody answers? Someone will.',
-  skipTitle: 'Skipped. The three best lines:',
-  skipClose: 'Space · back to the courtyard',
-} as const;

@@ -1,16 +1,15 @@
 /**
- * The story director: runs the objective chain, plays beats and ride lines and moves the NPCs.
+ * The story director: runs the objective chain, plays beats and moves the NPCs.
  * Everything it touches comes in through ports, so the whole flow runs in node tests.
  */
 import type { GoalVerb } from '../ui/iconSlots';
-import { BEATS, GUARD, GUARD_LINES, ITEMS, OBJECTIVES, RIDE_LINES, STORY } from './data';
+import { BEATS, GUARD, GUARD_LINES, ITEMS, OBJECTIVES, STORY } from './data';
 import {
   type BeatDef,
   type ChainEvent,
   createGuardState,
   createObjectiveChain,
   doorOffset,
-  dueRideLines,
   type GroundPoint,
   lineSeconds,
   type ObjectiveChain,
@@ -18,7 +17,6 @@ import {
   type ObjectiveTarget,
   parseStoredObjective,
   respawnPoint,
-  type RideLine,
   type ShotSubject,
   stepGuard,
   stepsBetween,
@@ -67,21 +65,18 @@ export interface StoryPorts {
   load(): string | null;
   save(id: string): void;
   /**
-   * Optional: hand a ride line to the navigation's voice, which says it between Gigi's turn
-   * calls; false means "not now" and the line stays due. Without it the line is said at once.
+   * Optional: hand a leash line to the navigation's subtitle queue, where it waits its turn.
+   * Without it the line is said at once.
    */
-  rideVoice?(speaker: string, text: string): boolean;
-  /**
-   * Optional: hand a leash line to the same queue (the navigation's voice); false means it was
-   * dropped because Gigi just said as much. Without it the line is said at once.
-   */
-  guardVoice?(speaker: string, text: string): boolean;
+  guardVoice?(speaker: string, text: string): void;
   /** Optional: where "back on track" lands on the route, beforeM short of the goal. */
   respawnAt?(objectiveId: string, beforeM: number): (GroundPoint & { yaw: number }) | null;
   /** Optional: a beat action the game runs itself ("sleep", "wake"); unknown ones are ignored. */
   act?(action: string): void;
   /** Optional: put the player on foot here, the camera at this yaw; a reload at the flat. */
   placePlayer?(x: number, z: number, yaw: number): void;
+  /** Optional: set the sky's hour; a reload or a jump to a step with `hours`. */
+  setTime?(hours: number): void;
 }
 
 /** Player state per frame. */
@@ -98,11 +93,11 @@ export interface StoryState {
   objective: string | null;
   beat: string | null;
   flags: string[];
-  /** Metres travelled during the active objective. */
-  travelledM: number;
   gigiInTrailer: boolean;
   /** Subject the camera frames during a beat, or null while the player owns the view. */
   shot: ShotSubject | null;
+  /** The objective that follows the playing beat, or null (no beat, or none follows). */
+  next: string | null;
   /** Story day ("sunday", "monday"), or "" before the first dated objective. */
   day: string;
 }
@@ -119,6 +114,8 @@ export interface StoryObjective {
   z?: number;
   /** True while the taxi is the step (ObjectiveDef.taxi): the text names it, no way on foot. */
   byTaxi?: boolean;
+  /** 'beacon': someone leads the way (ObjectiveDef.guide): no route line, chevron or turns. */
+  guide?: 'beacon';
   /** What the player does there: the goal chip's icon (ObjectiveDef.verb). */
   verb?: GoalVerb;
 }
@@ -176,10 +173,11 @@ export interface StoryDirector {
   /** Start a later objective from outside (a cheat, a migrated week); false if refused. */
   jump(id: string): boolean;
   /**
-   * Call back each time an objective starts, right after its id is saved (one listener: the
-   * quest log). The listener must not move the story.
+   * Call back each time an objective starts, right after its id is saved; any number of
+   * listeners (the quest log, the parts of week 1), in the order they subscribed. Returns the
+   * unsubscribe. A listener must not move the story.
    */
-  onStart(listener: (id: string) => void): void;
+  onStart(listener: (id: string) => void): () => void;
   state(): StoryState;
 }
 
@@ -187,19 +185,13 @@ export interface StoryDirector {
 export interface StoryContent {
   objectives: readonly ObjectiveDef[];
   beats: readonly BeatDef[];
-  rideLines: readonly RideLine[];
 }
 
 const DEFAULT_CONTENT: StoryContent = {
   objectives: OBJECTIVES,
   beats: BEATS,
-  rideLines: RIDE_LINES,
 };
 const FLATMATES = ['brainorb', 'franchovy'] as const;
-/** Sides of the dinner table the flatmates take, radians from the door's normal. */
-const SEATS = [-Math.PI / 2, Math.PI / 2] as const;
-/** Steps longer than this between frames are teleports, not travel, metres. */
-const TELEPORT_M = 60;
 const DONE = 'done';
 
 /** Create the director; flatmates are placed at the flat's door right away. */
@@ -210,16 +202,11 @@ export function createStoryDirector(
   const chain = createObjectiveChain(content.objectives);
   const beats = new Map(content.beats.map((beat) => [beat.id, beat]));
   const flags = new Set<string>();
-  const played = new Set<string>();
   const player: StoryPlayer = { x: Number.NaN, z: Number.NaN, speed: 0, riding: false };
   let begun = false;
   let calmS = 0;
   let hintText: string | null = null;
   let hintS = 0;
-  let lineGapS = 0;
-  let travelledM = 0;
-  let lastX = Number.NaN;
-  let lastZ = Number.NaN;
   let beatT = 0;
   let gigiInTrailer = false;
   let beaconAt: GroundPoint | null = null;
@@ -231,7 +218,7 @@ export function createStoryDirector(
   const order = content.objectives.map((def) => def.id);
   let reachedIndex = -1;
   let day = '';
-  let started: ((id: string) => void) | null = null;
+  const listeners = new Set<(id: string) => void>();
   const defs = new Map(content.objectives.map((def) => [def.id, def]));
 
   placeFlatmates();
@@ -271,12 +258,16 @@ export function createStoryDirector(
     for (const event of events) {
       if (event.type === 'start') {
         const def = chain.active;
-        travelledM = 0;
         guard = createGuardState();
         lostAt = null;
         turnTo = null;
         reachedIndex = Math.max(reachedIndex, order.indexOf(event.id) - 1);
         if (def?.day !== undefined) day = def.day;
+        // Direct objective completion skips the brew panel. Use the same Friday schedule
+        // on the court and at the stage, whether the player arrived live or from a save.
+        if ((event.id === 'play-match' || event.id === 'demo-w1') && def?.hours !== undefined) {
+          ports.setTime?.(def.hours);
+        }
         // A step without a beat starts the next one at once: the old ring and label go first,
         // or "Lock-in" stays on the annex door after the brew (repair round 1).
         ports.beacon.hide();
@@ -284,7 +275,7 @@ export function createStoryDirector(
         beaconFor = null;
         ports.save(event.id);
         ports.suppressLabels(def?.target.kind === 'location' ? [def.target.nr] : []);
-        started?.(event.id);
+        for (const listener of [...listeners]) listener(event.id);
       } else if (event.type === 'reach') {
         reachedIndex = Math.max(reachedIndex, order.indexOf(event.id));
         lostAt = null;
@@ -306,28 +297,32 @@ export function createStoryDirector(
     handle(chain.start(id));
   }
 
-  /** A reload on Sunday evening: the player starts in front of the door, facing it. */
-  function resumeAt(id: string): void {
-    startAt(id);
+  /**
+   * A step started out of order (a reload, a jump): its sky hour, and the player where it
+   * starts: at its startAt, or in front of the flat's door, facing it.
+   */
+  function settle(id: string): void {
+    const def = defs.get(id);
+    if (def?.hours !== undefined) ports.setTime?.(def.hours);
     const door = ports.door.spot;
-    if (!defs.get(id)?.resumeAtDoor || !door) return;
-    const at = doorOffset(door, STORY.resumeFrontM);
-    ports.placePlayer?.(at.x, at.z, door.yaw);
-    for (const mate of FLATMATES) ports.npcs.setHidden(mate, false);
-    if (id !== 'catch-key') toTable();
+    if (def?.startAt) {
+      ports.placePlayer?.(def.startAt.x, def.startAt.z, def.startAt.yaw);
+    } else if (def?.resumeAtDoor && door) {
+      const at = doorOffset(door, STORY.resumeFrontM);
+      ports.placePlayer?.(at.x, at.z, door.yaw);
+    }
   }
 
-  /** The flatmates take their places at the dinner table. */
-  function toTable(): void {
-    const door = ports.door.spot;
-    if (!door) return;
-    const table = doorOffset(door, STORY.tableFrontM, STORY.tableSideM);
-    FLATMATES.forEach((id, i) => {
-      const yaw = door.yaw + SEATS[i];
-      const x = table.x + Math.sin(yaw) * STORY.tableSeatM;
-      const z = table.z + Math.cos(yaw) * STORY.tableSeatM;
-      ports.npcs.moveTo(id, x, z, Math.atan2(table.x - x, table.z - z));
-    });
+  /** A reload: the step starts where it starts; at the flat the flatmates are home. */
+  function resumeAt(id: string): void {
+    startAt(id);
+    settle(id);
+    showDoorHosts(id === 'catch-key');
+  }
+
+  /** Only the fob handover uses the street figures. Dinner has its own indoor cast. */
+  function showDoorHosts(visible: boolean): void {
+    for (const mate of FLATMATES) ports.npcs.setHidden(mate, !visible);
   }
 
   /** Distance from the player to the active objective's target, metres; NaN without one. */
@@ -354,15 +349,16 @@ export function createStoryDirector(
       ports.park?.();
     } else if (action === 'door-open') {
       ports.door.open();
-      for (const id of FLATMATES) ports.npcs.setHidden(id, false);
+      showDoorHosts(true);
     } else if (action === 'details-on') {
       ports.ui.setCompact(false, 0);
     } else if (action === 'to-table') {
-      toTable();
+      showDoorHosts(false);
     } else {
+      // An item shows its toast, and the game still hears the action (a part sets its flag).
       const item = ITEMS[action];
       if (item) ports.ui.toast(item.title, item.note, STORY.toastS, 'newItem');
-      else ports.act?.(action);
+      ports.act?.(action);
     }
   }
 
@@ -402,7 +398,7 @@ export function createStoryDirector(
     if (step.line) {
       const pool = GUARD_LINES[def.leash] ?? [];
       const line = pool[(guard.lines - 1) % Math.max(pool.length, 1)];
-      // One queue with Gigi's calls and banter: the leash waits its turn, never talks over him.
+      // The navigation's subtitle queue: the leash waits its turn, never talks over a line.
       if (line) {
         if (ports.guardVoice) ports.guardVoice(line.speaker, line.text);
         else say(line.speaker, line.text);
@@ -436,9 +432,8 @@ export function createStoryDirector(
   return {
     beginRide(withGigi = false): void {
       flags.clear();
-      played.clear();
       gigiInTrailer = withGigi;
-      for (const id of FLATMATES) ports.npcs.setHidden(id, true);
+      showDoorHosts(false);
       startAt('ride-to-flat');
     },
     beginPlay(): void {
@@ -466,31 +461,17 @@ export function createStoryDirector(
         const id = stored === null ? null : (STORY.resumeAs[stored] ?? stored);
         // The chain never ends empty: an old "done" resumes in free time.
         resumeAt(id === DONE ? STORY.last : (id ?? STORY.resumeDefault));
+        // The resume may have placed the player (its startAt, the flat door), but `at` is where
+        // he stood before. The step sees him from the next frame on: the spawn lies inside the
+        // cowork's reach and would end Monday's way to the cowork at once.
+        return;
       }
-      const step = Math.hypot(at.x - lastX, at.z - lastZ);
-      if (Number.isFinite(step) && step < TELEPORT_M) travelledM += step;
-      lastX = at.x;
-      lastZ = at.z;
-      lineGapS = Math.max(lineGapS - dt, 0);
       if (cinematic) return;
       sendGigiHome();
       const def = chain.active;
       if (chain.phase === 'active' && def) {
         const target = resolve(def.target);
         updateBeacon(def, target);
-        if (gigiInTrailer && at.riding && lineGapS <= 0 && target) {
-          const toTargetM = Math.hypot(at.x - target.x, at.z - target.z);
-          const due = dueRideLines(content.rideLines, def.id, played, { travelledM, toTargetM });
-          if (due.length > 0) {
-            const line = due[0];
-            const taken = ports.rideVoice ? ports.rideVoice(line.speaker, line.text) : true;
-            if (taken) {
-              played.add(line.id);
-              if (!ports.rideVoice) say(line.speaker, line.text);
-              lineGapS = STORY.rideLineGapS;
-            }
-          }
-        }
         if (muted) {
           // The leash starts over from where the player stands once the mute ends.
           guard = createGuardState();
@@ -512,10 +493,15 @@ export function createStoryDirector(
       const taxi = def.taxi && !player.riding && distanceM > def.taxi.beyondM;
       return { id: def.id, label: def.label, text: def.text, distanceM,
         x: target?.x, z: target?.z, ...(taxi ? { byTaxi: true } : {}),
+        ...(def.guide ? { guide: def.guide } : {}),
         ...(def.verb ? { verb: def.verb } : {}) };
     },
     upcoming(): StoryObjective | null {
-      const next = chain.next === null ? undefined : defs.get(chain.next);
+      const beat = chain.beat === null ? undefined : beats.get(chain.beat);
+      const held = beat?.chipHoldS !== undefined && beatT < beat.chipHoldS
+        ? content.objectives.find((def) => def.beat === beat.id && def.next === chain.next)
+        : undefined;
+      const next = held ?? (chain.next === null ? undefined : defs.get(chain.next));
       if (!next) return null;
       return { id: next.id, label: next.label, text: next.text, distanceM: Number.NaN,
         ...(next.verb ? { verb: next.verb } : {}) };
@@ -575,8 +561,7 @@ export function createStoryDirector(
       ports.beacon.hide();
       // What the skipped steps would have set, as a resume sets it: the flatmates are home,
       // nobody rides in the trailer, and it is the day of the last step that names one.
-      for (const mate of FLATMATES) ports.npcs.setHidden(mate, false);
-      if (id !== 'catch-key') toTable();
+      showDoorHosts(id === 'catch-key');
       if (gigiInTrailer) {
         gigiInTrailer = false;
         ports.dropPassenger();
@@ -585,10 +570,14 @@ export function createStoryDirector(
       }
       for (const def of content.objectives.slice(0, to + 1)) day = def.day ?? day;
       startAt(id);
+      settle(id);
       return true;
     },
-    onStart(listener: (id: string) => void): void {
-      started = listener;
+    onStart(listener: (id: string) => void): () => void {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
     state(): StoryState {
       return {
@@ -596,9 +585,9 @@ export function createStoryDirector(
         objective: chain.active?.id ?? null,
         beat: chain.beat,
         flags: [...flags],
-        travelledM,
         gigiInTrailer,
         shot,
+        next: chain.next,
         day,
       };
     },

@@ -494,9 +494,14 @@ function settingsPage(
     ),
   );
   const newGame = newGameRow(quests);
+  refreshers.push(newGame.refresh);
+  page.append(newGame.row);
+  // Null outside a dev build or VITE_CHEATS=1 (buildFlags.ts): testers never jump weeks.
   const cheats = cheatsSection(quests, cheatsHost);
-  refreshers.push(newGame.refresh, cheats.refresh);
-  page.append(newGame.row, cheats.section);
+  if (cheats) {
+    refreshers.push(cheats.refresh);
+    page.append(cheats.section);
+  }
   return { page, refresh: () => refreshers.forEach((refresh) => refresh()) };
 }
 

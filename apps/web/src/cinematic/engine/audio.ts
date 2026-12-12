@@ -17,6 +17,11 @@ const SFX_GAIN = 1.6;
 export const ISLAND_BPM = 92;
 /** Seconds of music scheduled ahead of the audio clock. */
 const MUSIC_AHEAD_S = 0.3;
+/**
+ * Look-ahead of the clock's ticks, seconds: longer than the world build's longest single task
+ * (about 4 s on an iGPU), so the riddle card keeps ticking through it.
+ */
+const CLOCK_AHEAD_S = 6;
 
 /**
  * Voice of the island beat on an eighth note (0..7 in a bar): a soft kick on the beats one
@@ -43,6 +48,12 @@ export interface Ambience {
    * scaled in gain; silent before unlock() or muted.
    */
   play(name: SfxName, options?: SfxOptions): void;
+  /**
+   * Tick once a second on the audio clock, the first tick in firstInS seconds (null: stop).
+   * Ticks are scheduled CLOCK_AHEAD_S ahead, so a stalled main thread does not bunch them; a
+   * clock already running keeps its beat. Stopping silences the ticks already scheduled.
+   */
+  setClock(firstInS: number | null): void;
   /** Start a music cue (null: none); the beds keep running under it. */
   setMusic(cue: MusicCue | null): void;
   /** Schedule one-off sounds such as gull calls. */
@@ -176,6 +187,11 @@ export function createAmbience(startMuted = false, shared?: SharedOutput): Ambie
   /** Pitch and level factors of the one-shot being scheduled (1 for everything else). */
   let pitch = 1;
   let level = 1;
+  /** Audio clock time of the clock's next tick (null: stopped) and the bus its ticks use. */
+  let tickAt: number | null = null;
+  let clockBus: GainNode | null = null;
+  /** Where blip and hiss play into; the master bus unless the clock schedules. */
+  let out: AudioNode | null = null;
 
   function apply(): void {
     if (!context || !master || !white || !brown) return;
@@ -223,7 +239,7 @@ export function createAmbience(startMuted = false, shared?: SharedOutput): Ambie
     if (toHz) osc.frequency.exponentialRampToValueAtTime(toHz * pitch, at + decay);
     const gain = context.createGain();
     env(gain, at, peak * SFX_GAIN * level, 0.004, decay);
-    osc.connect(gain).connect(master);
+    osc.connect(gain).connect(out ?? master);
     osc.start(at);
     osc.stop(at + decay + 0.05);
   }
@@ -240,7 +256,7 @@ export function createAmbience(startMuted = false, shared?: SharedOutput): Ambie
     if (toHz) filter.frequency.exponentialRampToValueAtTime(toHz * pitch, at + decay);
     const gain = context.createGain();
     env(gain, at, peak * SFX_GAIN * level, 0.003, decay);
-    source.connect(filter).connect(gain).connect(master);
+    source.connect(filter).connect(gain).connect(out ?? master);
     source.start(at, rng.range(0, 2));
     source.stop(at + decay + 0.05);
   }
@@ -263,14 +279,41 @@ export function createAmbience(startMuted = false, shared?: SharedOutput): Ambie
     }
   }
 
+  /** One clock tick at an audio clock time. */
+  function tick(at: number): void {
+    hiss('highpass', 2500, at, 0.18, 0.025);
+    blip('sine', 1900, at, 0.06, 0.03);
+  }
+
+  /** Schedule the clock's ticks that fall into the look-ahead window on its own bus. */
+  function scheduleClock(): void {
+    if (!context || !master || tickAt === null) return;
+    const now = context.currentTime;
+    // Ticks a stall longer than the look-ahead left behind are not played late.
+    while (tickAt < now) tickAt += 1;
+    if (muted) return;
+    if (!clockBus) {
+      clockBus = context.createGain();
+      clockBus.connect(master);
+    }
+    out = clockBus;
+    try {
+      while (tickAt < now + CLOCK_AHEAD_S) {
+        tick(tickAt);
+        tickAt += 1;
+      }
+    } finally {
+      out = null;
+    }
+  }
+
   /** The one-shot sounds of the intro, all procedural. */
   function oneShot(name: SfxName): void {
     if (!context) return;
     const t = context.currentTime + 0.005;
     switch (name) {
       case 'tick':
-        hiss('highpass', 2500, t, 0.18, 0.025);
-        blip('sine', 1900, t, 0.06, 0.03);
+        tick(t);
         break;
       case 'buzz':
         blip('square', 118, t, 0.05, 0.22);
@@ -455,6 +498,18 @@ export function createAmbience(startMuted = false, shared?: SharedOutput): Ambie
       wanted = name;
       apply();
     },
+    setClock(firstInS: number | null): void {
+      if (firstInS === null) {
+        if (tickAt === null) return;
+        tickAt = null;
+        clockBus?.disconnect();
+        clockBus = null;
+        return;
+      }
+      if (!context || tickAt !== null) return;
+      tickAt = context.currentTime + Math.max(firstInS, 0);
+      scheduleClock();
+    },
     setMusic(cue: MusicCue | null): void {
       if (cue === music) return;
       music = cue;
@@ -469,6 +524,7 @@ export function createAmbience(startMuted = false, shared?: SharedOutput): Ambie
     },
     update(dt: number): void {
       scheduleMusic();
+      scheduleClock();
       if (!context || wanted !== 'island' || muted) return;
       gullInS -= dt;
       if (gullInS > 0) return;
@@ -476,6 +532,9 @@ export function createAmbience(startMuted = false, shared?: SharedOutput): Ambie
       gullInS = rng.range(1.8, 5.5);
     },
     dispose(): void {
+      clockBus?.disconnect();
+      clockBus = null;
+      tickAt = null;
       for (const bed of beds.values()) bed.stop();
       beds.clear();
       if (context && own) void context.close().catch(() => undefined);

@@ -13,7 +13,7 @@ For: Felix and the cohort writing story and lore, and the agents that build the 
 CDE_PUBLIC=G:/Github/SECsim/apps/web/public corepack pnpm cde   # from the repo root or apps/web
 ```
 
-- Serves `cde.html` on port 5190; a busy port moves to the next free one. To pin a port, in
+- Serves `cde.html` on port 5190; a busy port fails explicitly. To pin a port, in
   `apps/web`: `corepack pnpm exec vite --config vite.cde.config.ts --port N --strictPort`.
 - `CDE_PUBLIC` points at the folder that holds `assets/`, `models/` and the baked worlds. It
   defaults to `apps/web/public`. A worktree lacks those git-ignored files: point it at the main
@@ -23,15 +23,17 @@ CDE_PUBLIC=G:/Github/SECsim/apps/web/public corepack pnpm cde   # from the repo 
 - The index is rebuilt at most every 2 s. GitHub data (`gh`) is fetched in the background and
   kept for 5 min (1 min after a failure), so the first index after a start may have none.
 
-## Hosted build
+## Private preview
 
-```bash
-corepack pnpm build                                        # the game, writes apps/web/dist
-CDE_PUBLIC=<public folder> corepack pnpm cde:build         # then the CDE, writes dist/cde
-node apps/web/scripts/serve-private.mjs apps/web/dist 8090 # game at /, CDE at /cde/
-```
+Run `pnpm cde:build` for a local snapshot in `.cde-preview/cde`. Keep it out of the
+game distribution. For an internal preview, put the game files and the snapshot
+beside each other under a separate private root. Never publish the CDE with the beta.
+The writable local dashboard is at `http://127.0.0.1:5190/cde.html?theme=local#/missions`.
+The Week 1 objectives run Sunday through Friday. The kick-off links to its slide art
+and matches the voice manifest, including the skip card. The room and stage list
+alternative lines together. Do not treat this list as a transcript of one playthrough.
+The generated voice table and the original kick-off script are locked in this editor.
 
-- Run `cde:build` after the game build: the game build empties `dist/`.
 - The build is read-only. It holds a snapshot: `cde/__cde/index.json` and the text of every
   listed document under `cde/__cde/file/<path>`. Lore source files are not copied.
 - Game files (models, worlds, fonts) load from `../`, the game build next to it.

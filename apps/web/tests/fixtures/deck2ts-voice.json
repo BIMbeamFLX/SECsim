@@ -1,0 +1,21 @@
+{
+ "about": "Made-up voice manifest of tests/deck2ts.test.ts (--voice): clip and text only",
+ "clips": [
+  {
+   "clip": "gigi-not-steal",
+   "text": "In short, you shall not steal."
+  },
+  {
+   "clip": "gigi-separation",
+   "text": "Bitcoin is about the separation of money and state."
+  },
+  {
+   "clip": "gigi-year-2140",
+   "text": "And that's why we know in the year approximately 2140, all 21 million Bitcoin will be mined."
+  },
+  {
+   "clip": "gigi-map-territory",
+   "text": "In Bitcoin, truly, the map is the territory."
+  }
+ ]
+}

@@ -212,9 +212,9 @@ export default defineConfig({
   base: './',
   publicDir: process.env.CDE_PUBLIC ?? 'public',
   plugins: [rapierWasmFile(), cdePlugin()],
-  server: { port: 5190, strictPort: false },
+  server: { host: '127.0.0.1', port: 5190, strictPort: true },
   build: {
-    outDir: 'dist/cde',
+    outDir: '../../.cde-preview/cde',
     emptyOutDir: true,
     copyPublicDir: false,
     target: 'es2022',

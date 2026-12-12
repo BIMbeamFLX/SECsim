@@ -1,8 +1,7 @@
 /**
- * The trailer for the game after the handover: hitched behind the ridden scooter, empty on the
- * Sunday arrival; with Gigi seated and pointing towards the goal once he rides along (Tuesday's
- * antenna run, docs/ARRIVAL-V3.md 6.5). Gigi's model loads only when he first sits in it. The
- * game calls update() once per frame.
+ * The trailer for the game after the handover: hitched behind the ridden scooter, and empty.
+ * The passenger seat (Gigi pointing towards the goal) is left over from a ride along that arrival
+ * v3 cut; no ride seats him, so his model never loads. The game calls update() once per frame.
  */
 import { type Object3D, Vector3 } from 'three';
 import { type CharacterAvatar, createGigiAvatar } from '../../../player/avatar';

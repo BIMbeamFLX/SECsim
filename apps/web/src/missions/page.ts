@@ -12,6 +12,7 @@ import { logbookModel } from '../quests/logbook';
 import { LOGBOOK } from '../quests/logbook.data';
 import { useLogbookArt } from '../quests/logbook-art';
 import { renderLogbook } from '../quests/logbook-view';
+import { GROUP_REMOVAL } from '../talks/mapsky.data';
 import type { Week } from '../world/expeditions/types';
 import type { InteriorEntrance } from '../interiors/doors';
 import './missions.css';
@@ -137,8 +138,8 @@ export function createMissions(
           field.replaceChildren(
             node('strong', 'Cowork · Group chat'),
             node('p', 'Mapsky: “You can keep the copies. All pins still need my signature.”'),
-            node('p', 'Gigi removed Mapsky from the group.'),
-            node('p', 'Shadrach’s laptop is still serving the map.'),
+            // Gigi's act, as the money talk ends: its one source is tagged there.
+            node('p', GROUP_REMOVAL.slice(1, -1)),
           );
         }
         back.focus({ preventScroll: true });

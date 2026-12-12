@@ -4,6 +4,7 @@
  * Open sea is skipped, cells inside the bay are cut out. Cells are split along the north-east
  * to south-west diagonal like the detailed terrain.
  */
+import type { Rect } from '../../heightfield';
 import type { BackdropGrid } from './format';
 import type { BackdropSurface, Bay } from './surface';
 
@@ -14,6 +15,15 @@ export const STRIDES = [1, 2, 4, 8, 16] as const;
 
 /** Distances from the bay up to which a tile keeps stride 1 and stride 2, metres. */
 export const LOD_RANGE = { fullM: 6000, halfM: 14000 } as const;
+/**
+ * Rectangles where the game plays a staged set off the bay (world/stage, the Câmara deck),
+ * filled before the backdrop builds. Tiles within FOCUS_MARGIN_M of one keep stride 1 on every
+ * tier, over the budget: the camera stands there at deck height, and a coarser tile would leave
+ * the hillside around it see-through (spike S, row 8).
+ */
+export const TILE_FOCI: Rect[] = [];
+/** Reach of a focus rectangle into the tiles around it, metres. */
+export const FOCUS_MARGIN_M = 150;
 const RANGE_SCALES = [2, 1.5, 1.25, 1, 0.8, 0.6, 0.45, 0.3, 0.15] as const;
 
 /** Stride per tile and the triangle count that results. */
@@ -84,12 +94,23 @@ function tileDistance(grid: BackdropGrid, bay: Bay | null, tx: number, tz: numbe
   return Math.hypot(dx, dz);
 }
 
+/** Whether (x, z) lies within marginM of a focus rectangle. */
+export function nearFocus(
+  x: number,
+  z: number,
+  marginM: number,
+  foci: readonly Rect[] = TILE_FOCI,
+): boolean {
+  return foci.some((r) =>
+    x > r[0] - marginM && x < r[2] + marginM && z > r[1] - marginM && z < r[3] + marginM);
+}
+
 /**
  * Choose a stride per tile: the widest detail ranges whose triangle count fits the budget,
  * first with full detail near the bay, then with half. If even the narrowest ranges do not fit,
  * it falls back to the finest single stride that does and refines the tiles nearest the bay
  * with what is left, so the terrain degrades step by step, not all at once (refine; without
- * it the single stride stays).
+ * it the single stride stays). Tiles near a focus (TILE_FOCI) get stride 1 on top.
  */
 export function planTiles(
   grid: BackdropGrid,
@@ -97,6 +118,7 @@ export function planTiles(
   bay: Bay | null,
   budget: number,
   refine = true,
+  foci: readonly Rect[] = TILE_FOCI,
 ): TilePlan {
   const tilesX = Math.ceil((grid.cols - 1) / TILE_CELLS);
   const tilesZ = Math.ceil((grid.rows - 1) / TILE_CELLS);
@@ -126,23 +148,38 @@ export function planTiles(
     }
     return { tilesX, tilesZ, strides, triangles };
   };
+  const span = TILE_CELLS * grid.cellM;
+  /** Stride 1 for the tiles around a focus, whatever the budget left them. */
+  const focus = (plan: TilePlan): TilePlan => {
+    for (let t = 0; t < count && foci.length > 0; t += 1) {
+      const minX = grid.x0 + (t % tilesX) * span;
+      const minZ = grid.z0 + Math.floor(t / tilesX) * span;
+      const near = foci.some((r) =>
+        r[0] - FOCUS_MARGIN_M < minX + span && r[2] + FOCUS_MARGIN_M > minX &&
+        r[1] - FOCUS_MARGIN_M < minZ + span && r[3] + FOCUS_MARGIN_M > minZ);
+      if (!near || plan.strides[t] === 1) continue;
+      plan.triangles += (cellsAt(1, t) - cellsAt(plan.strides[t], t)) * 2;
+      plan.strides[t] = 1;
+    }
+    return plan;
+  };
   for (const scale of RANGE_SCALES) {
     const plan = evaluate((distance) =>
       distance < LOD_RANGE.fullM * scale ? 1 : distance < LOD_RANGE.halfM * scale ? 2 : 4,
     );
-    if (plan.triangles <= budget) return plan;
+    if (plan.triangles <= budget) return focus(plan);
   }
   for (const scale of RANGE_SCALES) {
     const plan = evaluate((distance) => (distance < LOD_RANGE.fullM * scale ? 2 : 4));
-    if (plan.triangles <= budget) return plan;
+    if (plan.triangles <= budget) return focus(plan);
   }
   let plan = evaluate(() => 4);
-  if (plan.triangles <= budget) return plan;
+  if (plan.triangles <= budget) return focus(plan);
   for (const stride of [8, 16]) {
     plan = evaluate(() => stride);
     if (plan.triangles <= budget) break;
   }
-  if (!refine) return plan;
+  if (!refine) return focus(plan);
   // A coarser uniform stride leaves most of such a budget unused (a few triangles short of
   // stride 4, the terrain would drop to a quarter of them): spend the rest on the tiles
   // nearest the bay, one stride finer each, until the next one no longer fits.
@@ -156,7 +193,7 @@ export function planTiles(
     plan.strides[t] = finer;
     plan.triangles += more;
   }
-  return plan;
+  return focus(plan);
 }
 
 function strideOfTile(plan: TilePlan, tx: number, tz: number): number {

@@ -38,7 +38,7 @@ export const HANDOVER = {
 export interface ArrivalHandover {
   /** The ridden scooter and the player on it. */
   scooter: TowPose & { mounted: true };
-  /** The trailer behind it; nobody rides in it on Sunday (Gigi rides along on Tuesday). */
+  /** The trailer behind it, empty: since arrival v3 no ride seats anybody in it. */
   trailer: TrailerState & { passenger: 'gigi' | null };
   goal: { nr: number; x: number; y: number; z: number; label: string };
   hours: number;

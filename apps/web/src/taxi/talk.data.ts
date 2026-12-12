@@ -120,11 +120,15 @@ export const TALK = {
       { speaker: DRIVER, text: 'That sticker? My nephew. I thought it was a parking permit.' },
     ] as readonly TalkLine[],
   },
-  /** The yes. The player swapped on Sunday, so nobody says "you have zero". */
+  /**
+   * The yes. The player swapped on Sunday, so nobody says "you have zero". CONVINCE! runs on
+   * the first call, which may be any ride of week 1, so it names no place (PROPOSAL, W1 spec
+   * row 13).
+   */
   yes: [
     { speaker: DRIVER, text: 'Fine. Sats. Where to?' },
-    { speaker: YOU, text: 'The Lido. Gigi says half four.' },
-    { speaker: DRIVER, text: 'Then it is quarter to five. Get in.' },
+    { speaker: YOU, text: 'Where the pin says. I will point.' },
+    { speaker: DRIVER, text: 'Pointing is free. Waiting is not. Get in.' },
   ] as readonly TalkLine[],
 } as const;
 

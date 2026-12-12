@@ -5,9 +5,11 @@
  */
 import type { PerspectiveCamera, Scene } from 'three';
 import { createKit, type Kit } from '../cinematic/scenes/arrival/kit';
-import { type Beacon, createBeacon } from '../cinematic/scenes/arrival/props';
+import { type Beacon, createBeacon, plateStrength } from '../cinematic/scenes/arrival/props';
 import type { NpcSystem } from '../npc/system';
-import { createSightState, type SightPoint, type SightTest, stepSight } from '../render/sight';
+import type { AnchorLayer, AnchorTag } from '../ui/anchors';
+import { iconSvg } from '../ui/icons';
+import { BEACON_ICON } from '../ui/iconSlots';
 import type { WorldData } from '../world/format';
 import { setSuppressedMarkerLabels } from '../world/layers/markers';
 import { OBJECTIVES, SHOT, STORY } from './data';
@@ -38,6 +40,7 @@ export type { ShotPose } from './logic';
 
 /** What the story needs from the game. */
 export interface StoryOptions {
+  indoorLine?(by: string, text: string): boolean;
   scene: Scene;
   camera: PerspectiveCamera;
   hudContainer: HTMLElement;
@@ -57,20 +60,23 @@ export interface StoryOptions {
   storage?: Storage | null;
   /** Hand a story shot to the camera, or null to give the view back to the player. */
   guide?(pose: ShotPose | null): void;
-  /** Whether the static world blocks the line between two points; hides the goal label. */
-  sightBlocked?: SightTest;
-  /** True while the HUD is hidden: the goal label hides with the other world labels. */
+  /**
+   * The HUD's screen anchors: the goal plate is a 2D tag there, never hidden by a building
+   * (Felix, 2026-12-11). Without it (node tests) no plate shows.
+   */
+  anchors?: AnchorLayer;
+  /** True while the HUD is hidden: the goal plate hides with the other labels. */
   labelsHidden?(): boolean;
-  /** Hand ride lines to the navigation's voice (see StoryPorts.rideVoice). */
-  rideVoice?(speaker: string, text: string): boolean;
-  /** Leash lines into the same queue (see StoryPorts.guardVoice). */
-  guardVoice?(speaker: string, text: string): boolean;
+  /** Leash lines into the navigation's subtitle queue (see StoryPorts.guardVoice). */
+  guardVoice?(speaker: string, text: string): void;
   /** "Back on track" on the route (see StoryPorts.respawnAt). */
   respawnAt?(objectiveId: string, beforeM: number): (GroundPoint & { yaw: number }) | null;
   /** Beat actions the game runs itself, e.g. the sleep card (see StoryPorts.act). */
   act?(action: string): void;
   /** Put the player on foot at the flat after a reload (see StoryPorts.placePlayer). */
   placePlayer?(x: number, z: number, yaw: number): void;
+  /** Set the sky's hour for a reloaded or jumped-to step (see StoryPorts.setTime). */
+  setTime?(hours: number): void;
   /**
    * The step the quest log is at (src/quests, resumeId): an objective id, 'done' past the
    * story, null without a save. The director resumes from the later of this and its own save.
@@ -137,8 +143,11 @@ export interface Story {
   complete(id: string): boolean;
   /** Start a later objective from outside (the quest log is ahead); false if refused. */
   jump(id: string): boolean;
-  /** Call back each time an objective starts, right after its id is saved (the quest log). */
-  onStart(listener: (id: string) => void): void;
+  /**
+   * Call back each time an objective starts, right after its id is saved: the quest log and
+   * the parts of week 1, each with its own listener. Returns the unsubscribe.
+   */
+  onStart(listener: (id: string) => void): () => void;
   state(): StoryState;
   dispose(): void;
 }
@@ -196,14 +205,19 @@ export function createStory(options: StoryOptions): Story {
 
   let beacon: Beacon | null = null;
   let beaconKit: Kit | null = null;
-  let beaconSight = createSightState();
-  const plateAt: SightPoint = { x: 0, y: 0, z: 0 };
+  /** The shown beacon's column height and ring radius, metres. */
+  let beaconSize = { heightM: 0, ringM: 0 };
+  /** The goal plate: the ship's wheel and the goal's name, pinned to the edge when off screen. */
+  const plate: AnchorTag | null = options.anchors?.tag('anchor-goal', { edge: true }) ?? null;
+  /** The plate's point, moved each frame (no new object per frame). */
+  const platePoint = { x: 0, y: 0, z: 0 };
   let elapsed = 0;
   function hideBeacon(): void {
     beacon?.object.removeFromParent();
     beaconKit?.dispose();
     beacon = null;
     beaconKit = null;
+    plate?.set(null);
   }
 
   const ids = OBJECTIVES.map((def) => def.id);
@@ -228,7 +242,12 @@ export function createStory(options: StoryOptions): Story {
         return npc ? { x: npc.x, z: npc.z } : null;
       },
     },
-    ui: view,
+    ui: {
+      ...view,
+      say(by, text, seconds) {
+        if (!options.indoorLine?.(by, text)) view.say(by, text, seconds);
+      },
+    },
     arrivalOf: options.arrivalOf,
     spot: options.spot,
     dropPassenger: options.dropPassenger,
@@ -239,20 +258,24 @@ export function createStory(options: StoryOptions): Story {
         hideBeacon();
         beaconKit = createKit();
         const ground = options.heightAt(at.x, at.z);
-        beacon = createBeacon(beaconKit, def.label, def.beaconM, def.ringM,
+        beacon = createBeacon(beaconKit, def.beaconM, def.ringM,
           (x, z) => options.heightAt(at.x + x, at.z + z) - ground);
         beacon.object.position.set(at.x, ground, at.z);
-        beaconSight = createSightState();
+        beaconSize = { heightM: def.beaconM, ringM: def.ringM };
+        if (plate) {
+          plate.body.innerHTML = iconSvg(BEACON_ICON, { size: 's' });
+          plate.body.append(def.label);
+        }
         scene.add(beacon.object);
       },
       hide: hideBeacon,
     },
     suppressLabels: (nrs) => setSuppressedMarkerLabels(scene, nrs),
-    ...(options.rideVoice ? { rideVoice: options.rideVoice } : {}),
     ...(options.guardVoice ? { guardVoice: options.guardVoice } : {}),
     ...(options.respawnAt ? { respawnAt: options.respawnAt } : {}),
     ...(options.act ? { act: options.act } : {}),
     ...(options.placePlayer ? { placePlayer: options.placePlayer } : {}),
+    ...(options.setTime ? { setTime: options.setTime } : {}),
     load,
     save(id: string): void {
       try {
@@ -291,18 +314,21 @@ export function createStory(options: StoryOptions): Story {
       door.update(dt);
       if (beacon) {
         beacon.object.visible = !frame.hideWaypoint;
-        if (!beacon.object.visible) return;
+        if (!beacon.object.visible) {
+          plate?.set(null);
+          return;
+        }
         const { x, y, z } = beacon.object.position;
-        plateAt.x = x;
-        plateAt.y = y + beacon.plateHeightM;
-        plateAt.z = z;
-        // The goal label hides behind walls like every label: whole, and without flicker.
-        const blocked = options.sightBlocked?.(camera.position, plateAt) ?? false;
-        const sight = stepSight(beaconSight, blocked, dt);
-        beacon.update(
-          elapsed,
-          Math.hypot(camera.position.x - x, camera.position.z - z),
-          options.labelsHidden?.() ? 0 : sight,
+        const cameraM = Math.hypot(camera.position.x - x, camera.position.z - z);
+        beacon.update(elapsed, cameraM);
+        platePoint.x = x;
+        platePoint.y = y + beacon.plateHeightM;
+        platePoint.z = z;
+        plate?.set(
+          platePoint,
+          frame.cinematic || options.labelsHidden?.()
+            ? 0
+            : plateStrength(cameraM, Math.hypot(frame.x - x, frame.z - z), beaconSize),
         );
       }
     },
@@ -332,6 +358,7 @@ export function createStory(options: StoryOptions): Story {
       if (typeof window !== 'undefined') window.removeEventListener('keydown', onKeyDown);
       if (guiding) options.guide?.(null);
       hideBeacon();
+      plate?.remove();
       setSuppressedMarkerLabels(scene, []);
       door.dispose();
       view.dispose();

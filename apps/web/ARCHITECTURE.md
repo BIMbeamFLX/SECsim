@@ -539,6 +539,10 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
 
 ## Debug API (`window.__secsim`)
 
+Only in a dev build or one made with `VITE_CHEATS=1` (`installDebugApi` in `debug.ts` asks
+`cheatsEnabled()`, `src/buildFlags.ts`; compliance F14): it jumps weeks, ends quests and opens
+any talk, so a beta build has no `window.__secsim`.
+
 - `getState()`: player, fps, renderer totals, `hours`, `quality`, `activeLayers`, `camera`,
   `render = { tier, auto, renderScale, pixelRatio, gpu, gpuName, frameMs }` (see Automatic
   quality), and `layers[name] = { triangles, drawCalls, objects }` (main pass, visible and
@@ -549,6 +553,8 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
   `menu.close()`, `menu.state()`.
 - `layerInfo(name)`: objects of a layer with triangles and draw calls; `npcs()`, `avatar()`:
   state of the NPCs and of the player figure.
+- `seats.sit(id, seatId?)`, `stand(id)`, `seated(id)`, `move(id, x, z, facing?)`,
+  `kickoff(on?)`, `seats()`: sit and stand NPCs on the kick-off seats (see NPCs).
 - `scooter.mount()`, `scooter.dismount()`, `scooter.getState()`,
   `scooter.teleportTo(x, z, heading?)`, `scooter.drive(input | null)`: drive the scooter from a
   script; `scooter.trailer()`, `scooter.toggleTrailer()`: trailer pose, hitch and unhitch.
@@ -588,7 +594,8 @@ Shader helpers: `render/noise.glsl.ts` (hash, noise, fbm, triplanar), `render/sh
 - `?intro=1` forces the intro, `?intro=0` never plays it, `?introgate=0` skips its start screen,
   `?audio=0` starts it muted (and the theme stays off). `photo`, `layers`, `hud`, `world`,
   `time` and WebDriver skip it.
-- `?theme=local` plays the theme from the local copy only, never the Wavlake stream.
+- `?theme=local` plays the theme and the soundtrack from the local copies only, never the
+  Wavlake stream (tests, video renders: no play is counted).
 
 ## HUD and menu (`src/ui`)
 
@@ -813,7 +820,60 @@ hitch at up to 2 m/s instead of jumping, and a scooter nosing up to it is told t
 key is off while a
 cinematic or a minigame runs (`setKeysEnabled`). The scooter slides along walls it grazes,
 slips round posts and turns on the spot under reverse when its nose is held. A scooter nearer
-than the table edge gets E before the table tennis table does.
+than the table edge gets E before the table tennis table does, and one within mount reach
+before a taxi rank's sign (P still calls the taxi there). `parkOwn` parks the player's own
+scooter (the one towing the trailer, else the fleet scooter the player last got off, else the
+one from the airport) with its trailer and cargo, clear of the others; week 1's mornings park
+it at the flat door, so the scooters at the locations stay where they are.
+
+## NPCs (`src/npc`)
+
+`data.ts` holds the cast and the tunables (`NPC`); `system.ts` places each figure on free ground
+with a collider, name tag, bubble and dialog, turns body and head to a player nearby, and moves,
+hides or re-lines it for the story (`moveTo`, `home`, `setHidden`, `setLines`).
+
+Seats (Felix, 2026-12-09: the kick-off audience sits). `sit.ts` is the pure math. A `Seat` is
+data: its middle, its surface over the ground it is built on, front edge, body yaw (and the
+seat's own front if the body sits turned on it), look target, stand spot, optional table.
+`sitMode` picks how a figure takes it: a rig with legs sits, a body up to 0.7 m perches on the
+surface (SECrab), a floating body hovers 8 cm above it (BrainOrb), any other figure stands at
+the stand spot, also while its rig loads. `splitLook` gives the trunk 35 % of a look (at most
+0.35 rad) and the head the rest (at most 0.9 rad). `solveSeat` puts the hip joints a quarter
+thigh above the surface and each foot on the floor beneath it, slopes included: level thighs
+where the seat fits, the knees up on a low seat, the thighs dropping and then the toes pointing
+on a high one, the pelvis sliding to the front edge as the thighs drop; only beyond that do the
+feet hang. `seatPose.ts` builds the pose on the figure's own skeleton from its idle (the
+two-bone reach of `cinematic/scenes/cabin/sit.ts`): pelvis, lean, trunk turn, ankles, soles back
+to their standing angle, hands on a table or on the thighs, and a slow breath. Where the thighs
+would sink more than 4 cm into the seat (thick thighs, a seat the body sits turned on) the
+pelvis rises. Many figure files skin the hand well beyond the wrist, so on a table the pose
+places the hand's own vertices: levelled, their middle 12 cm in from the near edge, the lowest
+of those over the board just above the top (fur or a sleeve skinned to the hand, like
+FLX600's, may hang lower off the board). The animator holds the pose as stance `sit` with the
+idle's trunk and head motion added on top (the arms keep the pose, so resting hands stay put);
+`CharacterAvatar.sit(options | null)` builds it in the figure's frame. What a figure file skins
+to a thigh behind the hips (`tails.data.ts`, by NPC id) would swing with the thigh through the
+seat: the pose carries it with the pelvis instead. A tail (the fox) turns backwards and up about
+its root by the least angle that clears seat and floor. Cloth (Shadrach's coat and tail,
+FLX600's robe) drapes: right behind the thigh it still turns with it, and over 35 cm further
+back it goes over to moving with the pelvis, where what would hang in or under the seat falls
+straight back behind its back edge. Whatever then lies in or under the seat goes up onto its
+top or onto a 45° slope off its edges, so the cloth stretches there instead of tearing apart
+between thigh and pelvis; on the current figures it lies on the bench and over its front edge.
+The avatar writes the new vertex positions into the geometry while the figure sits and puts the
+old ones back when it stands up. Furniture behind the seat is not checked.
+
+`NpcSystem.sit(id, seat)` puts the root on the floor under the seat at the seat's yaw, fits the
+collider and the labels to the seated body and a second collider around the lower legs (floor to
+the top of the figure, so the player can neither walk through the shins nor step onto them),
+holds the body and eases the head to the look target; `stand(id)` stands it up at the stand
+spot; `seated(id)` tells the mode, surface, floor, thigh slope and whether the feet reach the
+floor. `moveTo` and `home` stand a seated figure up first. `list()` reports a seated NPC at its
+seat with the seat's id, also while it stands at the stand spot. `seats.data.ts` holds
+`KICKOFF_SEATS` by NPC id: the north benches' east halves of the courtyard's long tables, where
+the floor is high enough for the feet (the courtyard falls about 15 % to the south, each bench
+is level on its table's higher end); table A faces its board, table B sits turned round on its
+bench towards the aisle and Gigi. `seatsDebug.ts` is the debug entry.
 
 ## Objectives (`src/objectives`)
 
@@ -821,12 +881,15 @@ Data in `data.ts` (objectives, beats, ride lines, items); pure chain, beat and d
 `logic.ts`; `director.ts` runs the flow through ports (NPCs, HUD, beacon, door, labels,
 storage) and is tested in node; `index.ts` wires it into the game (`game.story`). Progress is
 kept in `localStorage` `secsim.story.v1`. The chain (docs/FIRST-HOUR.md): ride to the flat,
-move-in (the scooter stays parked), go to the cowork (P: taxi), "Beat Pablo once", Mapsky's
-pitch, the lock-in, free time. Free time has no next and no target, so the chip is never
-empty; an old `done` resumes there, and every objective after the ride resumes. Another
-system ends an objective with `game.story.complete(id)`: CATCH! ends `catch-key`, and the
-quest log's sync (see Quests) ends `play-match`, `hear-pitch` and `lock-in` from the shelf
-and the talk save, also after a reload. `jump(id)` starts a later objective from outside (the
+move-in (the scooter stays parked), then the rest of week 1 (`objectives/week1/*.data.ts`,
+docs/W1-DEMO-SPEC.md): walk to the cowork, Gigi's kick-off, the Walk, the barbecue and a
+taxi home. The heist runs Tuesday to Thursday. Friday brings the lock-in, the 13:00 match,
+Demo Day, the barbecue, two notes and the receipt. The beta ends here. In the full build, free
+time has no next and no target, so the chip is never empty; an old `done` resumes there, and
+every objective after the ride resumes. Another system ends an objective with
+`game.story.complete(id)`: CATCH! ends `catch-key`, and the quest log's sync (see Quests) ends
+`hear-kickoff`, `play-match`, `lock-in` and `demo-w1` from the talk save, the shelf and the
+show, also after a reload. `jump(id)` starts a later objective from outside (the
 quest log is ahead); it refuses unknown ids, before the start, in a beat and backwards. While
 an outing runs the frame is `muted`: the leash line, its camera turn and "back on track"
 stay silent and the beacon and route line hide, but reach and beats go on (an outing at the
@@ -863,7 +926,8 @@ settings; a test fails when a key is used but not listed.
 
 The director stays the engine of the active step; `index.ts` keeps both in step on the
 0.5 s beat of `syncStory` (`decide` is the pure part): a signal ends the director's active
-objective (collectible owned, talk seen or skipped), the log takes a step once the director
+objective (collectible owned, talk seen or skipped; a skipped talk only once its skip card has
+closed, so the next beat never plays under the card), the log takes a step once the director
 runs a later objective (never in a beat, so a reload inside a beat replays the step as
 before; the director calls back when an objective starts, `onStart`, so the log takes the
 step in the same tick as the story's own save), the show of the lock-in ends the Demo Day of
@@ -925,8 +989,9 @@ title. The map on the phone has no name ("Map"); "wepeace" is only the app of Ma
 ## Navigation (`src/navigation`)
 
 Felix, 2026-11-26: on the scooter in the Old Town the player got lost. The active objective
-gets a route along the real streets, a guide in the world, the next turn in the goal chip,
-and Gigi in the trailer calls the turns.
+gets a route along the real streets, a guide in the world and the next turn in the goal chip.
+Nobody calls the turns: Gigi's turn calls and banter from the trailer were cut on 2026-12-10
+(compliance F11).
 
 - `graph.ts`: every vertex of `roads.json` is a node (OSM ways meet in shared vertices, merged
   within 5 cm). Two modes with a cost factor per metre by highway kind (`KIND_COST`): `ride`
@@ -966,24 +1031,15 @@ and Gigi in the trailer calls the turns.
   `groundBelow` rays each). Both meshes stay in the scene with an empty draw range when off, so
   their programs link in the warm-up. The menu's Settings switch the line off
   (`secsim.nav.routeLine.v1`); the chevron stays.
-- `voice.ts` and `lines.data.ts`: every word (Felix edits there). Turn calls name a landmark at
-  the junction first (world places within 90 m, OSM features such as churches within 45 m),
-  else the street, else plainly; event lines for missed turns, the wrong way, reroutes and the
-  arrival (goal-specific first). Lines never repeat twice in a row and unused ones come first.
-  One queue for the subtitle box: calls (3) and events (2) cut what shows; story ride lines
-  (1.5) and banter (1) wait. A turn call lets a running exchange finish while the turn is more
-  than 45 m and 4 s away, then says the distance as it is then; an urgent call cuts the
-  exchange, and a cut question takes its answer along. Once Gigi's line shows the builder
-  answers within 1.5 s or not at all. Every route line carries
-  a check: a call, miss, wrong-way or recalc line about an old route is dropped, events go stale
-  after 3 s. A landmark is named at most twice a ride and not within three calls; a line with
-  `kinds` only fits those turns ("Left means left" after a missed left). Banter: every 20 to 30 s of riding an exchange,
-  Gigi first and the builder (`YOU`) answering, never twice on one ride, and only when no turn
-  call is due before it ends (time to the call at the recent peak speed, at least 9 m/s), and
-  only while the scooter really goes somewhere (forward, 14 m in the last 4 s). The stage of the banter grows with the rides done with Gigi
-  (`secsim.nav.rides.v1`, `VOICE.stageByRide`): the newbie gets a little less noob. Gigi talks
-  only from the trailer hitched behind the ridden scooter; on foot the guide stays and he is
-  quiet.
+- `voice.ts` and `lines.data.ts`: the chip's words (`CHIP_WORDS`, Felix edits there) and the
+  subtitle queue the story's leash lines go through (`storyLine`: priority 1.6, dropped after
+  6 s of waiting; a story beat that starts clears the queue). The navigator's turn, missed-turn,
+  wrong-way and arrival events only feed `state().events`: nobody says them. Gigi's turn calls,
+  event lines and ride banter, and the rides counter `secsim.nav.rides.v1`, were cut on
+  2026-12-10 (compliance F11): every line was invented in his voice, and since arrival v3 no ride
+  seats him. The queue keeps groups, urgent lines and refreshed text for an exchange a later
+  ride may bring (WRITING-GUIDE 9.3); each line Gigi gets then needs his release, tagged on its
+  own row (CLAUDE.md, "Gigi's release").
 - Props on the route: every new scooter route has its streets probed for props on the centre
   line (`PhysicsWorld.blockedAt`, a 0.5 m ball 0.65 m over the terrain every 2.5 m, none within
   2 m of a junction; cafe sets, parked vehicles, bins, stalls, walls and buildings count, the
@@ -992,10 +1048,8 @@ and Gigi in the trailer calls the turns.
   is planned again round it where it can.
 - `index.ts` wires it: the game passes the objective (`story.objective()` now carries `id` and
   `label`), the HUD chip gets the route length left, the next manoeuvre ("Left in 80 m") and a
-  needle that points along the route (`aim`, 25 m ahead). The story's own ride lines go through
-  the same queue (`rideVoice`); they wait while a turn is within 160 m or the trailer is
-  unhitched. Debug: `__secsim.nav.state()`, `nav.path(step)`,
-  `nav.routeLine(on?)`, `nav.rides(n)`.
+  needle that points along the route (`aim`, 25 m ahead). Debug (dev build or `VITE_CHEATS=1`):
+  `__secsim.nav.state()`, `nav.path(step)`, `nav.routeLine(on?)`.
 ### Week gates (`quests/gates.data.ts`, `quests/gates.ts`)
 
 `GATE_WEEK` names the first quest-log week of each side game (CLAUDE.md, "Week gates", Felix
@@ -1005,13 +1059,116 @@ game keeps it. Testers jump weeks from the Cheats section of the menu (`quests/c
 
 ## Talks (`src/talks`)
 
-Mapsky's slide talks (docs/MAPSKY.md). `mapsky.data.ts` holds the slides, beats, Builder notes
-and cards; `engine.ts` is the pure state (slide, beat, choices, skip card); `index.ts` runs E near
-Mapsky in the courtyard, the save and the quest signal (`pitch` in week 1 on Monday after the
-welcome match, `money` from week 2); `view.ts` draws a 16:9 slide card in the game's HUD style.
+The slide talks: Gigi's week 1 kick-off and Mapsky's two talks (docs/MAPSKY.md). `types.ts`
+holds the types; a `TalkDef` names its speaker (an NPC id), its E prompt, its footer and an
+optional recording (`TalkAudio`, which names everyone heard in it). `talks.data.ts` lists every
+talk in offer order (`kickoff`, `pitch`, `money`) and the overlay's words; each talk lives in its
+speaker's file. `gigi.data.ts` holds the
+kick-off: the locked Riga deck between `// deck:start` and `// deck:end` (ten slides, three
+choice cards, Gigi's lines verbatim cuts of his talk *Cryptography is Not Enough*, Baltic
+Honeybadger 2022, CC BY-SA 4.0, in his own recorded voice; the room's lines are new; the header, the title slide, the footer of every slide and the
+credits name it, and the deck text stays CC BY-SA 4.0), and `KICKOFF_STAGE`, the spot in front
+of the Demo Day screen, its E reach clear of the lock-in strip. `scripts/deck2ts.mjs` writes the
+block from the content team's locked deck, committed as `docs/talks/kickoff/deck-final.json`
+beside its signed-off filler list `fillers.json` (`node apps/web/scripts/deck2ts.mjs
+docs/talks/kickoff/deck-final.json apps/web/src/talks/gigi.data.ts`; tests/deck2ts.test.ts
+fails while the block differs from what that deck writes); it fails on a Gigi line that is neither
+a cut with its clip nor a short filler (only a deck with no cut may hold his words outside the
+talk, flagged `needsRelease`). Each Gigi line carries one tag in the comments above it
+(CLAUDE.md "Gigi's release", `tests/gigi-lines.ts`): `// cut: <clip id>` for his own words, cut
+from the Riga talk and voiced by that clip of his reading (`cut('<clip id>', '<text>')`);
+`// filler: Gigi checks it in the beta` for connective lines (at most 12, 2 in a row; text only,
+`fill('<text>')`); `// needs Gigi's release` stays for his words outside the talk and is no
+longer allowed beside cut lines. `tests/gigi-release.test.ts` holds every talk data file
+(`src/talks/*.data.ts`, a new one included) to these tags: each Gigi beat, and each stage
+direction that names him, carries exactly one; cuts and fillers stand only in the kick-off's
+block, every other Gigi beat carries his release tag and has no voice; no recording names him
+among its speakers, and every clip of his voice comes from his own reading (voice.json pins its
+URL and sha256). Outside the talks it reads every source file row by row: a row that names him
+as speaker (`who`, `by`, `speaker`), `say('Gigi', ...)` or `feed('Gigi', ...)`, his NPC's
+`lines` (one tag per line), and the words code says, signs or shows in his name (`SAID_AS_GIGI`:
+the Walk's turn calls that `walk.ts` says, the lock-in's cork board notes, all signed "Captain",
+forgeries too, and the captain's handover, the courtyard notices and their seal check, the
+workshop prompt, the group chat line) carry the release tag above them (above their object or
+their `text:` row). It reads a speaker only as his quoted name, so outside the talks no constant or
+variable may hold his name (`GIGI_NAMED`). FLX600's "FLX, no." never goes to him or to Pablo, whose
+released lines do not hold it (`FLX_NEAR_SKIP`). `tests/pablo-release.test.ts` holds Pablo's strings
+the same way across every source file, the talks and the kick-off included: each string said by him
+(a speaker, `by` or `who` field set to him or to a constant holding his name, `say('Pablo', ...)`, a
+"Pablo: ..." label, his NPC's `lines`) or naming him is, as a whole, a quote of his list in
+`docs/RELEASES.md` (its "..." stands for any text) or carries `// needs Pablo's release` above it;
+his bare name as a label is no line. `tests/talks.test.ts` holds the kick-off to the content team's
+caps on every path through its cards (240 s with each clip at its length, at most 4 Gigi lines in a
+row, at most 12 fillers and 2 in a row, the room says the white rabbit last).
+`mapsky.data.ts` holds his slides,
+daily lines and pools. `engine.ts` is the pure state (slide, beat, choices, skip card, the save
+`secsim.talks.v1`) and the offer: E offers the next talk of the nearest speaker within 2.5 m
+whose talk the game allows; a speaker with nothing left offers nothing. `gates.ts` says when the
+game allows a talk: the kick-off only while the story's objective is `hear-kickoff`, Mapsky's
+pitch and his talk once the quest log counts a week done (week 1 has no Mapsky talk). game.ts
+passes the objective and `weeksDone`, and blocks every offer during a story beat, with the menu
+open, on a bay outing and where the bench or a taxi rank sign takes E first. `index.ts` runs E
+near a visible speaker and the save, which the quest log reads (a quest that ends on
+`{ kind: 'talk', id }` counts the talk seen or skipped); `view.ts` draws a 16:9 slide card in
+the game's HUD style; `art.ts` draws each slide's SVG (pitch-deck style for Mapsky, notebook
+sketches for the kick-off) and keys painted pictures per talk (`SLIDE_ART`).
+`src/kickoff/stage.ts` stages the kick-off in the courtyard, by the annex wall:
+`stageKickoff(npcs, on)` puts Gigi at `KICKOFF_STAGE` and Jin and Pablo at the west heads of the
+long tables, standing and facing him (`KICKOFF_PLACES`, by `moveTo`), and seats the rest of the
+workshop cohort (`missions/bayOutings.ts` `COHORT`) on `KICKOFF_SEATS` (`npc/seats.data.ts`, by
+`NpcSystem.sit`; Felix, 2026-12-09: the cohort sits), every head turned to him; the aisle stays
+free for the player. Off gives back only the figures it still holds (a standing one where it put
+it, a seated one on its seat, shown): it stands each seated one up (`NpcSystem.stand`), then
+moves every one back where it stood before, with its facing and visibility. The week 1 hub
+(`src/week1/index.ts`) calls it from its first story listener, before the parts': on when
+`hear-kickoff` starts, off on every other start.
+`?talk=<id>` opens a talk on the first free frame, past `talks/gates.ts`, but only in a dev build
+or one made with `VITE_CHEATS=1` (`urlTalk` in `debug.ts`, compliance F14); a beta build ignores
+it. `?talk=1` stays the taxi's (`urlConvince`), under the same cheats gate.
 On the pitch's opening slide **R** plays the recorded 30 s pitch (`wepeace-pitch.ogg`, Piper
 voices, see docs/ASSETS.md); it hides the slide's written beats while it plays and stays silent,
-button hidden, under `?audio=0` or with the sound effects off (`TalksOptions.muted`).
+button hidden, under `?audio=0` or with the sound effects off (`TalksOptions.muted`). It is not
+a voice clip, so `?voice=0` leaves it on. It ends on Mapsky's last line: Gigi's "Four hundred
+and one." in a synthetic voice was cut out of it on 2026-12-09 and stays a text line on slide 2
+(docs/MAPSKY.md, docs/ASSETS.md), so every Gigi voice in the game is his own reading.
+
+Voice (`voice.ts`, `voice.data.ts`): a `LineBeat` may name a clip (`voice`, an id of
+`VOICE_CLIPS`), and the speaker's own recorded words play under the line, whose text is exactly
+the clip's words. Only Gigi has voice clips: cuts of his own reading of *Cryptography is Not
+Enough* (his release covers words of that talk only; no clone, no cloud service: docs/ASSETS.md,
+Voice clips). The table mirrors `tools/assets/voice.json`, 38 clips for the kick-off, and is
+written from it (`uv run python -m tools.assets.voice --pin`, or `--table` alone, between
+`// voice:start` and `// voice:end`); `tests/talks-voice-data.test.ts` ties table, manifest and
+talk lines together, and tests/test_assets_voice.py fails a table edited by hand.
+`tests/gigi-voice.test.ts` ties the clips to the tags: a kick-off line tagged `// cut: <id>`
+names the same id as its `voice`, every voiced Gigi line carries that tag, and once the deck
+holds a cut line each Gigi line is a cut or a filler; no other talk gives him a voice.
+`voice.ts` has no DOM: it picks the first of a clip's files the browser can play (below the asset
+base), plays one clip at a time and loads one clip ahead. A file that fails before it sounds (an
+error, a refused `play()`, or no sound within the clip's length plus `VOICE_GRACE_S`, 3 s: a held
+download fires no error) hands over to the clip's next playable file, once; when that one fails
+too, or a file fails after it sounded, the clip fails (`VoicePlayerOptions.onFailed`) and its
+line stays text. `index.ts` keeps one voice per talk
+system: a line's clip starts when its beat shows (choice answers included) and stops on the next
+beat, a choice card, the skip card, Esc or Leave, the talk's end or a hidden page; it never plays
+over the slide recording (starting either stops the other: `TalkView.stopAudio`,
+`TalkViewHandlers.onRecording`). `engine.ts` `nextVoice` walks the auto path (Space, every card
+by its auto pick) to the next voiced line, whose clip loads ahead and is let go when the talk
+closes. The talk stays player-paced: a clip that ends never moves it on. The skip card speaks
+too: it shows its lines at once, and its voiced lines play one after another, each once
+(`bestVoiceAt`; a clip that plays to its end or fails hands on, `VoicePlayerOptions.onEnded`
+and `onFailed`), the next one loaded ahead. Closing the card (Space, Enter, Esc, E or a click),
+a hidden page or the sound going off stops it, and a stopped clip hands on to nothing; R plays
+nothing there. Silent with
+the sound off (`muted`; a clip that plays stops on the next frame), under `?voice=0`
+(`voiceParam`), for a speaker whose `VOICE_ON` is false, and outside a browser (no `Audio`).
+Never under the menu: the frame loop skips `talks.update` there, so game.ts keeps the menu shut
+while a talk is open (`menuBlocked` has `talks.active`).
+While a clip really plays (its `play()` resolved) the subtitle box shows the speaker's tag
+(`VOICE_TAG`, "Gigi's own voice") opposite the name tab, on the skip card after the line that
+speaks (`TalkViewModel.bestSpeaking`); the line always shows as text. On the skip card every
+line whose clip may play carries its tag (`bestTags`), dimmed while it is silent, so the card
+does not move as the voice passes from line to line. The skip card hides the slide counter.
 
 ## Taxi (`src/taxi`)
 
@@ -1020,7 +1177,8 @@ tunables and lines, `logic.ts` the pure parts (destination list: the goal first,
 nearest first, home last; the save; the ride as a state machine), `model.ts` the taxi built in
 code (about 300 triangles, vertex colours, one geometry; the parked taxis at the two ranks are
 one InstancedMesh, each tilted to the ground under its wheels), `view.ts` the picker and the black of the cut. P anywhere or E at a rank
-sign (by the flat and the cowork) opens the picker; the taxi pulls up on the nearest taxi road
+sign (by the flat and the cowork; a scooter within mount reach keeps E) opens the picker;
+the taxi pulls up on the nearest taxi road
 within 40 m, the cut lasts 2.6 s (Space skips), the player steps out at the destination's
 arrival point facing it, the clock moves 15 minutes. No ride on the scooter, none before the
 flat. Places become known within 35 m of their arrival point (`secsim.taxi.v1`). Debug:
@@ -1032,11 +1190,11 @@ flat. Places become known within 35 m of their arrival point (`secsim.taxi.v1`).
   street-following needle. The Bay channel chip and feed show once the radio is won; the
   antenna game's card, guided run and keys wait for free time (after the lock-in), then its
   guided step takes the chip.
-- No route while the intro stages the scooter, and no "turn round" line in the first 1.5 s
-  after Gigi boards (`SETTLE_S`): the handover pose settles over a frame or two.
-- One subtitle queue: Gigi's turn calls, his banter, the story's ride lines (`rideVoice`) and the
-  guard's leash lines (`guardVoice`, priority 1.6, on foot too) all go through the navigation's
-  voice queue. A leash line is dropped when Gigi has just said "turn round" or "wrong way".
+- No route while the intro stages the scooter: the first one is planned from the pose the
+  player gets at the handover, so the chip never opens with "Turn around".
+- One subtitle queue: the guard's leash lines (`guardVoice`, priority 1.6, on foot too) go
+  through the navigation's voice queue. Gigi's turn calls, his banter and the story's ride lines
+  (`rideVoice`) that shared it were cut on 2026-12-10 (compliance F11).
 - The guard's leash keeps the straight line (a replan that avoids a U-turn on the spot makes
   the route longer without the player going anywhere). "Back on track" lands on the route 60 m
   short of the goal (`navigation.pointBefore`), facing along it; after it and after a taxi drop
@@ -1052,9 +1210,15 @@ Table tennis is a stylised canvas overlay over the dimmed world (`minigames/ping
 in front of a painted backdrop of the cowork courtyard (`minigames-pingpong-courtyard`, 2D art
 below the asset base; a CSS wall and floor until it loads);
 rules, ball and Pablo's play are pure and deterministic in `pingpong/logic.ts`. E within
-`TABLE_REACH_M` of the table opens the lobby; while it is open the world input idles. The first
+`TABLE_REACH_M` of the table opens the lobby; while it is open the world input idles. The
+table waits for the story (`allowed`, `story.passed('hear-kickoff')` in `game.ts`): before the
+kick-off has ended it shows no prompt, no how-to card and no lobby, so a match played on the
+way to the talk cannot hand out the radio and leave the welcome match nothing to win. The first
 serve of a match waits for the player's first input (`MatchState.waiting`), so nobody is served
-at while still reading; later serves come by themselves. Sounds are
+at while still reading; later serves come by themselves. The welcome match skips the lobby, so
+the board's rule line states its rule and the tech stack promise (`lobbyRule(true)`,
+`setWelcome` in the view) while it runs, and its intro lines play in turn (LGTM answers
+BrainOrb); rally comments that come up meanwhile are skipped, not queued. Sounds are
 procedural WebAudio (`minigames/audio.ts`). A first win adds the Meshtastic radio to the HUD
 shelf (`collectibles/shelf.ts`). Storage: `secsim.collectibles.v1`, `secsim.pingpong.v1`,
 `secsim.sfx.muted.v1`, every access guarded.
@@ -1091,19 +1255,97 @@ capture-phase key listener that swallows every key but modifier combinations, th
 the BBQ (`setTime(18.5)`). `tests/lockin.test.ts` searches every state breadth first and checks
 that each can still finish alone.
 
+Friday (docs/W1-DEMO-SPEC.md rows 22 to 26): on the first open the room drips its opening lines,
+one per heist item (`rooms/w1.heist.ts`: the fetched coffee, the adapters and the ticket, or a
+stand-in for each), the room's instruction pinned last from the first frame. An answer shows at
+once; opening lines still waiting drip in after it, or after the welcome back of a later open.
+The brew card offers "To the stage · 14:00" or "Stay a bit"; at `demo-w1` an
+unbrewed room goes straight to the show (`LockinOptions.demoDue`), and the crate's adapters give
+READY its own line. The show sets only the sky hour; the day is the story's. After a close E at
+the wall waits `REOPEN_S`, and after "To the BBQ" until the player has left the wall. The rest
+of Friday is the week 1 hub's part `src/week1/friday`: `bbq.ts` stages Zé, Pablo and Gigi at
+`COURTYARD_GRILL` while `bbq-friday` runs and puts back what it still holds afterwards; a player
+who starts it off its start (the show at the annex wall) is cut there, facing the grill, at
+18:30. E at Zé takes the skewer, 2 adds the side poncha; the beat's `friday-cut` takes the night
+to the flat door at 23:00. `notes.ts` opens the room `friday-bedroom` from the flat door and ends
+`bedside-notes` on the week 1 events (`seal-checked`, `notes-done`) or on "2 · Sleep on it" after
+30 s. The step takes LGTM's leash. The Old Town rank's E reaches the spot the cut lands at,
+but `game.ts` gives the taxi no E while `week1.prompt()` offers one, so the door wins there;
+`tests/friday.test.ts` and `tests/taxi.test.ts` cover it. `endcard/` is the end card of `week-end` (spec
+section 4): it opens by itself when the step starts, once (flag `end-card`), in the sleep card's
+look, and its rows read the wallet's save (`dayTally` summed Sunday to Friday) and the week 1
+flags. While open it holds every key (capture phase). Continue (E or Enter) ends the step, so
+week 1 counts in the quest log, then sets 09:00 and toasts "Week 2 begins."; Stay (Esc) closes
+it, and E at the flat door opens it again while the step runs. `week-end` has no leash: after
+Stay the night is the player's and the taxi runs. The card's door reaches `CARD_REACH_M` out, the
+messages' reach, which takes in the spot Stay leaves the player at; the Old Town rank's E reaches
+there too, and game.ts gives the taxi no E while the card's prompt shows. A build made with
+`VITE_DEMO_END=w1` (`buildFlags.ts`; `pnpm build:beta` sets it) ends the beta there: no Continue,
+Stay alone.
+`tests/endcard.test.ts` runs it over the real director and quest log.
+
 ## Music (`src/audio`)
 
-The game's theme, "WEBFIVEFOURTHREETWOONE" by Zazawowow (`theme.data.ts`: URLs, levels, fades,
-the radio). `theme.ts` is one player for the whole game, created in `main.ts` and shared by the
-intro and the game: an `<audio crossorigin="anonymous">` element streamed from Wavlake through
-the OP3 counter (the local copy below the asset base only when the stream fails or times out),
-into WebAudio (stream trim, low-pass, level, duck, music volume, a bus the intro's procedural
-sounds share). Nothing loads before the first key or click. Places claim the music by priority:
-the intro (`cinematic/score.ts`), the pause menu (quiet), the scooter radio. `radio.ts` is WEB5
-FM: on while riding, `V` toggles it (remembered), off air with a DJ line between plays (a new
-stream play counts for the artist), 20 s of quiet after the intro hands over on the scooter, no
-music on foot. Speech (story subtitles, NPC bubbles, fresh mesh feed lines) ducks it; mesh
-sounds dip it (they ask the mute switch just before playing); table tennis and the lock-in hold
-it down. Settings: Music on or off and its volume (`secsim.music.on.v1`,
-`secsim.music.volume.v1`), separate from the sound effects switch. Debug:
-`window.__secsimTheme.debug()`, `__secsim.intro.musicLog()`.
+The game's music is Zazawowow's catalogue on Wavlake, with the artist's consent: the theme
+"WEBFIVEFOURTHREETWOONE" (`theme.data.ts`: URLs, levels, fades, storage keys) and the
+soundtrack (`soundtrack.data.ts`: every on-air track, the theme first, with the cohort weeks
+and the night it plays in, written by `tools/assets/music.py` from `tools/assets/music.json`,
+the one source of the radio plan; held tracks never get there).
+`theme.ts` is one player for the whole game, created in `main.ts` and shared by the intro and
+the game. It has two decks in one WebAudio context: the theme deck always holds the theme (the
+intro, the pause menu, the radio's first opener), the station deck holds the radio's track (the
+theme too when a later ride opens with it or it comes back). Each deck is an
+`<audio crossorigin="anonymous">` element streamed from Wavlake through
+the OP3 counter (the local copy below the asset base only when the stream fails or times out,
+keeping the position), into stream trim (copy target minus source loudness), low-pass and
+level; both share the duck, the music volume and a bus the intro's procedural sounds use.
+Nothing loads before the first key or click. Places claim the music by priority: the intro
+(`cinematic/score.ts`), the pause menu (quiet, the theme deck), the scooter radio (the deck of
+its track); the other deck fades out and pauses after 2.5 s of silence, so a radio track waits
+under the menu instead of reloading.
+
+`radio.ts` is WEB5 FM: on while riding, `V` toggles it (remembered), `U` skips to the next track
+(shown on the station chip and in the Controls tab; the hint bar is full), 20 s of quiet after
+the intro hands over on the scooter, no music on foot. A skip dips the track on air out for 0.3
+s (`MUSIC_FADES.skipDip`), then the next one loads and fades in; more skips inside the dip only
+change the track that loads, so a track skipped over costs no stream play. Every ride opens with
+the theme: the session's first ride on the theme deck where the intro left it, every later fresh
+mount as a new play on the station deck; the theme on air, or just played, goes on instead (never
+the theme twice in a row), and a track the DJ line already named goes back into the bag. Then
+`rotation.ts` (rules in `radio.data.ts` `ROTATION`) plays a seeded shuffle bag over the other
+on-air tracks, limited to the week's playlist: by day every track whose weeks hold the week, at
+night only those marked for the night. The week is weeks done + 1 from the quest store (week 1
+until Friday night's end card, at most 6); night is when at least half the town's lamps burn
+(`lampsOn` of the daylight, the window of the street lights and the sky: solar 18:52 to 05:08).
+The game passes both in the radio frame (`radioWeek`, `radioNight`). A track that may not play
+now keeps its place in the bag for its hour, so no track plays twice in one bag, and while the
+playlist holds, every track of it plays once before any repeats; never one twice in a row. A
+change of week or of day and night keeps the bag: night tracks that already played by day wait
+for the next bag. The theme comes back after every fourth pick (`themeAfter`);
+a pair (`pairs`: Stacks or Shackles then 110) plays as one pick, its second track straight
+after the first and never alone, only while both are in the playlist, and the theme waits for
+it; a first that could not play goes back into the bag without its second, and a second that
+already played in this bag does not follow again; with 110 held the pair sleeps. Bag and position in `secsim.radio.rotation.v1` (a setting: a
+new game keeps it; a bag stored before the theme left it is shuffled anew). Each new track is a
+new stream play for the artist. Between two tracks the station is off air for 7 s: a DJ
+line from a roster character names the next track and its artist (`radio.data.ts`, general lines
+in turn, a track's own line when it comes up; every line says "next" before the title and reads
+within the 7 s). FLX600's lines live with his others in `npc/flx.data.ts`; while he is muted
+(`FLX, no.`, `?flx=0`) the game tells the radio he is silent, and the turn and his track line
+pass to the next speaker. The off air moment only counts down while the radio plays, so nothing
+loads for a player on foot. A track that cannot play (no stream, no copy) is skipped at once,
+without off air or DJ line, and goes back to the end of the bag, so a dead connection does not
+use the bag up; after three in a row the chip says "No signal" until the next ride. The chip
+shows only while riding: the title, Zazawowow and the track's Wavlake page; off air, while the
+line names the next track, the link names the one that just played ("Support ... on Wavlake").
+Speech (story subtitles, NPC bubbles, fresh mesh feed lines) ducks the music; mesh sounds dip it
+(they ask the mute switch just before playing); table tennis and the lock-in hold it down.
+Settings: Music on or off and its volume (`secsim.music.on.v1`, `secsim.music.volume.v1`),
+separate from the sound effects switch. While the music is off (or at volume 0, or muted by
+`?audio=0`) nothing loads: a deck keeps its track (status `waiting`) and loads it once the music
+is on again, so OP3 counts no play nobody hears; the radio holds still (no start, no skip, no off
+air) and its chip says the music is off. Switched in the menu, the chip says what changed once
+the menu closes: the music is off, or the track on air. Debug: `window.__secsimTheme.debug()`
+(with `station`), `__secsim.radio.state()` (with `played`, `week`, `night`, `playlist` and `picks`),
+`__secsim.radio.skipToEnd(leftS?)`, `__secsim.radio.next()`, `__secsim.setTime(h)` (night),
+`__secsim.intro.musicLog()`.

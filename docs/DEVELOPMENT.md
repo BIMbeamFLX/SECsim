@@ -1,12 +1,9 @@
-# SEC Simulator
+# SEC Simulator development
 
-Browser life simulator: six weeks of Sovereign Engineering on an open 3D Madeira.
-Teaching instead of violence. Final mission: a FIPS mesh across the whole island.
-
-**State 2026-11-20: first playable section.** Funchal bay (4.7 x 6.0 km, with Monte) is walkable
-on foot and by scooter. Built and shipped: real terrain, buildings, roads, harbour with boats and
-a pirate ship, plants, street props, two NPCs, day and night. No missions yet.
-This repo is the handover from a Claude chat session to Claude Code.
+Week 1 takes the player from a grey office to Friday night in Funchal. Start with
+the [playable route](W1-DEMO-SPEC.md), the [quick start](../README.md#run-from-source)
+or the [story and asset dashboard](CDE.md). The full game uses a 4.7 by 6.0 km
+playable bay and a separate airport scene for the intro.
 
 ## Getting started
 
@@ -48,6 +45,18 @@ uv run python -m tools.assets.credits --check
 # 6. 2D art: WebP from the accepted PNG masters in assets-incoming/2d (docs/ASSETS.md)
 uv run python -m tools.assets.art2d
 
+# 7. Music: the soundtrack's fallback copies from the Wavlake sources in
+#    assets-incoming/wavlake/ (ffmpeg on PATH, a few minutes; the game streams, see below)
+uv run python -m tools.assets.music
+uv run python -m tools.assets.music --check
+
+# 8. Gigi's voice: his reading, saved by hand (see below), cut into clips by tools/assets/voice.json
+uv run python -m tools.assets.voice                        # build the clips, equal to their pins
+uv run python -m tools.assets.voice --pin                  # after a change to the clips: pin
+uv run python -m tools.assets.voice --check                # verify the installed clips
+node apps/web/scripts/deck2ts.mjs docs/talks/kickoff/deck-final.json \
+  apps/web/src/talks/gigi.data.ts                          # the kick-off from its deck
+
 corepack pnpm dev                                          # http://localhost:5183
 ```
 
@@ -65,13 +74,60 @@ corepack pnpm dev                                          # http://localhost:51
 - **Step 5** writes the licence into every built GLB (`asset.copyright`), a copy of each prop
   with 512 px textures for the low tier, and the per-tier copies of the sky HDRIs.
   Run it again after every Blender build.
+- **Step 8, Gigi's voice.** Save his reading of "Cryptography is Not Enough" (CC BY-SA 4.0)
+  from his page https://dergigi.com/cryptography (the file
+  https://dergigi.com/assets/audio/cryptography-is-not-enough.ogg) as
+  `assets-incoming/gigi-riga/cryptography-is-not-enough.ogg`. `tools.assets.voice` checks its size
+  and sha256 against `tools/assets/voice.json`, cuts each clip at its pinned times with ffmpeg on
+  this machine and writes Opus and MP3 copies below `apps/web/public/assets/audio/voice/`; a
+  build must equal the pins. `--pin` writes gains, sizes and sums after a change to the clips,
+  and the game's table of them (`VOICE_CLIPS` in `apps/web/src/talks/voice.data.ts`; `--table`
+  writes only that), `--check` verifies the installed files (with no clips it has nothing to
+  check and needs no source). In a worktree without the inbox, add `--root <main checkout>`.
+  His recording goes to no cloud service and is never cloned: docs/ASSETS.md, Voice clips.
+- **A new kick-off deck.** The content team's deck JSON replaces the committed
+  `docs/talks/kickoff/deck-final.json` and goes in with `node apps/web/scripts/deck2ts.mjs
+  docs/talks/kickoff/deck-final.json apps/web/src/talks/gigi.data.ts`: it rewrites only the block
+  between `// deck:start` and `// deck:end`, tags each of Gigi's lines (a cut with its clip, or a
+  filler) and exits 1 on a line that breaks his release. `tests/deck2ts.test.ts` fails while the
+  block differs from what the committed deck writes. A changed clip goes in
+  first (voice.json, then `--pin`), then the deck, then `pnpm -r typecheck` and `pnpm test`.
+  Before both, `node apps/web/scripts/deck2ts.mjs <deck.json> --voice <their voice.json>` prints
+  the block and warns about every cut its clip words differently. The whole build, the release
+  rules, Gigi's beta check and how to withdraw his voice: docs/talks/kickoff.md.
 - The bake downloads height tiles (Terrarium, AWS) and OSM data (Overpass) into `.cache/`.
   The second run needs no network. The backdrop bake runs after the main bake (it reads the
   origin from `meta.json`); `--town` adds the settlement raster `backdrop-town.u8`.
 - Without a bake: `http://localhost:5183/?world=fixture` loads a small test world from the repo.
   Without assets the game falls back to generated textures and procedural models.
+- **Music.** The sources are the artist's files from Zazawowow's album feeds on Wavlake, kept in
+  `assets-incoming/wavlake/<release>/` (never shipped, never committed); the manifest
+  `tools/assets/music.json` pins their size and sha256. Step 7 builds only the copies that are
+  missing or differ from their pins (the theme stays byte-identical) and checks the rest. After
+  adding or changing a track run `--pin`: it builds, measures the loudness, writes the pins and
+  the game's `apps/web/src/audio/soundtrack.data.ts`; `--data` only rewrites that file. A
+  track with `"on_air": false` is held: no copy, not in the game, not in the credits. The copy
+  folders are hosted as they are, so step 7 and `--check` fail on any file there that no on-air
+  track names (a held track's old copy); `--prune` removes those files, and `--pin` does too.
+  A production build carries the same folders (Vite copies `public/` into `apps/web/dist/`), so
+  both fail on such a file in the build too; `--check --dist <build>` checks any other build the
+  same way. In a build they vet only those music folders, nothing else in it. The tool never
+  changes a build: build the app again (Vite empties `dist/` first) or delete it.
+  Without copies the game still plays every track from the stream; `?theme=local` plays only
+  copies.
 - Production build: `corepack pnpm build` writes `apps/web/dist/`. Rapier's WebAssembly ships
   as its own `.wasm` file (`apps/web/scripts/rapier-wasm.ts`).
+
+## Fast feedback
+
+Run `pnpm test:quick` for the release scans, recorded lines, deck, kick-off and ending.
+Append Vitest file filters for the feature in progress, for example
+`pnpm test:quick rental-stand anchors week1-lido`. Check the reported files: unmatched filters
+do not fail if another filter matches. For one exact suite, use
+`pnpm --filter @secsim/web exec vitest run tests/rental-stand.test.ts`.
+For pipeline edits, run the matching Python module, e.g. `uv run pytest tests/test_assets_music.py`.
+Keep full checks for integration and release. Import-based selection alone misses tests that
+read content from disk, generated data and outside assets.
 
 ## Playing and checking
 
@@ -83,18 +139,21 @@ corepack pnpm dev                                          # http://localhost:51
 - URL parameters: `?quality=low|medium|high`, `?time=14.4` (solar time in hours),
   `?layers=sky,terrain,sea` (only these layers), `?photo=x,y,z,lookX,lookY,lookZ[,fov]`
   (free camera), `?hud=0`, `?post=0` (no post-processing), `?world=fixture`,
-  `?intro=0|1` (skip or force the intro), `?debug=1` (FPS and altitude in the HUD).
+  `?intro=0|1` (skip or force the intro), `?debug=1` (FPS and altitude in the HUD),
+  `?voice=0` (silences the voice clips under the talks' lines; Mapsky's recorded pitch, R on its
+  first slide, is not a voice clip and still plays: docs/DESIGN-QUESTIONS.md, question 16).
 - In the game: `Esc` opens the menu (Controls, Settings, Credits & data sources) and pauses,
   `C` opens the credits, `H` shows or hides the key hints.
-- Intro: the opening cinematic (2:45, `docs/INTRO.md`) plays on the first visit, then never
+- Intro: the opening cinematic (6:40, `docs/INTRO.md`) plays on the first visit, then never
   again (`localStorage['secsim.intro.v1'] = 'seen'`). `?intro=1` forces it, `?intro=0` never
   plays it, `?introgate=0` starts without the "Press any key" screen, `?audio=0` starts muted.
   `Esc`, holding `Space` or "Skip intro" skips to the handover. The dev parameters `photo`,
   `layers`, `hud`, `world` and `time`, and browsers driven by WebDriver, skip it by default.
   Without `apps/web/public/world-airport/` the airport shots play as placeholders.
-- Debug API in the browser console, `window.__secsim`: `getState()` (position, fps, triangles and
-  draw calls, total and per layer), `teleport(nr)`, `teleportTo(x, z)`, `setTime(h)`,
-  `setQuality(tier)`, `setView({ yaw, pitch, distance })`,
+- Debug API in the browser console, `window.__secsim`, only in a dev build or one made with
+  `VITE_CHEATS=1` (a beta build has none; `?talk=<id>` needs the same): `getState()` (position,
+  fps, triangles and draw calls, total and per layer), `teleport(nr)`, `teleportTo(x, z)`,
+  `setTime(h)`, `setQuality(tier)`, `setView({ yaw, pitch, distance })`,
   `photo({ x, y, z, lookX, lookY, lookZ, fov })`, `photo(null)`, `hideHud(true)`,
   `menu.{open, close, state}`,
   `layerInfo(name)`, `npcs()`, `avatar()` and `scooter.{mount, dismount, getState, teleportTo,
@@ -114,18 +173,32 @@ corepack pnpm dev                                          # http://localhost:51
 The playtest build is self-hosted (Felix, 2026-11-26: on our own box, tried locally first, no
 login). `apps/web/scripts/serve-private.mjs` serves a built `dist/` with the right types for
 `.wasm` and `.glb`, gzip for text, long caching for the hashed app chunks in `_app/` and `noindex`.
+`build:beta` is `vite build --mode beta`, which sets `VITE_DEMO_END=w1` (`vite.config.ts`): the
+end card offers no week 2, which is not cleared for the beta (compliance F08, F18). A plain
+`build` keeps Continue.
 
 ```bash
-corepack pnpm --filter @secsim/web build           # writes apps/web/dist (about 470 MB)
-node apps/web/scripts/serve-private.mjs apps/web/dist 8090
+corepack pnpm --filter @secsim/web build:beta      # writes apps/web/dist (about 470 MB)
+uv run python -m tools.assets.music --check        # no held track's copy in its music folders
+node apps/web/scripts/serve-private.mjs apps/web/dist 5377
 ```
 
-It binds to 127.0.0.1 by default and serves without a login. Setting `SECSIM_USER` and
+For a Windows playtest, put `apps/web/scripts/Play-W1.cmd` and `serve-private.mjs`
+beside the built `dist` folder. Run the launcher and open the printed local URL.
+It starts on port 5378 and retries through 5388 if needed. A different port has
+its own browser saves. The explicit server command above keeps its requested port.
+
+The server binds to 127.0.0.1 by default and serves without a login. Setting `SECSIM_USER` and
 `SECSIM_PASS` (at least 12 characters) turns on a login; Basic Auth sends it in clear, so put TLS
 in front then, for example `tailscale serve` on the box.
 
-The dev dashboard (CDE) can ride along: `corepack pnpm cde:build` after the game build adds a
-read-only copy at `/cde/` (`docs/CDE.md`).
+Build only from a tip with the cut pitch: `git ls-tree HEAD apps/web/src/talks/wepeace-pitch.ogg`
+must show blob 4975976 (cut in 94fff8c), never e9a2bc2, which 15 branch tips still carry on
+2026-12-11, `main`, `feature/ci` and the main checkout's `feature/campaign-cast-and-levada` among
+them (`docs/DESIGN-QUESTIONS.md`, question 20). Run the music check on every build before serving
+or uploading it, wherever it sits: `--dist <build>` (in a worktree `--root <main checkout> --dist
+apps/web/dist`). The check reads only the build's music folders, so it never sees the pitch. A
+build that fails is built again or deleted, never served.
 
 ## What is here
 
@@ -146,7 +219,6 @@ read-only copy at `/cde/` (`docs/CDE.md`).
 | `tools/assets/` | Fetches CC0 assets, derives tier sizes, post-processes GLBs, writes the credits | Runs, tested |
 | `tools/blender/` | Builds props and plants from the downloaded sources (Blender 5.1) | Runs |
 | `apps/web/` | Three.js client: terrain, backdrop, sea, harbour, buildings, roads, vegetation, props, sky, physics, scooter, NPCs | Runs on desktop, no phone test |
-| `docs/CDE.md`, `apps/web/src/cde/` | Dev dashboard: map, missions, NPCs, assets, lore, media, open points, structure (`corepack pnpm cde`) | Runs, dev only |
 | `apps/web/public/models/` | Scooter and character files (committed), see `CREDITS.md` there | Scooter licence: page URL still missing |
 | `tools/mood.py` | Builds the moodsheet artboards and is the source of the JSON data | Ran in the cloud sandbox |
 
@@ -157,9 +229,9 @@ Branch `feat/walkable-bay`. The playable snapshot runs on http://localhost:5231
 
 Round 21 (2026-11-26) brought navigation on rides (`apps/web/ARCHITECTURE.md`, Navigation):
 a route along the real streets (A*, scooter or foot, one-way streets from the next bake on), a
-floating chevron and a route line (switch in Settings), "Left in 80 m" in the goal chip, and
-Gigi calling the turns from the trailer with ride banter in between; every word in
-`apps/web/src/navigation/lines.data.ts`.
+floating chevron and a route line (switch in Settings) and "Left in 80 m" in the goal chip;
+the chip's words are in `apps/web/src/navigation/lines.data.ts`. Gigi's turn calls and ride
+banter from that round were cut on 2026-12-10 (compliance F11): nobody calls the turns now.
 
 Round 11 (2026-11-26) brought:
 
@@ -183,8 +255,8 @@ Round 9 (2026-11-26) brought:
 
 - **HUD and menu:** one dark panel look for goal, speed, key hints, subtitles and toasts. `Esc`
   opens a pause menu with Controls, Settings (quality, sound effects, performance readout)
-  and Credits & data sources. The map data notice is a small "© OpenStreetMap contributors"
-  chip that opens the Credits page, which holds the full attribution line and all licences.
+  and Credits & data sources. The map data notice is an info button next to the phone
+  that opens the Credits page, which holds the full attribution line and all licences.
   FPS and altitude show only with `?debug=1` or the performance readout.
 - **Far terrain trees:** the clumps near the camera are trees with trunks and follow the
   altitude: eucalyptus plantations low, maritime pine above, laurel forest in its cover, tree
@@ -228,3 +300,7 @@ compared: another process held the GPU during the runs and both builds swung bet
   terms of use (section 3.3). The page URL is to be added by Felix; regenerate it without the
   brand reference in its prompt.
 - Name and content use the Sovereign Engineering brand: consent pending.
+
+## Story and asset dashboard
+
+Run `pnpm cde` in the demo checkout. See [CDE](CDE.md) for private preview and editing.

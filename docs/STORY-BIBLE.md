@@ -42,8 +42,10 @@ Paths: `C:` = `CLAUDE.md`. `src/` = `apps/web/src/`. `GD` = `docs/GAME-DESIGN.md
 6. **Playful, short, guardrailed** (C:45). There is always one clear next step. Terms such as
    npub and Timechain are explained in week 1, not in the intro.
 7. **Real people only by opt-in** (C:56, C:61, Caution section). Registration on Street of SEC
-   counts as opt-in. Celebrities and public figures never appear by name or likeness. Use
-   invented pun names (Rudi Ransom, Olando Rinaldo).
+   counts as opt-in. People from outside, public figures included, appear by name only through
+   their own words or works taken over 1:1 with the source (Felix, 2026-12-09): nothing invented,
+   no hate taken over, no likeness without opt-in. Invented types keep their pun names (Rudi
+   Ransom, Olando Rinaldo; Felix, 2026-12-09).
 8. **Satire hits invented targets** (C:48): fictional banks, tokens and projects only.
 9. **English everywhere** (C:86). Say "Timechain", never "blockchain". Never call Bitcoin
    "crypto".
@@ -313,7 +315,8 @@ person's mouth without their release (from WG).
 ### 4.1 Gigi, the cartographer of the rabbit hole
 
 - **Status:** organiser, host 1 (C:37, C:54). Opt-in: yes. Needs release for every line.
-- **Role:** picks you up at the airport, hands you the scooter keys, opens the kick-off. Canon:
+- **Role:** opens the week: the kick-off and the Monday Walk. No airport pickup since arrival
+  v3 (CLAUDE.md, Felix 2026-11-27): the player arrives alone and meets him on Monday. Canon:
   "The scribe who fell down the rabbit hole and kept falling, taking notes on the way down"; he
   builds "maps of the territory", that is, essays and reading lists for the next traveller.
 - **Want [PROPOSAL]:** every newcomer leaves able to explain one idea in one sentence.
@@ -327,9 +330,11 @@ person's mouth without their release (from WG).
 - **Voice:** warm, short, quotable, self-deprecating, and fond of sayings (his essays open on
   them; sample read on dergigi.com/words, 2026-11-27).
   - "Don't trust, verify. I said that to my coffee machine. It agreed. Suspicious." [BUILT]
-  - "Cypherpunks write code. We write it on a pirate ship. The ship was not consulted." [BUILT]
-- **Appears:** intro pickup (`lines.ts` s22 to s27), handover, move-in, kick-off, Walks, Mapsky
-  Q&A, the barbecues.
+  - "Cypherpunks write code. We write it on a pirate ship. The ship was not consulted." [CUT
+    2026-12-10: the motto is Eric Hughes's, *A Cypherpunk's Manifesto* (1993); it now appears
+    only on the intro zine, verbatim and credited]
+- **Appears:** kick-off, Walks, Mapsky Q&A, the barbecues. The intro pickup, handover and
+  move-in went with arrival v3.
 
 ### 4.2 Pablo, placeholder host
 

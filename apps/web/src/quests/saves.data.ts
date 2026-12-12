@@ -37,10 +37,11 @@ export const PROGRESS_KEYS = [
   'secsim.bank-run.counter.v1',
   'secsim.bank-photo.relay',
   'secsim.w1.workshop-partner',
+  // The flags of week 1 and the chain the save was upgraded to (src/week1/flags.ts).
+  'secsim.w1.v1',
   'secsim.balloon.crew-position',
   'secsim.farmer.seed',
   'secsim.flx.v1',
-  'secsim.nav.rides.v1',
   // The intro plays again, and a new player sees the how-to cards again.
   'secsim.intro.v2',
   'secsim.howto.v1',
@@ -48,12 +49,17 @@ export const PROGRESS_KEYS = [
 
 /** How the player has set the game up. "New game" leaves these alone. */
 export const SETTINGS_KEYS = [
+  // An editor's unexported drafts and name must survive New game.
+  'secsim.cde.pending.v1',
+  'secsim.cde.author.v1',
   'secsim.quality.v2',
   'secsim.quality.v1',
   'secsim.quality.auto.v1',
   'secsim.music.on.v1',
   'secsim.music.volume.v1',
   'secsim.radio.on.v1',
+  // WEB5 FM's shuffle bag: a new game goes on with the station where it was.
+  'secsim.radio.rotation.v1',
   'secsim.sfx.muted.v1',
   'secsim.flx.muted',
   'secsim.flx.mutedAt',

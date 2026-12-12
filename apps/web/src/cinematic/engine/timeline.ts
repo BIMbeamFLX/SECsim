@@ -14,6 +14,74 @@ export interface Timeline {
 /** Seconds over which the cinema bars slide in or out at a shot change. */
 export const LETTERBOX_SLIDE_S = 0.6;
 
+/** Longest animation step of a frame, seconds (scene updates, input). */
+export const MAX_DT_S = 0.1;
+/**
+ * Longest frame step of the playhead, seconds: a frame up to this long moves the film by its
+ * real time, so a slow GPU (frames of 100 to 250 ms) keeps the film on the wall clock and the
+ * score in step; only a real stall slows the film down. Play shots keep MAX_DT_S.
+ */
+export const FILM_MAX_DT_S = 0.25;
+/** Longest frame step in a realTime shot, seconds (a hidden tab must not run the card out). */
+export const REAL_TIME_MAX_DT_S = 5;
+
+/**
+ * Film seconds one frame moves the playhead: the frame time capped at FILM_MAX_DT_S (MAX_DT_S
+ * in a play shot), but in a realTime shot the wall clock up to the shot's end, so stalled frames
+ * do not stretch it and the next shot still starts at its beginning. The shot's clock starts at
+ * its first frame: the step that shows it is capped, so a stall before it (the start's setup)
+ * is not taken off it.
+ */
+export function filmStepS(rawS: number, shot: TimedShot, timeS: number): number {
+  const raw = Math.max(rawS, 0);
+  const cap = shot.kind === 'play' ? MAX_DT_S : FILM_MAX_DT_S;
+  if (!shot.realTime || timeS <= shot.startS) return Math.min(raw, cap);
+  const left = Math.max(shot.endS - timeS, 0);
+  return Math.min(raw, Math.max(cap, Math.min(REAL_TIME_MAX_DT_S, left)));
+}
+
+/**
+ * Views of the world shots from the gameTier cut up to the handover, one per film second and
+ * one at each shot's end: the way the camera goes right after the game takes its tier.
+ */
+export function tierPath(timeline: Timeline): { shot: TimedShot; localS: number }[] {
+  const from = timeline.shots.find((shot) => shot.gameTier);
+  if (!from) return [];
+  const views: { shot: TimedShot; localS: number }[] = [];
+  for (const shot of timeline.shots.slice(from.index)) {
+    if (shot.stage !== 'world' || shot.handover) break;
+    for (let t = 0; t < shot.durationS; t += 1) views.push({ shot, localS: t });
+    views.push({ shot, localS: shot.durationS });
+  }
+  return views;
+}
+
+/** Shot time of the first tick of a ticking shot, seconds; one tick a second after it. */
+export const TICK_PHASE_S = 0.5;
+
+/**
+ * Seconds from a ticking shot's local time to its next tick (0.5 s, 1.5 s ... of the shot),
+ * so a clock started at any frame keeps the shot's beat. Always in [0, 1).
+ */
+export function tickDelayS(localS: number): number {
+  const into = (((localS - TICK_PHASE_S) % 1) + 1) % 1;
+  return into === 0 ? 0 : 1 - into;
+}
+
+/** A world frame slower than this counts towards the intro's tier guard, seconds. */
+export const SLOW_FRAME_S = 0.1;
+/** World frames in a row slower than SLOW_FRAME_S after which the game takes its tier early. */
+export const SLOW_RUN = 20;
+
+/**
+ * Slow world frames in a row after this one. A device that cannot hold the intro's high tier
+ * drops to its own tier (the intro holds on the black while it rebuilds) instead of crawling
+ * through the approach. One stalled frame (a set being linked) does not trigger it.
+ */
+export function slowRun(count: number, rawS: number): number {
+  return rawS > SLOW_FRAME_S ? count + 1 : 0;
+}
+
 /** Length of a shot on the timeline: planned, or longer if its text needs it (not play). */
 export function shotLengthS(spec: ShotSpec): number {
   if (spec.kind === 'play') return spec.durationS;

@@ -9,7 +9,7 @@ import { createWalletState, dayTally, pay, swap } from '../src/wallet/logic';
 
 /** Words the first two days never say: terms wait for week 1, and Bitcoin is never "crypto". */
 const BANNED = /\b(crypto|blockchain|timechain|npub|nsec|seed|private key|self-custody)\b/i;
-const EVENING = ['at-door', 'move-in', 'dinner', 'sleep', 'lido-early'];
+const EVENING = ['at-door', 'move-in', 'dinner', 'sleep'];
 
 describe('the day card', () => {
   it('counts Sunday: one card use, the bank cut, nothing in sats yet', () => {
@@ -75,11 +75,12 @@ describe('Sunday evening texts', () => {
         beat.steps.flatMap((step) => (step.speaker ? [step.speaker] : [])),
       ),
     );
-    expect([...speakers].sort()).toEqual(['BRAINORB', 'FRANCHOVY', 'LGTM', 'YOU']);
+    expect([...speakers].sort()).toEqual(['BRAINORB', 'FRANCHOVY', 'LGTM']);
   });
 
-  it('wakes on Monday afternoon after a short card', () => {
-    expect(WAKE.hours).toBeCloseTo(15.75);
+  it('wakes on Monday morning after a short card, in time for the kick-off at nine', () => {
+    expect(WAKE.hours).toBeCloseTo(8.5);
+    expect(WAKE.day).toBe('monday');
     const sleep = BEATS.find((beat) => beat.id === 'sleep');
     expect(sleep?.steps.map((step) => step.action)).toEqual(['sleep', 'wake']);
     // The wake step comes after the day card has been read.
@@ -88,7 +89,8 @@ describe('Sunday evening texts', () => {
 
   it('gives every objective a day until Monday is under way', () => {
     const order = OBJECTIVES.map((def) => def.id);
-    for (const def of OBJECTIVES.slice(0, order.indexOf('play-match') + 1)) {
+    expect(order.indexOf('sleep-mon')).toBeGreaterThan(order.indexOf('sleep'));
+    for (const def of OBJECTIVES.slice(0, order.indexOf('sleep-mon') + 1)) {
       expect(def.day, def.id).toMatch(/^(sunday|monday)$/);
     }
     expect(OBJECTIVES.find((def) => def.id === 'sleep')?.useM).toBeGreaterThan(1);

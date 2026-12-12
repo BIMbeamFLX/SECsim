@@ -126,14 +126,13 @@ describe('icon slots in the HUD, the phone and the cards (ORDERS-b3.md)', () => 
 });
 
 describe('beacon plate mark', () => {
-  it('draws the ship wheel orange into the plate, words only until it decodes', async () => {
-    const { BEACON_MARK } = await import('../src/cinematic/scenes/arrival/props');
+  it('puts the ship wheel orange into the 2D goal plate before the goal name', async () => {
     const { BEACON_ICON } = await import('../src/ui/iconSlots');
     expect(BEACON_ICON).toBe('ship-wheel');
-    expect(BEACON_MARK.colour.toLowerCase()).toBe('#f7931a');
-    const props = read('cinematic/scenes/arrival/props.ts');
-    expect(props).toContain('drawBeaconPlate(ctx, label, iconImage(BEACON_ICON, BEACON_MARK))');
-    expect(props).toContain('void loadIconImage(BEACON_ICON, BEACON_MARK).then((wheel) => {');
+    const story = read('objectives/index.ts');
+    expect(story).toContain("plate.body.innerHTML = iconSvg(BEACON_ICON, { size: 's' });");
+    expect(story).toContain('plate.body.append(def.label);');
+    expect(read('ui/anchors.css')).toMatch(/\.anchor-goal \.anchor-body \.ui-icon \{\s*color: var\(--ui-orange\);/);
   });
 });
 
@@ -144,9 +143,12 @@ describe('goal chip verbs of week 1', () => {
     const { goalChip } = await import('../src/ui/hud');
     const verbs = OBJECTIVES.map((objective) => objective.verb);
     expect(verbs).toEqual([
-      'ride', 'catch', 'dinner', 'sleep', 'lido', 'cowork', 'tableTennis', 'pitch', 'lockIn',
-      'freeTime',
+      'ride', 'catch', 'dinner', 'sleep', 'cowork', 'pitch', 'lido', 'pay',
+      'ride', 'dinner', 'pay', 'taxi', 'sleep', 'coffee', 'sleep', 'seal', 'crate', 'sleep',
+      'bank', 'sleep', 'lockIn', 'tableTennis', 'demo', 'dinner', 'notes', 'weekEnd', 'freeTime',
     ]);
+    // Every verb has an icon of the existing set: no new icon for the new steps.
+    for (const verb of verbs) expect(verb && verb in VERB_ICONS, verb).toBe(true);
     const chip = goalChip({ objective: { text: 'Beat Pablo once', distanceM: 9, verb: 'tableTennis' } }, null);
     expect(chip?.verbIcon).toBe(VERB_ICONS.tableTennis);
     expect(goalChip({ objective: { text: 'Go', distanceM: 1 } }, null)?.verbIcon).toBeNull();

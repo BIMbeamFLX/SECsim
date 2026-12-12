@@ -670,10 +670,9 @@ describe.skipIf(!hasCollage)('baked collage island', () => {
     };
     const surface = prepareSurface(grid, bay);
     const tier = BACKDROP_TIERS.medium;
-    const stride = CONFIG.quality.medium.terrainStride;
     const apron = buildApron(grid, bay,
-      terrainEdge(bayGrid.cols, bayGrid.cellX, bayGrid.sizeX, stride),
-      terrainEdge(bayGrid.rows, bayGrid.cellZ, bayGrid.sizeZ, stride));
+      terrainEdge(bayGrid.cols, bayGrid.cellX, bayGrid.sizeX),
+      terrainEdge(bayGrid.rows, bayGrid.cellZ, bayGrid.sizeZ));
     // The town places at most tier.houses houses.
     const budget = terrainBudget(CONFIG.quality.medium.layerTriangles.backdrop,
       apron.indices.length / 3, tier.houses);

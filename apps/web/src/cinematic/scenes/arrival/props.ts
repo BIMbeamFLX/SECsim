@@ -6,18 +6,13 @@ import {
   DoubleSide,
   Float32BufferAttribute,
   Group,
-  LinearFilter,
   MeshBasicMaterial,
   Object3D,
   RingGeometry,
-  Sprite,
-  SpriteMaterial,
   TorusGeometry,
 } from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { createBeamMesh } from '../../../render/beam';
-import { iconImage, type IconPaint, loadIconImage } from '../../../ui/iconCanvas';
-import { BEACON_ICON } from '../../../ui/iconSlots';
 import type { Rng } from '../../../util/random';
 import { BITCOIN_ORANGE } from '../../../vehicles/logo';
 import type { Kit } from './kit';
@@ -171,20 +166,31 @@ export function createPalm(kit: Kit, rng: Rng, heightM: number): Group {
 }
 
 /**
- * Goal beacon: a bright column, a ground ring and a name plate. All three are depth-tested:
- * walls and buildings hide them (Felix 2026-11-21 and 2026-11-26); the HUD goal chip keeps
- * pointing the way.
+ * Goal beacon: a bright column and a ground ring, both depth-tested. Its name plate is a 2D
+ * screen anchor in the HUD (objectives/index.ts, ui/anchors.ts) at plateHeightM above the foot:
+ * no building hides it (Felix, 2026-12-11, "buildings must not hide menus"), which replaces the
+ * depth-tested plate of 2026-11-21 and 2026-11-26.
  */
+/** A beacon this short or shorter marks a spot at a counter or a door, metres. */
+export const SHORT_BEACON_M = 10;
+
+/**
+ * The plate's height above a beacon's foot, metres: 45 % of the column (at most 90 m); over a
+ * short beacon just above a canopy (2.8 m), so it stays on screen beside the spot it marks.
+ */
+export function beaconPlateHeightM(heightM: number): number {
+  return heightM <= SHORT_BEACON_M ? Math.min(2.8, heightM * 0.45) : Math.min(heightM * 0.45, 90);
+}
+
 export interface Beacon {
   readonly object: Group;
   /** Height of the name plate above the beacon's foot, metres. */
   readonly plateHeightM: number;
   /**
    * Pulse; with the camera's horizontal distance the column fades out when close, and a spot
-   * beacon fades out entirely when far (beaconRangeFade). plateStrength (0..1) scales the name
-   * plate: 0 while the line of sight to it is blocked or labels are hidden.
+   * beacon fades out entirely when far (beaconRangeFade).
    */
-  update(elapsedS: number, cameraDistanceM?: number, plateStrength?: number): void;
+  update(elapsedS: number, cameraDistanceM?: number): void;
 }
 
 /** Column strength for a camera distance: gone inside 4 ring radii, full beyond 10. */
@@ -214,36 +220,21 @@ export function beaconRangeFade(distanceM: number, heightM: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/** The beacon plate's mark: the ship's wheel in Bitcoin orange (ui/iconSlots.ts). */
-export const BEACON_MARK: IconPaint = { colour: BITCOIN_ORANGE, stroke: 2.2 };
-
-/** Draw the 512x112 name plate of a beacon: the wheel at the left once decoded, then the name. */
-export function drawBeaconPlate(
-  ctx: CanvasRenderingContext2D,
-  label: string,
-  wheel: CanvasImageSource | null,
-): void {
-  ctx.clearRect(0, 0, 512, 112);
-  ctx.fillStyle = 'rgba(8, 14, 24, 0.82)';
-  ctx.beginPath();
-  ctx.roundRect(0, 0, 512, 112, 24);
-  ctx.fill();
-  ctx.fillStyle = BITCOIN_ORANGE;
-  ctx.fillRect(0, 100, 512, 12);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = '600 58px system-ui, "Segoe UI", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  if (wheel) {
-    ctx.drawImage(wheel, 22, 16, 68, 68);
-    ctx.fillText(label, 300, 52, 392);
-  } else {
-    ctx.fillText(label, 256, 52, 480);
-  }
+/**
+ * Opacity of the goal plate: a spot beacon's fades out far off as its column does; every plate
+ * fades out once the player stands in the ring, so it never sits on the player's head.
+ */
+export function plateStrength(
+  cameraM: number,
+  playerM: number,
+  size: { readonly heightM: number; readonly ringM: number },
+): number {
+  const t = Math.min(Math.max((playerM - size.ringM) / (size.ringM * 1.5), 0), 1);
+  return beaconRangeFade(cameraM, size.heightM) * t * t * (3 - 2 * t);
 }
 
-/** Build the goal beacon for a label; heightM is the column height, ringM the ring radius. */
-export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6,
+/** Build the goal beacon; heightM is the column height, ringM the ring radius. */
+export function createBeacon(kit: Kit, heightM = 220, ringM = 6,
   groundOffset: (x: number, z: number) => number = () => 0): Beacon {
   const object = new Group();
   object.name = 'goal-beacon';
@@ -279,55 +270,16 @@ export function createBeacon(kit: Kit, label: string, heightM = 220, ringM = 6,
   ring.name = 'goal-beacon-ring';
   ring.castShadow = false;
   ring.receiveShadow = false;
-  const texture = kit.canvas(512, 112, (ctx) => drawBeaconPlate(ctx, label, iconImage(BEACON_ICON, BEACON_MARK)));
-  // The ship's wheel decodes once; the plate is drawn again with it (words only until then).
-  if (texture && !iconImage(BEACON_ICON, BEACON_MARK)) {
-    void loadIconImage(BEACON_ICON, BEACON_MARK).then((wheel) => {
-      const canvas = texture.image as HTMLCanvasElement | undefined;
-      const ctx = canvas?.getContext?.('2d');
-      if (!wheel || !ctx) return;
-      drawBeaconPlate(ctx, label, wheel);
-      texture.needsUpdate = true;
-    });
-  }
-  let plate: Sprite | null = null;
-  const plateHeightM = Math.min(heightM * 0.45, 90);
-  if (texture) {
-    texture.minFilter = LinearFilter;
-    texture.generateMipmaps = false;
-    const sprite = new Sprite(
-      kit.track(
-        new SpriteMaterial({
-          map: texture,
-          transparent: true,
-          depthWrite: false,
-          // No label shows through walls (Felix, 2026-11-21 and 2026-11-26): a town waypoint
-          // stands high above the roofs instead, and the HUD goal chip points the way.
-          depthTest: true,
-          sizeAttenuation: false,
-          fog: false,
-        }),
-      ),
-    );
-    sprite.scale.set(0.05 * (512 / 112), 0.05, 1);
-    sprite.position.y = plateHeightM;
-    sprite.renderOrder = 4;
-    object.add(sprite);
-    plate = sprite;
-  }
+  const plateHeightM = beaconPlateHeightM(heightM);
   return {
     object,
     plateHeightM,
-    update(elapsedS: number, cameraDistanceM = Infinity, plateStrength = 1): void {
+    update(elapsedS: number, cameraDistanceM = Infinity): void {
       const range = beaconRangeFade(cameraDistanceM, heightM);
       const fade = beaconFade(cameraDistanceM, ringM) * range;
       column.uniforms.uOpacity.value = (0.88 + 0.12 * Math.sin(elapsedS * 2.4)) * fade;
       core.visible = fade > 0.01;
       ring.visible = range > 0.01;
-      if (plate) {
-        plate.material.opacity = range * plateStrength;
-        plate.visible = plate.material.opacity > 0.01;
-      }
       ringMaterial.opacity = range * (0.63 + 0.12 * Math.sin(elapsedS * 2.4));
     },
   };

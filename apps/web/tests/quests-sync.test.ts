@@ -25,9 +25,9 @@ import { QUESTS } from '../src/quests/quests.data';
 import { migrate, STORY_STEPS } from '../src/quests/migrate';
 import type { QuestState, Week } from '../src/quests/types';
 
-/** A log whose cursor stands at this step: a story step, or the Demo Day of a week. */
+/** A log whose cursor stands at this step: a story step, or the phone's Demo Day of a week. */
 function logAt(step: string): QuestState {
-  const demo = /^demo-w(\d)$/.exec(step);
+  const demo = /^demo-w([2-6])$/.exec(step);
   const state = demo ? migrate('free-time', Number(demo[1]) - 1) : migrate(step, 0);
   if (!state) throw new Error(`no log for ${step}`);
   return state;
@@ -60,28 +60,34 @@ describe('signals to the director', () => {
       { type: 'complete', id: 'play-match' },
     ]);
     expect(decide(logAt('play-match'), facts(), active('play-match'), seenAll)).toEqual([]);
-    // The way to the cowork is the quest's first step: the radio does not end it.
-    expect(decide(logAt('go-to-cowork'), radio, active('go-to-cowork'), seenAll)).toEqual([]);
+    // The way to the cowork is the kick-off's first step: the talk does not end it.
+    const kickoff = facts({ talk: (id) => (id === 'kickoff' ? 'played' : null) });
+    expect(decide(logAt('go-to-cowork'), kickoff, active('go-to-cowork'), seenAll)).toEqual([]);
     // Not while its beat plays, and not before the story runs.
     expect(decide(logAt('play-match'), radio, { phase: 'beat', objective: null }, seenAll))
       .toEqual([]);
     expect(decide(logAt('play-match'), radio, { phase: 'idle', objective: null }, seenAll))
       .toEqual([]);
 
+    expect(decide(logAt('hear-kickoff'), kickoff, active('hear-kickoff'), seenAll)).toEqual<
+      Action[]
+    >([{ type: 'complete', id: 'hear-kickoff' }]);
+    expect(decide(logAt('hear-kickoff'), facts(), active('hear-kickoff'), seenAll)).toEqual([]);
+    // Mapsky's pitch is no signal of the kick-off.
     const pitch = facts({ talk: (id) => (id === 'pitch' ? 'played' : null) });
-    expect(decide(logAt('hear-pitch'), pitch, active('hear-pitch'), seenAll)).toEqual<Action[]>([
-      { type: 'complete', id: 'hear-pitch' },
-    ]);
-    expect(decide(logAt('hear-pitch'), facts(), active('hear-pitch'), seenAll)).toEqual([]);
-    // The money talk is no signal of the pitch.
-    const money = facts({ talk: (id) => (id === 'money' ? 'played' : null) });
-    expect(decide(logAt('hear-pitch'), money, active('hear-pitch'), seenAll)).toEqual([]);
+    expect(decide(logAt('hear-kickoff'), pitch, active('hear-kickoff'), seenAll)).toEqual([]);
 
     const node = facts({ owned: () => ['meshtastic', 'bitcoin-node'] });
     expect(decide(logAt('lock-in'), node, active('lock-in'), seenAll)).toEqual<Action[]>([
       { type: 'complete', id: 'lock-in' },
     ]);
     expect(decide(logAt('lock-in'), radio, active('lock-in'), seenAll)).toEqual([]);
+    // The first show of the lock-in ends week 1's Demo Day, a director step.
+    const shown = facts({ shows: () => 1 });
+    expect(decide(logAt('demo-w1'), shown, active('demo-w1'), seenAll)).toEqual<Action[]>([
+      { type: 'complete', id: 'demo-w1' },
+    ]);
+    expect(decide(logAt('demo-w1'), facts(), active('demo-w1'), seenAll)).toEqual([]);
     // Sunday's steps end by reaching them, never by a signal.
     expect(decide(logAt('dinner'), node, active('dinner'), seenAll)).toEqual([]);
   });
@@ -104,38 +110,39 @@ describe('the director to the log', () => {
     expect(decide(logAt('dinner'), facts(), active('dinner'), seenAll)).toEqual([]);
   });
 
-  it('logs a skipped pitch and a match LGTM won as heard', () => {
+  it('logs a skipped kick-off and a match LGTM won as heard', () => {
     const skipped = facts({ talk: () => 'heard' });
-    expect(decide(logAt('hear-pitch'), skipped, active('lock-in'), seenAll)).toEqual<Action[]>([
-      { type: 'finish', step: 'hear-pitch', how: 'heard' },
+    const kickoff = logAt('hear-kickoff');
+    expect(decide(kickoff, skipped, active('to-lido'), seenAll)).toEqual<Action[]>([
+      { type: 'finish', step: 'hear-kickoff', how: 'heard' },
     ]);
     const watched = facts({ talk: () => 'played' });
-    expect(decide(logAt('hear-pitch'), watched, active('lock-in'), seenAll)).toEqual<Action[]>([
-      { type: 'finish', step: 'hear-pitch', how: 'played' },
+    expect(decide(kickoff, watched, active('to-lido'), seenAll)).toEqual<Action[]>([
+      { type: 'finish', step: 'hear-kickoff', how: 'played' },
     ]);
     const lgtm = facts({ shortcut: (quest) => quest.id === 'welcome-match' });
-    expect(decide(logAt('play-match'), lgtm, active('hear-pitch'), seenAll)).toEqual<Action[]>([
+    expect(decide(logAt('play-match'), lgtm, active('demo-w1'), seenAll)).toEqual<Action[]>([
       { type: 'finish', step: 'play-match', how: 'shortcut' },
     ]);
     // A match the director never ran in this session is heard, whatever the losses say.
-    const resumed = new Set(['hear-pitch']);
-    expect(decide(logAt('play-match'), lgtm, active('hear-pitch'), resumed)).toEqual<Action[]>([
+    const resumed = new Set(['demo-w1']);
+    expect(decide(logAt('play-match'), lgtm, active('demo-w1'), resumed)).toEqual<Action[]>([
       { type: 'finish', step: 'play-match', how: 'heard' },
     ]);
     // LGTM plays the match, not the way to the cowork.
-    expect(decide(logAt('go-to-cowork'), lgtm, active('play-match'), seenAll)).toEqual<Action[]>([
-      { type: 'finish', step: 'go-to-cowork', how: 'played' },
-    ]);
-    expect(decide(logAt('play-match'), facts(), active('hear-pitch'), seenAll)).toEqual<Action[]>([
+    expect(decide(logAt('go-to-cowork'), lgtm, active('hear-kickoff'), seenAll)).toEqual<
+      Action[]
+    >([{ type: 'finish', step: 'go-to-cowork', how: 'played' }]);
+    expect(decide(logAt('play-match'), facts(), active('demo-w1'), seenAll)).toEqual<Action[]>([
       { type: 'finish', step: 'play-match', how: 'played' },
     ]);
   });
 
   it('logs a step the director never ran in this session as heard', () => {
-    // The default start at the cowork: Sunday and the Walk were skipped.
+    // The default start at the cowork: Sunday was skipped.
     const seen = new Set(['go-to-cowork']);
     expect(decide(EMPTY_LOG, facts(), active('go-to-cowork'), seen)).toEqual<Action[]>(
-      ['ride-to-flat', 'catch-key', 'dinner', 'sleep', 'walk-lido'].map((step) => ({
+      ['ride-to-flat', 'catch-key', 'dinner', 'sleep'].map((step) => ({
         type: 'finish',
         step,
         how: 'heard',
@@ -169,8 +176,11 @@ describe('the log to the director', () => {
     expect(decide(logAt('lock-in'), facts(), active('go-to-cowork'), seenAll)).toEqual<Action[]>([
       { type: 'jump', id: 'lock-in' },
     ]);
+    expect(decide(logAt('demo-w1'), facts(), active('to-lido'), seenAll)).toEqual<Action[]>([
+      { type: 'jump', id: 'demo-w1' },
+    ]);
     // The log is past the story: free time.
-    expect(decide(logAt('demo-w1'), facts(), active('hear-pitch'), seenAll)).toEqual<Action[]>([
+    expect(decide(logAt('demo-w2'), facts(), active('to-lido'), seenAll)).toEqual<Action[]>([
       { type: 'jump', id: 'free-time' },
     ]);
     expect(decide(logAt('demo-w4'), facts(), active('sleep'), seenAll)).toEqual<Action[]>([
@@ -182,25 +192,36 @@ describe('the log to the director', () => {
       { type: 'jump', id: 'free-time' },
     ]);
     expect(decide(all, facts(), active('free-time'), seenAll)).toEqual([]);
+    // A ride needs its start: the log moves the director to the step that starts it, as a
+    // reload does (STORY.resumeAs), and no further while that step runs.
+    expect(decide(logAt('follow-rabbit'), facts(), active('to-lido'), seenAll)).toEqual<
+      Action[]
+    >([{ type: 'jump', id: 'rent-kick' }]);
+    expect(decide(logAt('follow-rabbit'), facts(), active('rent-kick'), seenAll)).toEqual([]);
     // The director ahead of the log is no reason to jump: the log catches up instead.
-    const back = decide(logAt('hear-pitch'), facts(), active('free-time'), seenAll);
+    const back = decide(logAt('bedside-notes'), facts(), active('free-time'), seenAll);
     expect(back.map((action) => action.type)).toEqual(['finish', 'finish']);
     expect(decide(logAt('demo-w2'), facts(), active('free-time'), seenAll)).toEqual([]);
   });
 });
 
 describe('the show of the lock-in', () => {
-  it('ends the week 1 Demo Day once a show was played, whatever the story does', () => {
-    const shown = facts({ shows: () => 1 });
-    const finish: Action[] = [{ type: 'finish', step: 'demo-w1', how: 'played' }];
-    expect(decide(logAt('demo-w1'), shown, active('free-time'), seenAll)).toEqual(finish);
-    expect(decide(logAt('demo-w1'), shown, { phase: 'idle', objective: null }, seenAll))
-      .toEqual(finish);
-    expect(decide(logAt('demo-w1'), facts(), active('free-time'), seenAll)).toEqual([]);
-    // The lock-in and its show can end in the same sync.
-    expect(decide(logAt('lock-in'), shown, active('free-time'), seenAll)).toEqual<Action[]>([
-      { type: 'finish', step: 'lock-in', how: 'played' },
-      ...finish,
+  it('ends the week 1 Demo Day only while the director runs it', () => {
+    const shown = facts({ shows: () => 1, owned: () => ['meshtastic', 'bitcoin-node'] });
+    const demo = logAt('demo-w1');
+    expect(decide(demo, shown, active('demo-w1'), seenAll)).toEqual<Action[]>([
+      { type: 'complete', id: 'demo-w1' },
+    ]);
+    // Not in a beat, not while idle: the director follows the log instead.
+    expect(decide(demo, shown, { phase: 'idle', objective: null }, seenAll)).toEqual([]);
+    expect(decide(demo, shown, { phase: 'beat', objective: null }, seenAll)).toEqual([]);
+    // The brew ends the lock-in alone; the show counts at the next step.
+    expect(decide(logAt('lock-in'), shown, active('lock-in'), seenAll)).toEqual<Action[]>([
+      { type: 'complete', id: 'lock-in' },
+    ]);
+    // Once the director has moved on, the log takes the Demo Day as played.
+    expect(decide(demo, shown, active('bbq-friday'), seenAll)).toEqual<Action[]>([
+      { type: 'finish', step: 'demo-w1', how: 'played' },
     ]);
     // A show does not end a later week.
     expect(decide(logAt('demo-w2'), shown, active('free-time'), seenAll)).toEqual([]);
@@ -208,12 +229,13 @@ describe('the show of the lock-in', () => {
 
   it('reads the room only while the Demo Day of week 1 is the current step', () => {
     for (const step of [...STORY_STEPS, 'demo-w2', 'demo-w6']) {
+      if (step === 'demo-w1') continue;
       const game = facts();
-      decide(logAt(step), game, active(step.startsWith('demo') ? 'free-time' : step), seenAll);
+      decide(logAt(step), game, active(/^demo-w[2-6]$/.test(step) ? 'free-time' : step), seenAll);
       expect(game.roomReads, step).toBe(0);
     }
     const game = facts();
-    decide(logAt('demo-w1'), game, active('free-time'), seenAll);
+    decide(logAt('demo-w1'), game, active('demo-w1'), seenAll);
     expect(game.roomReads).toBe(1);
   });
 });
@@ -376,11 +398,11 @@ describe('the goal chip', () => {
 describe('owed rewards', () => {
   it('lists the rewards of finished quests that are not on the shelf, once each', () => {
     expect(owedRewards(EMPTY_LOG, [])).toEqual([]);
-    expect(owedRewards(logAt('hear-pitch'), [])).toEqual(['meshtastic']);
-    expect(owedRewards(logAt('hear-pitch'), ['meshtastic'])).toEqual([]);
-    expect(owedRewards(logAt('demo-w1'), [])).toEqual(['meshtastic', 'bitcoin-node']);
+    expect(owedRewards(logAt('to-lido'), [])).toEqual([]);
+    expect(owedRewards(logAt('demo-w1'), ['meshtastic', 'bitcoin-node'])).toEqual([]);
+    expect(owedRewards(logAt('demo-w1'), [])).toEqual(['bitcoin-node', 'meshtastic']);
     // A quest still open owes nothing: the radio comes with the won match, not before.
-    expect(owedRewards(logAt('play-match'), [])).toEqual([]);
+    expect(owedRewards(logAt('play-match'), [])).toEqual(['bitcoin-node']);
   });
 });
 

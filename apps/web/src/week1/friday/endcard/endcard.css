@@ -1,0 +1,85 @@
+/*
+ * Week 1's end card (src/week1/friday/endcard): the sleep card's look (flat/flat.css), a dark
+ * screen and one hud-panel, with the week's receipt and two buttons. Above the menu (5), below
+ * the how-to cards (60).
+ */
+.w1-endcard {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(6 8 14 / 94%);
+  pointer-events: auto;
+  animation: w1-endcard-in 0.45s ease-out;
+}
+
+.w1-endcard[hidden] {
+  display: none;
+}
+
+.w1-endcard-card {
+  position: static;
+  min-width: min(420px, 100%);
+  max-width: 560px;
+  padding: 18px 24px;
+  border-top: 3px solid var(--ui-orange);
+  text-align: center;
+}
+
+.w1-endcard-title {
+  margin-bottom: 8px;
+  color: var(--ui-orange);
+  font-family: var(--ui-font-display, var(--ui-font));
+  font-size: var(--ui-fs-l);
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.w1-endcard-row {
+  color: var(--ui-text);
+  font-size: var(--ui-fs-m);
+  line-height: 1.6;
+}
+
+.w1-endcard-footer {
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+  line-height: 1.5;
+}
+
+.w1-endcard-row + .w1-endcard-footer {
+  margin-top: 10px;
+}
+
+.w1-endcard-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 16px;
+}
+
+.w1-endcard-buttons .ui-button {
+  display: inline-flex;
+  gap: 8px;
+  align-items: center;
+}
+
+@keyframes w1-endcard-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .w1-endcard {
+    animation: none;
+  }
+}

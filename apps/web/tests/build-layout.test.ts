@@ -8,7 +8,10 @@ import config from '../vite.config';
  */
 describe('build layout', () => {
   it('writes app chunks to _app/, apart from the assets/ pipeline tree', () => {
-    expect(config.build?.assetsDir).toBe('_app');
+    for (const mode of ['production', 'beta']) {
+      const built = config({ command: 'build', mode, isSsrBuild: false });
+      expect(built.build?.assetsDir, mode).toBe('_app');
+    }
   });
 
   it('gives the year-long immutable cache only to _app/', () => {

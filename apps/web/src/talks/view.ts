@@ -1,25 +1,38 @@
 /**
- * Talk overlay DOM: a 16:9 slide card, the game's subtitle box for the current line, choice
- * buttons, the Builder fold (closed by default) and the key hints. Pattern of lockin/view.ts,
- * without the comic look.
+ * Talk overlay DOM: a 16:9 slide card, the game's subtitle box for the current line (with the
+ * speaker's voice tag while their own recorded clip plays; on the skip card every voiced line
+ * carries the tag, lit on the line that speaks; while the talk's recording plays, its captions instead), choice buttons, the
+ * Builder fold (closed by default) and the key hints. Pattern of lockin/view.ts, without the
+ * comic look. One view shows one talk: its card, footer and recording are fixed.
  */
 import './talks.css';
 import { ART2D, withArt2d } from '../art2d';
-import { artSvg, SLIDE_ART } from './art';
-import pitchUrl from './wepeace-pitch.ogg?url';
-import { type ArtId, type LineBeat, UI } from './mapsky.data';
+import { artSvg, slideArt } from './art';
+import { captionAt } from './captions';
+import { UI } from './talks.data';
+import type { ArtId, AudioCaption, LineBeat, TalkDef, TalkId } from './types';
 
 export interface TalkViewModel {
-  pitchAvailable: boolean;
-  card: string;
+  /** True while the talk's recording may play here (audioPlayable): its button and R. */
+  audioAvailable: boolean;
   /** "Slide 3 / 8". */
   count: string;
   screen: { title: string; sub?: string; art: ArtId };
   /** Skip card lines instead of the slide; null in the talk. */
   best: LineBeat[] | null;
+  /** On the skip card: the index in best of the line whose clip really plays; null otherwise. */
+  bestSpeaking: number | null;
+  /**
+   * On the skip card: per line, the voice tag its clip shows while it plays, or null when the
+   * line has no clip that may play; null in the talk.
+   */
+  bestTags: (string | null)[] | null;
   line: LineBeat | null;
+  /** The voice tag (VOICE_TAG) while the line's clip really plays; null otherwise. */
+  voice: string | null;
   choice: { prompt: string; options: string[] } | null;
-  builder: { open: boolean; text: string; confidence: string } | null;
+  /** source: "Source: <url>", or null for a note without one. */
+  builder: { open: boolean; text: string; confidence: string; source: string | null } | null;
 }
 
 export interface TalkViewHandlers {
@@ -30,11 +43,16 @@ export interface TalkViewHandlers {
   onBuilder(): void;
   onSkip(): void;
   onLeave(): void;
+  /** The talk's recording starts (R or its button): a voice clip must not play under it. */
+  onRecording(): void;
 }
 
 export interface TalkView {
   readonly root: HTMLElement;
-  togglePitch(): void;
+  /** Play or stop the talk's recording (R); nothing while its button is hidden. */
+  toggleAudio(): void;
+  /** Stop the talk's recording if it plays: a voice clip starts. */
+  stopAudio(): void;
   render(model: TalkViewModel): void;
   dispose(): void;
 }
@@ -55,15 +73,18 @@ function keyCap(label: string): HTMLElement {
 }
 
 /**
- * The painted picture of a slide with its words set over it in HTML, or null for art without a
- * picture. The picture keeps its 4:3 shape at the width of the art column.
+ * The painted picture of a talk's slide with its words set over it in HTML, or null for art the
+ * talk has no picture for. The picture keeps its 4:3 shape at the width of the art column.
  */
-export function slidePicture(id: ArtId, url: string): HTMLElement | null {
-  const picture = SLIDE_ART[id];
+export function slidePicture(talk: TalkId, id: ArtId, url: string): HTMLElement | null {
+  const picture = slideArt(talk, id);
   if (!picture) return null;
   const frame = el('div', 'tk-pic');
   frame.dataset.art = id;
   const image = el('img', '');
+  // Same CORS mode as loadArt2d's preload, so the browser reuses that copy instead of fetching
+  // the file again: without it the frame stays blank over a slow line until the second copy.
+  image.crossOrigin = 'anonymous';
   image.src = url;
   image.alt = '';
   image.width = ART2D[picture.key].width;
@@ -81,14 +102,18 @@ export function slidePicture(id: ArtId, url: string): HTMLElement | null {
   return frame;
 }
 
-/** Build the overlay in container; container gets tk-open while it lives. */
-export function createTalkView(container: HTMLElement, on: TalkViewHandlers): TalkView {
+/** Build the overlay of one talk in container; container gets tk-open while it lives. */
+export function createTalkView(
+  container: HTMLElement,
+  on: TalkViewHandlers,
+  talk: TalkDef,
+): TalkView {
   const root = el('div', 'tk-root');
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
   const stage = el('div', 'tk-stage');
   const strip = el('div', 'tk-strip');
-  const card = el('span', '');
+  const card = el('span', '', talk.card);
   const count = el('span', '');
   strip.append(card, count);
 
@@ -101,8 +126,7 @@ export function createTalkView(container: HTMLElement, on: TalkViewHandlers): Ta
   const art = el('div', 'tk-art');
   const best = el('ol', 'tk-best');
   const foot = el('div', 'tk-foot');
-  const brand = el('b', '', 'MAPSKY');
-  foot.append(brand, el('span', '', 'CONFIDENTIAL · DO NOT FORK'));
+  foot.append(el('b', '', talk.footer.brand), el('span', '', talk.footer.note));
 
   const builder = el('div', 'tk-builder');
   const builderButton = el('button', '', UI.builderLabel);
@@ -113,8 +137,9 @@ export function createTalkView(container: HTMLElement, on: TalkViewHandlers): Ta
 
   const say = el('div', 'hud-panel hud-say tk-say');
   const name = el('span', 'hud-say-name');
+  const voice = el('span', 'tk-voice');
   const line = el('span', 'tk-line');
-  say.append(name, line);
+  say.append(name, voice, line);
   say.addEventListener('click', () => on.onNext());
 
   const choices = el('div', 'tk-choices');
@@ -130,32 +155,64 @@ export function createTalkView(container: HTMLElement, on: TalkViewHandlers): Ta
   const next = navButton('Slide ›', () => on.onNextSlide());
   const skip = navButton('Skip', () => on.onSkip());
   const leave = navButton('Leave', () => on.onLeave());
+  const audio = talk.audio ?? null;
   let recording: HTMLAudioElement | null = null;
-  const listenLabel = 'Play the 30s pitch (R)';
-  function stopPitch(): void {
+  /** The talk's own line for the subtitle box, kept while a recording's captions cover it. */
+  let shown: { speech: { speaker: string | null; text: string } | null; voice: string } = {
+    speech: null,
+    voice: '',
+  };
+  /** The caption the recording speaks now; null while none or nothing plays. */
+  let heard: AudioCaption | null = null;
+  /**
+   * The subtitle box. While the recording plays it shows only the recording's words (the slide's
+   * beats say other words); between two captions it keeps its place, empty.
+   */
+  function paintSay(): void {
+    const speech = recording ? heard : shown.speech;
+    say.hidden = !recording && speech === null;
+    say.classList.toggle('tk-silent', recording !== null && heard === null);
+    say.classList.toggle('tk-stage-dir', speech?.speaker === null);
+    name.textContent = speech?.speaker ?? '';
+    voice.textContent = recording ? '' : shown.voice;
+    line.textContent = speech?.text ?? '';
+  }
+  /** Show the caption heard timeS seconds into the recording, if it changed. */
+  function hear(timeS: number): void {
+    const now = audio ? captionAt(audio.captions, timeS) : null;
+    if (now === heard) return;
+    heard = now;
+    paintSay();
+  }
+  function stopAudio(): void {
     if (recording) {
       recording.pause();
       recording = null;
     }
-    root.classList.remove('tk-playing');
-    listen.textContent = listenLabel;
+    heard = null;
+    paintSay();
+    listen.textContent = audio?.label.play ?? '';
   }
-  function togglePitch(): void {
-    if (listen.hidden) return;
-    if (recording) { stopPitch(); return; }
-    const take = new Audio(pitchUrl);
+  function toggleAudio(): void {
+    if (!audio || listen.hidden) return;
+    if (recording) { stopAudio(); return; }
+    // Never two voices at once: the voice under the line stops first.
+    on.onRecording();
+    const take = new Audio(audio.url);
     recording = take;
-    // The recording has its own words: the slide's written beats wait until it stops.
-    root.classList.add('tk-playing');
-    listen.textContent = 'Stop pitch (R)';
-    take.onended = () => { if (recording === take) stopPitch(); };
+    heard = captionAt(audio.captions, 0);
+    paintSay();
+    listen.textContent = audio.label.stop;
+    take.ontimeupdate = () => { if (recording === take) hear(take.currentTime); };
+    take.onended = () => { if (recording === take) stopAudio(); };
     void take.play().catch(() => {
       if (recording !== take) return;
-      stopPitch();
-      listen.textContent = 'Retry pitch (R)';
+      stopAudio();
+      listen.textContent = audio.label.retry;
     });
   }
-  const listen = navButton(listenLabel, togglePitch);
+  const listen = navButton(audio?.label.play ?? '', toggleAudio);
+  listen.hidden = true;
   nav.append(listen, prev, next, skip, leave);
 
   const keys = el('div', 'tk-keys');
@@ -175,12 +232,16 @@ export function createTalkView(container: HTMLElement, on: TalkViewHandlers): Ta
 
   return {
     root,
-    togglePitch,
+    toggleAudio,
+    stopAudio(): void {
+      if (recording) stopAudio();
+    },
     render(model: TalkViewModel): void {
-      listen.hidden = !model.pitchAvailable;
-      if (!model.pitchAvailable && recording) stopPitch();
-      card.textContent = model.card;
+      listen.hidden = !audio || !model.audioAvailable;
+      if (listen.hidden && recording) stopAudio();
+      // The skip card is no slide: no slide counter over it.
       count.textContent = model.count;
+      count.hidden = model.best !== null;
       root.setAttribute('aria-label', model.screen.title);
       if (model.best) {
         slide.replaceChildren(best, foot);
@@ -190,6 +251,14 @@ export function createTalkView(container: HTMLElement, on: TalkViewHandlers): Ta
             if (typeof item === 'string') li.append(el('b', '', item));
             else li.textContent = item.speaker ? `${item.speaker}: “${item.text}”` : item.text;
             if (i === 0) li.style.fontWeight = '800';
+            // Every line whose clip may play carries the voice tag; it lights up on the line whose
+            // clip plays, as the subtitle box does, and stays dim while the line is silent.
+            const tag = i > 0 ? model.bestTags?.[i - 1] : null;
+            if (tag) {
+              const chip = el('span', 'tk-voice', tag);
+              chip.classList.toggle('tk-quiet', i - 1 !== model.bestSpeaking);
+              li.append(chip);
+            }
             return li;
           }),
         );
@@ -199,15 +268,21 @@ export function createTalkView(container: HTMLElement, on: TalkViewHandlers): Ta
         title.textContent = model.screen.title;
         sub.textContent = model.screen.sub ?? '';
         sub.hidden = !model.screen.sub;
+        // The picture can arrive after the question. Hide both renderers until the
+        // recorded answer, even with audio off. Revisiting the choice resets the reveal.
+        if (shownArt !== model.screen.art || model.choice) {
+          art.classList.toggle('tk-guess', model.screen.art === 'kickoff-rice');
+        }
+        if (model.line?.voice === 'gigi-quintillion') art.classList.remove('tk-guess');
         if (shownArt !== model.screen.art) {
           const id = model.screen.art;
           // Static markup from art.ts, no user text. It stays when the picture fails.
           art.innerHTML = artSvg(id);
           shownArt = id;
-          const picture = SLIDE_ART[id];
+          const picture = slideArt(talk.id, id);
           if (picture) {
             void withArt2d(picture.key, (url) => {
-              const frame = shownArt === id && art.isConnected ? slidePicture(id, url) : null;
+              const frame = shownArt === id && art.isConnected ? slidePicture(talk.id, id, url) : null;
               if (frame) art.replaceChildren(frame);
             });
           }
@@ -221,14 +296,15 @@ export function createTalkView(container: HTMLElement, on: TalkViewHandlers): Ta
         builderText.replaceChildren(
           document.createTextNode(model.builder.text),
           el('small', '', model.builder.confidence),
+          ...(model.builder.source ? [el('small', '', model.builder.source)] : []),
         );
       }
 
-      const speech = model.best ? { speaker: null, text: UI.skipClose } : model.line;
-      say.hidden = speech === null;
-      say.classList.toggle('tk-stage-dir', speech?.speaker === null);
-      name.textContent = speech?.speaker ?? '';
-      line.textContent = speech?.text ?? '';
+      shown = {
+        speech: model.best ? { speaker: null, text: UI.skipClose } : model.line,
+        voice: model.best ? '' : (model.voice ?? ''),
+      };
+      paintSay();
 
       const choiceKey = model.choice ? `${model.choice.prompt}|${model.choice.options.join('|')}` : '';
       if (choiceKey !== shownChoices) {
@@ -252,7 +328,7 @@ export function createTalkView(container: HTMLElement, on: TalkViewHandlers): Ta
       prev.disabled = model.best !== null;
     },
     dispose(): void {
-      stopPitch();
+      stopAudio();
       container.classList.remove('tk-open');
       root.remove();
     },

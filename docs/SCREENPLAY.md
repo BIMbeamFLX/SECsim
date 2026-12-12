@@ -1,367 +1,401 @@
-# SECsim – Drehbuch W1–W6 (SCREENPLAY)
+# SECsim – W1–W6 screenplay (SCREENPLAY)
 
 CLAUDE.md is the only authority. This document is a proposal by another AI; where it differs from CLAUDE.md or docs/WEEK-PLAN.md, those win (Felix, 2026-11-29).
 
-Stand: 27.11.2026, Story-Freeze (ElonB). Schreiber: Game Designer. Quelle: Raum „SECsim Design“ (Game Designer, ElonB, Asmongold, Lichtregime, Netcode Engineer, Grokern) und Repo-Docs.
-Lücken stehen als **[FELIX]**. Nichts davon ist erfunden. Wo eine Zeile nur ein Vorschlag ist, steht **[Vorschlag]**.
-Spieltext im Spiel ist **Englisch**. Zeilen, die im Raum auf Deutsch abgenommen wurden, stehen hier auf Deutsch und bekommen ihre englische Fassung beim Lock **[EN beim Lock]**.
+Historical proposal frozen by ElonB on 2026-11-27. Written by Game Designer using the “SECsim Design” room (Game Designer, ElonB, Asmongold, Lichtregime, Netcode Engineer, Grokern) and the repository docs.
+**[FELIX]** marks a gap left open for Felix. **[Proposal]** marks a suggested line.
+The game is in **English**. Lines approved in German in the room appear here in draft translation. **[EN at lock]** means the English wording still needs approval at script lock. Historical dialogue and casting notes do not grant permission to use anyone’s voice or likeness.
 
 ---
 
-## 0. Rahmen
+## 0. Framework
 
-- **SECsim** ist eine gewaltfreie Singleplayer-Demo im Browser (1:1-Funchal), Lernspiel: Trennung von Geld und Staat als Mechanik, nie als Predigt. Fight-Club-Vibe ohne Fäuste.
-- **SECsim ist Proof of Work für Palace of Culture** und gleichzeitig die Werbung dafür. Palace (Charaktererstellung, Welten bauen, PvP, Gewalt) ist bis zum Ende der 6 Wochen tabu.
-- **Feste Figur**, kein Charakter-Editor, kein Signup-Beat. Wer per signiertem Nostr-Request (Street of SEC, `sec1.citadel-resources.com`) zugestimmt hat, kommt mit seinem **sec1-Avatar**; alle anderen sind **erfundene Figuren** mit demselben Titel.
-- **W6 endet mit der Tür zum Palace und Schnitt.** Teaser, kein Clip.
-- **Werbung = die Clips im Spiel.** Kein eigener Trailer. Jede Woche ein Clip (< 15 s, ohne Kontext verständlich), am Ende der Browser-Link ohne Download.
-- **Key Visual:** Funchal bei Nacht, das grüne FIAT-LUX-Schild der Bank geht aus, darunter die Bucht voller oranger Lichter, und **jedes orange Licht gehört seinem Besitzer**.
-- **Erzähl-Hierarchie:** Die Story tragen der Spieler, Rudi Ransom, die Mitbewohner und die 6 Kapitäne. Die 600-Billion-Crew sind die NPCs der Insel (Namensschild, C-Titel, ein Spruch). Szene-Parodien sind Cameos (höchstens 3 Auftritte, je ein Satz). Höchstens ein Cameo pro Szene.
-- **Spannungsbogen:** ruhig und rätselhaft in W1, eskalierend bis zum Ballon-, FIPS- und U-Boot-Netz in W6. Zwei Fragen tragen alle 6 Wochen: Überleben deine Euro-Ersparnisse? Wer ist Rudi?
-- **Gegenspieler mit Gesicht:** Filialleiter **Senhor Sicher** (Mensch). W1 schenkt er den Kuli, W3 macht er den Haarschnitt am Konto persönlich, W6 steht er stumm mit dem Pappschild.
-- **SicherBot:** der einzige Bank-Chatbot, ein flach grüner Bildschirm am Schalter, fest gescriptet (kein LLM), die einzige perfekt glatte Stimme im Spiel.
-- **Vielfalt:** Weibliche Figuren tragen Story-Rollen, nicht nur Gags: Qiao Lan (Kapitänin W4), `mhb` „mrs. honeybadger“, Dona Graça, Avó Lurdes (W4/W5).
-- **Woche:** Mo Walk/Grillen, Di–Mi Workshops, Do Bauen, Fr Demo Day.
+- **SECsim** is a nonviolent single-player browser demo set in a 1:1 model of Funchal. Players learn about the separation of money and state through the mechanics. Give it the underground atmosphere of Fight Club without the fights.
+- **SECsim is proof of work for Palace of Culture** and doubles as its promotion. Keep Palace (character creation, world building, PvP, violence) under wraps until the end of the six weeks.
+- **One fixed player character.** No character editor or sign-up scene. Anyone who consented through a signed Nostr request (Street of SEC, `sec1.citadel-resources.com`) appears with their **sec1 avatar**. Use **fictional characters** with the same titles for everyone else.
+- **W6 ends at the door to the Palace. Cut.** Keep this teaser out of the clips.
+- **The in-game clips are the ads.** No separate trailer. One self-contained clip per week, under 15 seconds, ending with the browser link. No download.
+- **Key visual.** Funchal at night. The bank’s green FIAT LUX sign goes dark. The bay below is full of orange lights, and **every orange light belongs to its owner**.
+- **Story roles.** The player, Rudi Ransom, the flatmates and the six captains carry the story. The 600 Billion crew play the island NPCs, each with a name tag, a C-title and one line. Community parodies get cameos, at most three appearances with one line each. One cameo per scene at most.
+- **Arc.** Quiet and mysterious in W1, building to the balloon, FIPS and submarine network in W6. Two questions span all six weeks. Will your euro savings survive? Who is Rudi?
+- **A human antagonist.** Branch manager **Senhor Sicher** gives you a pen in W1, personally gives your account a haircut in W3 and stands silently with a cardboard sign in W6.
+- **SicherBot.** The bank’s only chatbot is a flat green screen at the counter. Its lines are scripted, with no LLM. The only perfectly smooth voice in the game.
+- **Diversity.** Women drive the story as well as the jokes. Qiao Lan (W4 captain), `mhb` “mrs. honeybadger”, Dona Graça and Avó Lurdes (W4/W5).
+- **Weekly rhythm.** Monday Walk and barbecue, Tuesday and Wednesday workshops, Thursday build, Friday Demo Day.
 
-### Regeln für jede Szene
-- Ein Minispiel pro Woche, höchstens 60 Sekunden, die Lehre ist die Spielregel.
-- Höchstens ein Witz pro Szene, deadpan, danach Stille. Witze stehen in der Welt (Schilder, Quittungen, NPC-Sprüche im Vorbeigehen), nicht als Dialog zum Wegklicken.
-- Gespielt wird für das Ohr: gesprochene Zeilen höchstens 100 Zeichen. Getestet wird W1 zuerst mit Text und Sound, vertont wird erst nach dem Lock.
-- Gerenderte Clips unter 15 s, Skip ab Sekunde 1, ersetzen nie eine spielbare Szene.
-- **Skandal-Check (ElonB), 3 Fragen:** Zielt der Witz nach oben (Staat, Bank, Bot, unsere eigene Szene)? Trifft er das, was jemand tut, nicht, wer jemand ist (nie Herkunft, Geschlecht, Krankheit, Aussehen)? Klingt er nicht wie ein echtes Zitat einer echten Person? Wer bei einer Frage durchfällt, fliegt raus.
-- **Licht:** Orange `#F7931A` nur für Geld und Schlüssel, die jemand selbst hält. Bank-Grün (FIAT LUX, Euro-Screens) wird von W1 bis W3 jede Woche grüner und flacher, bis es in W3 ausgeht. Crew und die 21 unter warmem 2700-K-Licht, aber ohne Orange. Lila `#7A3EE0` nur bei Nostr. Jede dunkle Szene hat genau eine klar lesbare Lichtquelle mit Kontur.
+### Rules for every scene
+
+- One minigame each week, 60 seconds at most. The rule teaches the lesson.
+- At most one joke per scene, delivered deadpan, followed by silence. Put jokes on signs, receipts and passing NPCs’ lips. Players should never have to click through a joke.
+- Write for the ear. Spoken lines run to 100 characters at most. Test W1 with text and sound first. Record voices after script lock.
+- Rendered clips run under 15 seconds. Allow skipping after one second. Never replace a playable scene with a clip.
+- **Controversy check (ElonB).** Does the joke punch up at the state, the bank, the bot or our own community? Is it about someone’s actions, avoiding origin, gender, illness and appearance? Is it clearly distinct from an actual quote by a real person? Cut it if it fails any of the three.
+- **Lighting.** Reserve orange `#F7931A` for money and keys people hold themselves. Bank green (FIAT LUX and euro screens) gets greener and flatter each week from W1 until it goes out in W3. Light the crew and the 21 with warm 2700 K light, without orange. Reserve purple `#7A3EE0` for Nostr. Give every dark scene exactly one clearly outlined, legible light source.
 
 ---
 
-## 1. Wochen
+## 1. Weeks
 
 ### W1 · Maps: Keys and Lightning
-**Kapitän:** Gigi (Verb: staunt). Sein Key signiert die echte Notiz in Szene 3.
-**Gefühl:** Aus dem Grau in die Sonne geworfen, ruhig und etwas seltsam, mit einer ersten Rechnung, die nicht aufgeht. Am Anfang allein, Wendepunkt: Namen beweisen nichts mehr, nur Signaturen. Am Ende merkst du, dass die Bank ein paar Stunden weg war und keiner sie vermisst hat.
 
-| Szene | Ort | Licht (Lichtregime) | Ton | Zeile |
+**Captain** Gigi (verb “marvels”). His key signs the genuine note in scene 3.
+
+**Feel.** You land in the sun after a lifetime of grey. It’s quiet, slightly strange, and the first bill doesn’t add up. You start alone. The turning point comes when names stop proving anything and only signatures count. By the end, you realise the bank disappeared for a few hours and nobody missed it.
+
+| Scene | Location | Lighting (Lichtregime) | Sound | Line |
 |---|---|---|---|---|
-| S1 So | Flughafen-Vorplatz, Kiosk von Dona Graça. Quittung „Abroad fee 2.75 € · Fee for the fee 0.21 € · Thank you for your time.“ Ihr Handy zeigt auf deins, Ping, +100,000 sats. | Blasses Mittagslicht im Atlantikdunst, flach und fremd. Graças Handy ist das einzige Orange im Bild. Die Quittung ist grau, das Geld orange. | Kofferrollen, Möwen, trockenes Piepen des Kartenlesers; der Sats-Ping als warmer, runder Ton. | GRAÇA: „Euros, they print. These, nobody prints. Not even me.“ |
-| S1b | Bankschalter FIAT LUX, Senhor Sicher schenkt dir einen Kuli. Schalterschild als Bildgag: „Ihr Geld ist bei uns sicher. Vor Ihnen.“ [EN beim Lock] Zeitpunkt in der Woche: [FELIX] | Senhor Sicher von unten mit kaltem Bildschirmlicht seines Hotline-Headsets, lächelt freundlich. | Neonsummen. | SICHER: „Der gehört Ihnen.“ Pause. „Solange die Einlagensicherung hält.“ [EN beim Lock] |
-| S2 Mo | Taxistand, dann Lido. Erstes CONVINCE!: Senhor Tó will nur Karte oder Bar, am Ende sagt er ja. Gigi mit „GM.“, ein weißer Hase hüpft in den Tunnel, die Kohorte folgt auf E-Scootern nach Câmara de Lobos. Der Levada-Satz fliegt raus, er wird zum Minispiel. | Erste volle Sonne, hart, kurze Schatten. Im Tunnel plötzlich dunkel, am Ende hell. | Bei Tós „Ja“ Fahrtwind und Scooter-Surren; an der Levada nur Wasser. | GIGI: „Follow the white rabbit. The rabbit hole is deep.“ |
-| S3 Di 06:00 | Cowork-Hof. Zettel am Board: „Mandatory table tennis at 06:00“, signiert mit der npub des Kapitäns. Wer nur den Namen geprüft hat, steht allein mit der Katze da. Die Fälschung war von BrainOrb. | Blaue Stunde, kalter Himmel, nur der Zettel warm angeleuchtet. Keine Musik, die Leere ist die Pointe. | Stille, ein Tischtennisball, den keiner schlägt, Gähnen der Katze. | Katze: gähnt. |
-| S3b Mi | Beim Pitch im Cowork ist die ganze Kohorte da. Gigi leitet als Kapitän die Teamwahl, Pablo betreut die Presse und Jin legt die Kopie des Crew-Buchs bereit. | Tageslicht im Hof. | Stühlerücken. | – |
-| S4 Fr | Der Schreckschuss: Alle Handys flach fluoreszierend grün: „Scheduled maintenance. Thank you for your time.“ Die Kaffeemaschine im Cowork läuft weiter, sie nimmt Sats. Nachmittags Demo Day „Proof of Coffee“ gegen den grauen Herrn: Die Kaffeezahlung scheitert absichtlich, das Team findet den blockierenden Kanal, der Kaffee wird bezahlt. Um 15:00 ist die Bank zurück. | Flaches Fluoreszenz-Grün, Neonbrummen, keine Schatten; die Kaffeemaschine als einziges warmes Licht. Um 15:00 kommt das Grün zurück, einen Tick kälter. | Neonbrummen, Gurgeln der Kaffeemaschine. | GREY GENTLEMAN (zahlt mit Coupon): „Coupon refused. Not in the book.“ · BRAINORB: „Wait, was it gone?“ |
-| S5 Fr Nacht | Bett, Daily Digest. Geldzeile: „Your card: 2,281.04 €. From Monday it buys 5 % fewer sats.“ Zwei Nachrichten von Rudi mit gleichem Text, nur eine gültig signiert. Du prüfst sie, wie am Dienstag gelernt. | Eine warme Lampe, dunkles Fenster, das Meer. Die gültige Nachricht bekommt orangen Siegel-Glanz, die gefälschte bleibt grau. | Nur Brandung, die Woche endet still. | RUDI (siehe unten) |
+| S1 Sun | Airport forecourt, Dona Graça’s kiosk. Receipt reads “Abroad fee 2.75 € · Fee for the fee 0.21 € · Thank you for your time.” She points her phone at yours. Ping, +100,000 sats. | Pale noon light in Atlantic haze, flat and unfamiliar. Graça’s phone is the only orange in frame. Grey receipt, orange money. | Rolling suitcases, gulls, the card reader’s dry beep. The sats ping is warm and round. | GRAÇA: “Euros, they print. These, nobody prints. Not even me.” |
+| S1b | FIAT LUX counter. Senhor Sicher gives you a pen. Sign gag “Your money is safe with us. From you.” [EN at lock] Timing within the week [FELIX] | Cold screen light from his hotline headset lights Senhor Sicher from below. Friendly smile. | Neon hum. | SICHER: “It’s yours.” Pause. “As long as the deposit insurance holds.” [EN at lock] |
+| S2 Mon | Taxi rank, then Lido. First CONVINCE! Senhor Tó takes only cards or cash but finally says yes. Gigi says “GM.” A white rabbit hops into the tunnel. The cohort follows on electric scooters to Câmara de Lobos. Cut the levada line and make it a minigame. | First full sun, hard light and short shadows. Sudden darkness in the tunnel, bright at the exit. | Wind and scooter hum when Tó agrees. Only water at the levada. | GIGI: “Follow the white rabbit. The rabbit hole is deep.” |
+| S3 Tue 06:00 | Cowork courtyard. A note on the board reads “Mandatory table tennis at 06:00”, signed with the captain’s npub. Check only the name and you’re alone with the cat. BrainOrb forged it. | Blue hour, cold sky. Only the note gets warm light. No music. The emptiness is the punchline. | Silence, a table tennis ball nobody hits, a cat yawning. | Cat yawns. |
+| S3b Wed | The whole cohort attends the cowork pitch. Gigi leads team selection as captain, Pablo handles the press and Jin lays out a copy of the crew book. | Daylight in the courtyard. | Chairs scraping. | – |
+| S4 Fri | First warning. Every phone turns flat fluorescent green. “Scheduled maintenance. Thank you for your time.” The cowork coffee machine keeps running on sats. Afternoon Demo Day, “Proof of Coffee” against the Grey Gentleman. A coffee payment fails by design. The team finds the blocked channel and pays for coffee. The bank returns at 15:00. | Flat fluorescent green, neon hum, no shadows. The coffee machine is the only warm light. The green returns a shade colder at 15:00. | Neon hum, coffee machine gurgling. | GREY GENTLEMAN (paying with a coupon): “Coupon refused. Not in the book.” · BRAINORB: “Wait, was it gone?” |
+| S5 Fri night | Bed, Daily Digest. Balance line “Your card: 2,281.04 €. From Monday it buys 5 % fewer sats.” Two identical messages from Rudi. Only one has a valid signature. Check them as you learned on Tuesday. | One warm lamp, a dark window, the sea. An orange seal glows on the genuine message. The forgery stays grey. | Only surf. The week ends quietly. | RUDI (see below) |
 
-- **Cameo BTC Lessons:** Die Crew notiert Seed-Wörter, im Hintergrund blitzt ein Handy, alle erstarren. BTC LESSONS: „…and never photograph it.“ Licht: ruhige Schreibtischlampe bei 4000 K. Szene: [FELIX]
-- **Minispiel (≤ 60 s):** Levada-Kanal. Du verteilst Wasser auf Terrassen, es fließt nur von der Seite, die welches hat. Falsch gefüllt, kommt der Kaffee nicht an (Liquidität, ohne dass das Wort fällt). Dazu das Tischtennis um 06:00 als Signaturprüfung. Licht: Levada im grünen Waldschatten, Wasser glitzert, wenn es fließt; Tischtennis in der Blauen Stunde.
-- **Wow:** Gleißende Sonne am Tunnelende, dann Câmara de Lobos. **WTF:** Der weiße Hase ist echt, und der Fischhändler wird „Senhor Miner“ mit Goldkette, weil du das Wechselgeld vergessen hast.
-- **Clip:** Du um 06:00 allein im Hof mit der Katze.
-- **Rudi:** „They took a slice. Not a fee. A habit. Hold what you hold.“ (Stimme leise, nur Text in W1 laut Lichtregime)
-- **Lücken:** [FELIX] Grillen W1: „Mountainbike-Downhill vom Monte“ oder „Barbecue in Câmara de Lobos mit Zé Espetada“? Fehlende Szene: Mittwoch-Pitch und Teamwahl. [FELIX] Zeitpunkt der Kuli-Szene und der BTC-Lessons-Szene.
+- **BTC Lessons cameo.** The crew write down seed words. A phone flashes in the background. Everyone freezes. BTC LESSONS: “…and never photograph it.” Steady 4000 K desk lamp. Scene [FELIX]
+- **Minigame (≤ 60 s).** Levada channel. Share water between terraces. It can only flow from the side that has some. Fill the wrong side and the coffee never arrives. Teach liquidity without naming it. The 06:00 table tennis appointment also tests signatures. Green forest shade over the levada. Flowing water sparkles. Table tennis at blue hour.
+- **Wow.** Dazzling sun at the tunnel exit, then Câmara de Lobos. **WTF.** The white rabbit is real. The fishmonger becomes “Senhor Miner”, complete with a gold chain, because you forgot your change.
+- **Clip.** You alone with the cat in the courtyard at 06:00.
+- **Rudi.** “They took a slice. Not a fee. A habit. Hold what you hold.” (Quiet voice. Text only in W1 per Lichtregime.)
+- **Open.** [FELIX] W1 barbecue, downhill mountain biking from Monte or a barbecue in Câmara de Lobos with Zé Espetada? Missing scene, Wednesday pitch and team selection. [FELIX] Schedule the pen and BTC Lessons scenes.
 
 ### W2 · Maps: Nostr
-**Kapitän:** `dni` (CEO), führt den Relay-Umzug (Verb: überzeugt).
-**Gefühl:** Das Grau sickert zurück. Preise kriechen, Boards bannen dich, aber dein Name bleibt deiner. Übermütig nach W1, Wendepunkt Mittwoch: Das Lido-Board bannt dich und deine Einladung erreicht niemanden. Freitag: Niemand kann dir deinen Schlüssel nehmen, die Einladung kommt trotzdem an.
 
-| Szene | Ort | Licht | Ton | Zeile |
+**Captain** `dni` (CEO) leads the relay move (verb “persuades”).
+
+**Feel.** Grey creeps back in. Prices inch up, boards ban you and your name stays yours. You’re cocky after W1. On Wednesday the Lido board bans you and nobody gets your invitation. On Friday, nobody can take your key and the invitation gets through anyway.
+
+| Scene | Location | Lighting | Sound | Line |
 |---|---|---|---|---|
-| S1 Mo | Barreirinha, Daily Digest: „Poncha: 3,000 sats, same as last week. On your card: €3.16 instead of €3.00.“ Keiner sagt etwas, der Kellner schenkt nach. | Morgensonne auf roten Dächern. Euro-Zeile im Hauch Bank-Grün, Sats-Zeile orange. Der Farbunterschied erklärt den Witz. | Gläserklirren. | – |
-| S1b | Bankschalter: SicherBot beantwortet jede Frage gleich, auch die nach dem Klo. Dazu: Der Herr vom Ministerium enthüllt ein Denkmal „für die Opfer der Inflation“. Bezahlt hat es die Inflation. (ein Witz pro Szene: Szene-Zuordnung [FELIX]) | SicherBot: flach grüner Bildschirm. | perfekt glatte Stimme | SICHERBOT: „Great question! Your money is safe.“ |
-| S2 Di | Cowork, Mapskys Talk „X Marks the Money“. Mitten im Talk stirbt `mapsky-prod-1`, denn „the cloud“ ist ein Gebäude. Die Kohorte bringt ihre Kopien zurück, der Spieler wählt, welche Kopie genutzt wird. | Beamerkegel im Halbdunkel; Beamer schwarz, ein einsames Standby-LED („die Cloud“); dann gehen die Laptops nacheinander warm an. | Lüfterbrummen. | MAPSKY: „Nu. Who has a copy? Davai.“ [Vorschlag] |
-| S2b Di | Nach dem Talk hält Mapsky daran fest, alle Pins mit seinem eigenen Schlüssel zu signieren. Gigi wirft ihn aus der Gruppe. | Das Bild kommt noch von Shadrachs Laptop. | Lüfter. | – |
-| S3 Mi | Lido, Tischtennis gegen den Relay-Betreiber. Du gewinnst, er ist beleidigt, bannt dich von seinem Board, und gleich danach seine eigene Mutter, weil sie dich gelikt hat. Deine Grill-Einladung erreicht niemanden. Du siehst drei Boards und wo deine Mitbewohner lesen, pinnst die Einladung dort und aktualisierst deine „I post here“-Karte. Ein NPC rät „just make a new account“; wer zustimmt, verliert seine Follows. | Golden Hour, Gegenlicht über der Brandung. Beim Bann wird das Board des Betreibers grau, die anderen drei bleiben warm. | Brandung, Klacken des Balls. | RELAY OPERATOR: „My board. My rules.“ |
-| S4 Do Nacht | Das Lido-Board, das einzige, das nachts offen ist. Du trägst das Relay ein und holst das Event. | Eine Lampe am Steg, Mondlicht auf dem Atlantik. Rudis Nachricht als einziges warmes Display. | leises Druckerrattern | RUDI (siehe unten) |
-| S5 Fr | Demo Day „Die Rohrpost“: BrainOrb und Shadrach sollen dieselbe signierte Einladung öffnen. Falle der Bank: „Fresh account? Free.“, wer reinfällt, hört „Who's this?“. Das Lido bannt dich live, die Einladung kommt trotzdem an. Danach Klippenspringen und Wasserschlacht. | Innen Röhrenklänge, Bank-Grün auf dem Projektor; draußen Grillglut, Funken, Wasserspritzer, letztes Abendlicht. | Rumpeln der Rohrpost-Kapseln. | BANK (Projektor): „GreyBoard. One board for everyone. We decide what is shown.“ · RACOODNIS TONNE: überquillt. BRAINORB: „He ate the invitation.“ |
+| S1 Mon | Barreirinha, Daily Digest. “Poncha: 3,000 sats, same as last week. On your card: €3.16 instead of €3.00.” Nobody speaks. The waiter refills the glasses. | Morning sun on red roofs. A hint of bank green on the euro line, orange on the sats line. The colours tell the joke. | Glasses clinking. | – |
+| S1b | At the counter, SicherBot answers every question the same way, including directions to the toilet. The man from the ministry unveils a monument “to the victims of inflation” [EN at lock]. Inflation paid for it. One joke per scene, allocation [FELIX]. | SicherBot’s flat green screen. | Perfectly smooth voice. | SICHERBOT: “Great question! Your money is safe.” |
+| S2 Tue | Cowork. Mapsky’s talk “X Marks the Money”. Halfway through, `mapsky-prod-1` dies because “the cloud” is a building. The cohort bring their copies back. The player picks one. | Projector beam in a dim room. The projector goes black, leaving one standby LED (“the cloud”). Warm laptops light up one by one. | Fan hum. | MAPSKY: “Nu. Who has a copy? Davai.” [Proposal] |
+| S2b Tue | After the talk, Mapsky insists on signing all pins with his own key. Gigi kicks him out of the group. | Shadrach’s laptop still supplies the picture. | Fans. | – |
+| S3 Wed | Lido. You beat the relay operator at table tennis. Offended, he bans you from his board, followed by his own mother for liking your post. Nobody gets your barbecue invitation. You see three boards and where your flatmates read. Pin the invitation there and update your “I post here” card. An NPC suggests “just make a new account”. Agree and lose your follows. | Golden hour, backlit surf. His board turns grey at the ban. The other three stay warm. | Surf, the ball clicking. | RELAY OPERATOR: “My board. My rules.” |
+| S4 Thu night | The Lido board is the only one open at night. Enter the relay and fetch the event. | One lamp on the pier, moonlight on the Atlantic. Rudi’s message is the only warm display. | Quiet printer rattle. | RUDI (see below) |
+| S5 Fri | Demo Day, “The Pneumatic Post”. BrainOrb and Shadrach must open the same signed invitation. The bank offers “Fresh account? Free.” Take the bait and hear “Who's this?”. The Lido bans you live. The invitation still arrives. Cliff diving and a water fight follow. | Indoors, resonant tubes and bank green on the projector. Outside, glowing coals, sparks, splashes and the last evening light. | Capsules rattling through the pipes. | BANK (projector): “GreyBoard. One board for everyone. We decide what is shown.” · RACOODNI’S BIN overflows. BRAINORB: “He ate the invitation.” |
 
-- **Minispiel (≤ 60 s):** Lido-Bann mit Relay-Wechsel: Ein Relay sperrt dich mitten in der Wasserschlacht, du trägst in Sekunden ein anderes ein und spielst weiter. Dazu Tischtennis-Revanche gegen den Relay-Betreiber mit signiertem Leaderboard (der Highscore ist ein signiertes Nostr-Event, das dir gehört). Licht: Lido-Bann im harten Mittagslicht.
-- **Weltgags W2 (aus dem Raum, je höchstens einer pro Szene):** Mempool als Lido-Pool, in dem Transaktionen auf Liegen warten, bis jemand mehr Gebühr zahlt. „There are no raccoons on Madeira“, und Racoodni frisst dein Nostr-Event aus der Tonne („Proof of Snack“). Bank-Werbung „Quantitative Easing. Now with extra easing.“ [neu, Humorbibel].
-- **Wow:** Der Lido-Steg bei Nacht, eine Lampe. **WTF:** Der Relay-Betreiber bannt seine eigene Mutter.
-- **Clip:** Der Relay-Betreiber bannt seine eigene Mutter.
-- **Rudi:** „THEY printed again. The coffee costs more and they will call it weather. A package is already on the water.“
-- **Lücken:** [FELIX] Thema des Walks W2. [FELIX] Mapskys Zeile (Vorschlag).
+- **Minigame (≤ 60 s).** A relay blocks you during the water fight. Enter another relay in seconds and keep playing. Rematch the operator at table tennis with a signed leaderboard. Your high score is a signed Nostr event you own. Hard noon light for the Lido ban.
+- **World jokes from the room, one per scene at most.** A Lido mempool where transactions wait on sun loungers until someone pays a higher fee. “There are no raccoons on Madeira”, and Racoodni eats your Nostr event out of the bin (“Proof of Snack”). Bank ad “Quantitative Easing. Now with extra easing.” [new, humour bible]
+- **Wow.** Lido pier at night, one lamp. **WTF.** The relay operator bans his own mother.
+- **Clip.** The relay operator bans his own mother.
+- **Rudi.** “THEY printed again. The coffee costs more and they will call it weather. A package is already on the water.”
+- **Open.** [FELIX] W2 Walk topic. [FELIX] Mapsky’s proposed line.
 
 ### W3 · Bail-in
-**Kapitän:** `p` „protom“ (CBDC), führt ausgerechnet durch den Bail-in (Verb: zweifelt).
-**Gefühl:** Der Boden ist weg. Fight-Club-Kern der Demo.
 
-| Szene | Ort | Licht | Ton | Zeile |
+**Captain** `p` “protom” (CBDC) takes you through the bail-in, of all things (verb “doubts”).
+
+**Feel.** The ground gives way. This is the Fight Club heart of the demo.
+
+| Scene | Location | Lighting | Sound | Line |
 |---|---|---|---|---|
-| S1 | Kartenspiel in der Kneipe, die Bank druckt Karten nach. Schild: „Inflation is just prices expressing themselves.“ Am Montag ist der Teppich aus der Wohnung weg (Rug Pull vom Token-Verkäufer). | Kneipenlampe über dem Tisch, die nachgedruckten Karten flimmern grün, deine Hand bleibt warm. Montag hartes Morgenlicht auf dem leeren Boden. | Karten, Kneipe. | FRANCHOVY: „fix: carpet ownership race condition.“ |
-| S2 | Grey App Store und PonchaCoin-Miner-Napplet. | Kaltes, gleichmäßiges Store-Licht wie im Elektronikmarkt, ohne Schatten; der Miner-Napplet blinkt hektisch. | – | – |
-| S3 Fr 08:00 | Bail-in. SicherBot geht als Erstes aus, stumm, ohne Text. In der Warteschlange spuckt der Automat einen Zettel aus. Am Schalter steht ein Friseurstuhl, Senhor Sicher schneidet persönlich, der Kuli aus W1 liegt daneben. Bon: „Haircut 6.75 % · Barber: Sicher“. Dann gehen die Röhren aus, FIAT LUX ist dunkel. Karte 7 Spieltage gesperrt, danach 6,75 % Abgabe. Bezahlt wird mit dem, was sich noch bewegt (Sats, Napplet). | FIAT LUX auf maximalem Grün über der Schlange, Friseurstuhl unter einem Spot, die Schere klickt, dann gehen die Röhren aus. Senhor Sicher dimmt sein Licht nur leicht. | Ventilatorbrummen, Scherenklicken, dann absolute Stille. | SICHER (Friseurstuhl, einziger Witz der Szene): „Wie immer, nur die Spitzen?“ [EN beim Lock] · Automatenzettel (eigene Warteschlangen-Szene): „Danke für Ihre Spende an die Stabilität.“ [EN beim Lock] |
-| S4 | Demo Day „Die Gästezimmer“. | Gästezimmer im Halbdunkel. | – | – |
-| S5 Nacht | Cowork-Keller unter einer Lampe, Rudi. | Eine warme Kellerlampe, Tischtennis-Klacken, Flüstern; draußen nur noch orange Inseln. „I am going dark“ = eine Sekunde Schwarz. | Eine Sekunde kein Ton. | RUDI (siehe unten) |
+| S1 | Card game in the pub. The bank prints more cards. Sign reads “Inflation is just prices expressing themselves.” On Monday the rug disappears from the flat. The token seller pulled it. | Pub lamp above the table. Reprinted cards flicker green. Your hand stays warm. Hard Monday morning light on the bare floor. | Cards, pub noise. | FRANCHOVY: “fix: carpet ownership race condition.” |
+| S2 | Grey App Store and PonchaCoin miner napplet. | Cold, even, shadowless electronics store lighting. The miner napplet blinks frantically. | – | – |
+| S3 Fri 08:00 | Bail-in. SicherBot goes dark first, silently, without a word on screen. The queue machine spits out a ticket. A barber’s chair at the counter. Senhor Sicher handles the haircut himself, the W1 pen beside him. Receipt reads “Haircut 6.75 % · Barber: Sicher”. The tubes go out. FIAT LUX is dark. Card locked for seven game days, then a 6.75% levy. Pay with whatever still moves (sats, napplet). | FIAT LUX at maximum green above the queue. Spotlight on the chair, scissors click, tubes go out. Senhor Sicher dims his own light only slightly. | Fan hum, scissors clicking, then absolute silence. | SICHER (barber’s chair, only gag in the scene): “Just a trim, as usual?” [EN at lock] · Ticket (separate queue scene): “Thank you for your donation to stability.” [EN at lock] |
+| S4 | Demo Day, “The Guest Rooms”. | Dimly lit guest rooms. | – | – |
+| S5 Night | Cowork basement, one lamp, Rudi. | One warm basement lamp, table tennis clicks, whispers. Only islands of orange outside. “I am going dark” cuts to black for one second. | One second of silence. | RUDI (see below) |
 
-- **Minispiel (≤ 60 s):** Kartenspiel, bei dem die Bank mitten in der Runde Karten nachdruckt und deine Hand weniger wert wird. Die Lehre (Inflation) steckt in der Regel.
-- **Wow:** Der Cowork-Keller unter einer Lampe, alle flüstern; FIAT LUX geht aus. **WTF:** Der Bail-in-Schalter hat einen Friseurstuhl.
-- **Clip:** Der Friseurstuhl: „Wie immer, nur die Spitzen?“, die Schere klickt, Bon 6,75 %.
-- **Rudi:** „THEY locked the door from the inside and called it a rescue. Pay with what still moves. I am going dark.“
-- **Lücken:** [FELIX] Napplet-Inhalt erst nach dem Live-Text von NIP-5D. [FELIX] Boot-Freischaltung ja/nein. [FELIX] Satz von Qiao Lan. [FELIX] Bestätigt Felix Claudes Formulierung Sklaverei/Inflation als versteckte Knechtschaft (SB §1.1) als Unterton? [FELIX] Walk W3, Talk W3.
+- **Minigame (≤ 60 s).** Mid-hand, the bank prints more cards and your hand loses value. The rule teaches inflation.
+- **Wow.** Everyone whispers under one lamp in the cowork basement. FIAT LUX goes dark. **WTF.** A barber’s chair at the bail-in counter.
+- **Clip.** The barber’s chair. “Just a trim, as usual?” [EN at lock] Scissors click. Receipt, 6.75%.
+- **Rudi.** “THEY locked the door from the inside and called it a rescue. Pay with what still moves. I am going dark.”
+- **Open.** [FELIX] Wait for the live NIP-5D text before deciding napplet content. [FELIX] Unlock boats? [FELIX] Qiao Lan’s line. [FELIX] Does Felix approve Claude’s slavery/inflation as hidden bondage wording (SB §1.1) as subtext? [FELIX] W3 Walk and talk.
 
-### W4 · Mesh: Die leere Insel
-**Kapitänin:** Qiao Lan (Verb: hält).
-**Gefühl:** Stolz auf die ersten Nodes, dann plötzliche Stille, dann findest du deine Leute wieder. Von „wir bauen etwas“ über Donnerstag (Internet weg) zu „unser Netz hatten sie nie“.
+### W4 · Mesh: The Empty Island
 
-| Szene | Ort | Licht | Ton | Zeile |
+**Captain** Qiao Lan (verb “holds”).
+
+**Feel.** Pride in the first nodes, sudden silence, then finding your people again. From “we’re building something” through Thursday’s internet loss to “they never had our network”.
+
+| Scene | Location | Lighting | Sound | Line |
 |---|---|---|---|---|
-| S1 Mo | Altstadt, Balkon der Avó Lurdes. Sie reicht seit 40 Jahren Nachrichten von Balkon zu Balkon; du bringst eine über Sichtlinie zur Barreirinha. Später unterbricht Avó einen Maxi, der ihr 40 Minuten Bitcoin erklärt (sie hat seit 1974 Gold unter der Matratze). | Nachmittagslicht in enger Gasse, Wäsche im Gegenlicht; jeder Hop blitzt kurz orange am nächsten Balkon. | – | AVÓ: „Und was machst du, wenn der Strom weg ist?“ [EN beim Lock] · Digest: „Grandma is 3 hops ahead.“ |
-| S2 Mi | Das Schiff, Masthead Node. Antenne den 25-m-Mast hoch, Qiao Lan knotet sie mit dem Netzknoten fest. Die China-Kiste kommt an: BTC Lessons packt sie aus wie ein Tutorial (passt zu Rudis „Do NOT bless it“). | Harter Wind, klares Seitenlicht, Mast als Silhouette, die Antenne oben einziger oranger Punkt. BTC Lessons unter 4000-K-Tutorial-Lampe. | Wind, Takelage, knarzendes Holz. | QIAO LAN: „A net is just knots that trust each other.“ [Vorschlag] · BTC LESSONS: „…wait, don't plug it in yet.“ |
-| S3 Do Nacht | Die leere Insel (nur eine Nacht). Grün auf allen Screens, ein Ton, der Ball rollt weiter. Die Bankleute frieren mitten im Schritt in der T-Pose ein, die Crew läuft weiter. Dann Billard: Nachricht über Banden (Hops) zum Grat leiten. Racoodni hat eine Antenne geklaut. | FIAT LUX und Screens maximal grün, dann aus. Eingefrorene Bankleute bleiben im flachen Grün, Crew im Mondlicht. Billard unter einer Lampe, jeder Bandenstoß leuchtet kurz orange nach. | Ein Ton, dann Atlantik und Funkrauschen. | Netzplan (gesprochen): „Single point of failure: one raccoon.“ |
-| S4 Nacht | Der Grat. Sterne über der Wolkendecke, eine Lampe, eine orange Linie piept auf, die Namen der Crew kommen zurück. | Rudis Nachricht als einziges leuchtendes Display; jede neue Linie zieht einen orangen Strich. | Piepen der Linien. | RUDI (einzige Nachricht, die durchkommt) |
-| S5 Fr | Demo Day „Let the signal out“, kurzer Raum, eine Minute draußen. Nur die Antwort zählt: Der Koch auf dem Gipfel schickt die Kopfzahl. | Kunstlicht, dann eine Minute volles Tageslicht. Der Wechsel ist das Gefühl: raus aus der Kiste. | – | RACOODNIS NEST (gezeigt, gesprochen von Shadrach): „The raccoon did a better site survey than all of you.“ |
+| S1 Mon | Old Town, Avó Lurdes’ balcony. She’s been passing messages from balcony to balcony for 40 years. Carry one by line of sight to Barreirinha. Later, Avó interrupts a Maxi’s 40-minute Bitcoin explanation. She’s kept gold under her mattress since 1974. | Afternoon light in a narrow lane, backlit laundry. Each hop flashes orange briefly on the next balcony. | – | AVÓ: “And what do you do when the power goes out?” [EN at lock] · Digest: “Grandma is 3 hops ahead.” |
+| S2 Wed | The ship, Masthead Node. Raise the antenna up the 25 m mast. Qiao Lan secures it with a net knot. The crate from China arrives. BTC Lessons unpacks it like a tutorial, echoing Rudi’s “Do NOT bless it”. | Strong wind, clear side light, mast in silhouette, the antenna tip the only orange dot. BTC Lessons under a 4000 K tutorial lamp. | Wind, rigging, creaking timber. | QIAO LAN: “A net is just knots that trust each other.” [Proposal] · BTC LESSONS: “…wait, don't plug it in yet.” |
+| S3 Thu night | The empty island, one night only. Every screen turns green. One tone. The ball keeps rolling. Bank staff freeze mid-stride in a T-pose. The crew keep moving. At the pool table, bounce a message off the cushions in hops to reach the ridge. Racoodni stole an antenna. | FIAT LUX and screens at maximum green, then out. Frozen bank staff stay flat green. Crew in moonlight. One lamp over the pool table. Each cushion rebound leaves a brief orange glow. | One tone, then the Atlantic and radio static. | NETWORK MAP (spoken): “Single point of failure: one raccoon.” |
+| S4 Night | The ridge. Stars above the cloud deck, one lamp. An orange line beeps into life. The crew’s names return. | Rudi’s message is the only glowing display. Each new connection draws an orange line. | Connections beeping. | RUDI (the only message that gets through) |
+| S5 Fri | Demo Day, “Let the signal out”. Brief indoor scene, one minute outside. Only the reply counts. The cook on the summit sends the headcount. | Artificial light, then a full minute of daylight. The change feels like getting out of the box. | – | RACOODNI’S NEST (shown, Shadrach speaking): “The raccoon did a better site survey than all of you.” |
 
-- **Minispiel (≤ 60 s):** Billard über Banden als Hops in der leeren Nacht.
-- **Wow:** Sterne über der Wolkendecke am Grat. **WTF:** Racoodnis Nest hat bessere Sichtlinie als die ganze Kohorte. Wortwitz: „Not your keys, not your yogurt“ am Kühlschrank.
-- **Clip:** Die Bankleute frieren in der T-Pose ein, die Crew läuft weiter.
-- **Rudi:** „They cut the lines. Good. Lines were never yours. A crate is coming. Do NOT bless it. Get your nodes UP. HIGH. Higher than their towers.“
-- **Cameo-Entwurf:** Matt Oddell taucht nur verpixelt auf.
-- **Lücken:** [FELIX] Wie sieht die China-Kiste aus und wie kommt sie an? [FELIX] Toni China als Absender nur mit seiner Zustimmung (der Witz ist das Gerät, nie die Herkunft). [FELIX] 2.4-GHz-Gate-Szene ja/nein. [FELIX] Talk W4.
+- **Minigame (≤ 60 s).** Use pool cushion rebounds as hops on the empty night.
+- **Wow.** Stars above the clouds on the ridge. **WTF.** Racoodni’s nest has better line of sight than the entire cohort. Fridge pun “Not your keys, not your yogurt”.
+- **Clip.** Bank staff freeze in T-poses. The crew keep moving.
+- **Rudi.** “They cut the lines. Good. Lines were never yours. A crate is coming. Do NOT bless it. Get your nodes UP. HIGH. Higher than their towers.”
+- **Cameo draft (withdrawn 2026-12-10, F29: a pun name and an invented gag; record only).** Matt Oddell appears only in pixels.
+- **Open.** [FELIX] What does the crate from China look like and how does it arrive? [FELIX] Toni China as sender only with consent. The joke is about the device, never its origin. [FELIX] Include the 2.4 GHz gate scene? [FELIX] W4 talk.
 
 ### W5 · Unplug
-**Kapitän:** `bk` „bitkarrot“ (CUO), Unplug-Freitag (Verb: verkauft zu früh).
-**Gefühl:** Stille, und trotzdem läuft es. Die ganze Insel, nicht nur die Crew.
 
-| Szene | Ort | Licht | Ton | Zeile |
+**Captain** `bk` “bitkarrot” (CUO), Unplug Friday (verb “sells too soon”).
+
+**Feel.** Silence, yet everything keeps working. The whole island joins the crew.
+
+| Scene | Location | Lighting | Sound | Line |
 |---|---|---|---|---|
-| S1 | Liegeplatz 7. | – | Wind, Leinen, knarzendes Schiff. | – |
-| S2 | Schalter des Melderegisters. | Behördenneon, eine Wartenummer, die nie aufgerufen wird. | – | „Three to five business days.“ |
-| S3 Fr | Unplug the internet: Alle Screens im Cowork gehen gleichzeitig schwarz. Wasserwerfer auf dem Schiff. Die Katze zieht vom kalten Router auf den Solar-Node. SicherBots Bildschirm ist schwarz, kein Satz. Avó zählt bei einer Kerze ihr Gold, der Maxi sucht seinen Seed, beide schauen sich an, Schnitt. | Alle Screens schwarz, danach nur Tageslicht und Gischt im Gegenlicht; die Katze in der Sonne auf dem Solar-Node. Bei Avó nur eine Kerze: Gold glänzt warm, das Handydisplay des Maxis geht beim Schnitt aus. | Funkstatik hart und kurz. | (kein Satz) |
-| S4 | Testballon und Rudi. | Der orange Testballon zieht jede Leitung nach. | Wind, Leinen. | RUDI (siehe unten), in Großbuchstaben, Funkstatik |
-| S5 | Übergabe von Schlüsselbund und den 21 Bällen. | Golden Hour. | – | – |
+| S1 | Berth 7. | – | Wind, lines, ship creaking. | – |
+| S2 | Civil registry counter. | Fluorescent office lights, a queue number nobody ever calls. | – | “Three to five business days.” |
+| S3 Fri | Unplug the internet. All cowork screens go black at once. Water cannons on the ship. The cat moves from the cold router to the solar node. SicherBot’s screen is black. Silence. Avó counts her gold by candlelight, the Maxi searches for his seed. They exchange looks. Cut. | Black screens, then daylight and backlit spray. Cat in the sun on the solar node. At Avó’s, a single candle. Warm glint of gold. The Maxi’s phone goes dark on the cut. | A short, sharp burst of radio static. | No dialogue. |
+| S4 | Test balloon and Rudi. | The orange test balloon traces each link. | Wind, lines. | RUDI (see below), uppercase, radio static |
+| S5 | Hand over the key ring and the 21 balls. | Golden hour. | – | – |
 
-- **Minispiel (≤ 60 s):** Wasserwerfer aufs Schiff bei „Unplug“: Eine Route nach der anderen fällt weg, die Nachricht muss trotzdem durch. Licht: Gischt im Gegenlicht.
-- **Wow:** Der orange Testballon über der Bucht. **WTF:** Wenn der Router kalt wird, zieht die Katze auf den Solar-Node. Digest: „The cat understood FIPS without a workshop.“
-- **Clip:** Das Netz geht aus, die Katze sitzt auf dem Solar-Node (Callback auf W1).
-- **Rudi:** „THE BOX WORKS TOO WELL. DO NOT TRUST WHAT YOU CANNOT READ. Balloons. Up. Now. Every peak. Every boat. N balloons need N+1 on the ground. COUNT THEM.“
-- **Lücken:** FIPS nur nach dem Live-Text, nie „FIPS über Funk“. [FELIX] Ort, an dem das U-Boot auftaucht. [FELIX] Talk W5.
+- **Minigame (≤ 60 s).** Water cannons on the ship during Unplug. Routes drop out one at a time. The message still has to get through. Backlit spray.
+- **Wow.** Orange test balloon over the bay. **WTF.** When the router gets cold, the cat moves to the solar node. Digest: “The cat understood FIPS without a workshop.”
+- **Clip.** The network goes down. The cat sits on the solar node, a callback to W1.
+- **Rudi.** “THE BOX WORKS TOO WELL. DO NOT TRUST WHAT YOU CANNOT READ. Balloons. Up. Now. Every peak. Every boat. N balloons need N+1 on the ground. COUNT THEM.”
+- **Open.** Use the live text for FIPS. Never describe it as “FIPS over radio”. [FELIX] Where does the submarine surface? [FELIX] W5 talk.
 
-### W6 · Du bist der Kapitän
-**Kapitän:** [FELIX] (Verb: führt). Twist: Der Kapitän bist du.
-**Gefühl:** Du bist jetzt der Kapitän. Auflösung, das wärmste Licht des Spiels.
+### W6 · You Are the Captain
 
-| Szene | Ort | Licht | Ton | Zeile |
+**Captain** [FELIX] (verb “leads”). The twist is that you’re the captain.
+
+**Feel.** You’re the captain now. Resolution, the warmest light in the game.
+
+| Scene | Location | Lighting | Sound | Line |
 |---|---|---|---|---|
-| S1 | Dein eigener Walk. | Klares Morgenlicht. | – | – |
-| S2 | Firmware-Check mit Shadrach. Ein „Wallet-Assistent“ will deinen Seed: echte Entscheidung, der Spieler muss Nein drücken. Danach prüft das Team die Firmware. | Werkstattlampe; BTC Lessons unter 4000-K-Lampe; die Prüfsumme leuchtet bei Erfolg kurz orange, sonst bleibt alles dunkel. | SicherBot-Stimme (glatt) | WALLET-ASSISTENT: „Just your seed phrase, real quick.“ → Nein → „Great decision! 🙂“ · BTC LESSONS: „Verify the download. Always.“ (kein Extra-Satz) |
-| S3 | Das U-Boot taucht auf, Rudi. | Mondlicht auf dem Wasser, dann Sonar-Pulsieren von unten. | „Listen to the water“, Sonar aus der Tiefe, leise die Crew. Rudi ruhig und klar. | RUDI (siehe unten) |
-| S4 | Ballonstation, „To the moon“: Der Ballon steigt unter „Wen Lambo“. Wer gehebelt hat, landet hart im Hafenbecken; wer selbst verwahrt, setzt punktgenau im Hof neben der Katze auf (Callback W1). | Wenn jemand „to the moon“ sagt, wird der Mond kurz heller. | – | gehebelter Trader, nass: „Technisch gesehen ein Higher Low.“ [EN beim Lock] |
-| S5 | Das Timechain-Glas zahlt die letzte Runde, FIAT LUX bleibt dunkel. Senhor Sicher steht allein unter dem dunklen Schild mit Pappschild „Suche Job. Erfahrung: Vertrauen.“ [EN beim Lock], kein Wort, nur Stille. Die Tür zum Palace geht auf, Schnitt. **Abspann-Karte:** „Script: 6 clankers. Contradictions: 3. Humans: 1.“ | FIAT LUX dunkel, die Bucht voller eigener oranger Lichter. Die Tür öffnet sich als Lichtspalt mit einem Licht, das bis dahin nie gezeigt wurde, dann Schnitt. | Stille. | – |
+| S1 | Your own Walk. | Clear morning light. | – | – |
+| S2 | Check firmware with Shadrach. A “wallet assistant” asks for your seed. The player must actively choose No. Then the team verifies the firmware. | Workshop lamp. BTC Lessons under a 4000 K lamp. The checksum briefly glows orange on success. Otherwise everything stays dark. | SicherBot’s smooth voice. | WALLET ASSISTANT: “Just your seed phrase, real quick.” → No → “Great decision! 🙂” · BTC LESSONS: “Verify the download. Always.” (No extra line.) |
+| S3 | The submarine surfaces. Rudi. | Moonlight on water, then pulsing sonar from below. | “Listen to the water”, sonar from the depths, quiet crew voices. Rudi calm and clear. | RUDI (see below) |
+| S4 | Balloon station, “To the moon”. The balloon rises under “Wen Lambo”. Leveraged traders land hard in the harbour. Players holding their own keys land precisely beside the cat in the courtyard, a W1 callback. | Whenever someone says “to the moon”, the moon briefly brightens. | – | LEVERAGED TRADER (soaked): “Technically, a higher low.” [EN at lock] |
+| S5 | The Timechain jar buys the last round. FIAT LUX stays dark. Senhor Sicher stands alone beneath the unlit sign holding cardboard that reads “Looking for work. Experience: Trust.” [EN at lock] No words, only silence. The Palace door opens. Cut. **Credits card** “Script: 6 clankers. Contradictions: 3. Humans: 1.” | FIAT LUX dark. The bay full of orange lights people own. The door cracks open, revealing a light we’ve never seen before. Cut. | Silence. | – |
 
-- **Minispiel (≤ 60 s):** Firmware-Check im Team (entschlüsseln und prüfen).
-- **Wow:** Das U-Boot taucht in der Bucht auf. **WTF:** Das Timechain-Glas (1 Sat für jedes „blockchain“) ist das reichste Wallet der Insel. „Rudi Ransom“ zahlt sich aus: Das Lösegeld war die Gewohnheit.
-- **Clip:** Das U-Boot taucht auf. (Die Palace-Tür ist Teaser, kein Clip.)
-- **Rudi:** „Is the mesh up? Then listen to the water. I'm surfacing. Bring the box.“
-- **Lücken:** [FELIX] Kapitän W6. [FELIX] Rudis Look und Stimme. [FELIX] Optik der Box.
+- **Minigame (≤ 60 s).** Team firmware check. Decode and verify.
+- **Wow.** The submarine surfaces in the bay. **WTF.** The Timechain jar, one sat for each use of the B-word, is the richest wallet on the island. The name “Rudi Ransom” pays off. The ransom was the habit.
+- **Clip.** The submarine surfaces. Save the Palace door for the teaser.
+- **Rudi.** “Is the mesh up? Then listen to the water. I'm surfacing. Bring the box.”
+- **Open.** [FELIX] W6 captain. [FELIX] Rudi’s appearance and voice. [FELIX] Box design.
 
-### Clip-Tabelle (ein Clip pro Woche, Witze sind keine Clips)
-| Woche | Clip |
+### Clip table
+
+One clip per week. Keep the other jokes in the game.
+
+| Week | Clip |
 |---|---|
-| W1 | 06:00 allein mit der Katze |
-| W2 | Relay-Betreiber bannt seine Mutter |
-| W3 | Friseurstuhl „nur die Spitzen?“ |
-| W4 | Bankleute in T-Pose |
-| W5 | Katze sitzt auf dem Solar-Node |
-| W6 | U-Boot taucht auf |
+| W1 | Alone with the cat at 06:00 |
+| W2 | Relay operator bans his mother |
+| W3 | Barber’s chair, “Just a trim, as usual?” [EN at lock] |
+| W4 | Bank staff in T-poses |
+| W5 | Cat on the solar node |
+| W6 | Submarine surfaces |
 
 ---
 
-## 2. Besetzung
+## 2. Cast
 
-### 6 Kapitäne mit Stimme und Story
-| Woche | Kapitän | Verb | Story | Opt-in |
+### Six captains with speaking roles and story arcs
+
+| Week | Captain | Verb | Story | Opt-in |
 |---|---|---|---|---|
-| W1 | Gigi | staunt | sein Key signiert die echte Notiz | offen |
-| W2 | `dni` (CEO) | überzeugt | führt den Relay-Umzug | Opt-in nötig |
-| W3 | `p` „protom“ (CBDC) | zweifelt | führt ausgerechnet durch den Bail-in | Opt-in nötig |
-| W4 | Qiao Lan | hält | Masthead Node, Netzknoten | gesetzt (Docs) |
-| W5 | `bk` „bitkarrot“ (CUO) | verkauft zu früh | Unplug-Freitag | Opt-in nötig |
-| W6 | [FELIX] | führt | Finale | offen |
+| W1 | Gigi | marvels | His key signs the genuine note | Pending |
+| W2 | `dni` (CEO) | persuades | Leads the relay move | Required |
+| W3 | `p` “protom” (CBDC) | doubts | Guides you through the bail-in, of all things | Required |
+| W4 | Qiao Lan | holds | Masthead Node, net knot | Set in the docs |
+| W5 | `bk` “bitkarrot” (CUO) | sells too soon | Unplug Friday | Required |
+| W6 | [FELIX] | leads | Finale | Pending |
 
-### 15 mit Namensschild, C-Titel und einem Spruch (17 Kandidaten; Gigi ist Kapitän W1, W6 ist noch offen)
-| Figur | C-Titel | Spruch | Status |
+### 15 characters with a name tag, a C-title and one line
+
+17 candidates. Gigi captains W1. The W6 captain is still undecided.
+
+| Character | C-title | Line | Status |
 |---|---|---|---|
-| `michael1011` | CTO | „Works on my node.“ | Opt-in nötig |
-| `jedai` | CIAO | „Ciao.“ (immer nur das, beim Kommen und Gehen) | Opt-in nötig |
-| `Toni China` | CCN | „WAT NOSTR?“ | Opt-in nötig |
-| `madmunky` | CDJ | „Drop the beat, not the keys.“ | Opt-in nötig |
-| `rootzoll` | CDJ | „Drop the beat, not the keys.“ | Opt-in nötig |
-| `mhb` „mrs. honeybadger“ | CRO | „Freeze me. I dare you.“ | Opt-in nötig |
-| `essex` „aaron of essex“ | CPO | „Twelve words. Zero copies.“ | Opt-in nötig |
-| `BlackCoffee` | CHO | „06:00. Table. Now.“ | Opt-in nötig |
-| `benarc` | CVO | „Vibe check: orange.“ | Opt-in nötig |
-| Gigi | [FELIX] | Figur und Spruch laut Docs („GM.“, weißer Hase) | gesetzt, Opt-in nötig |
-| Pablo | [FELIX] | Figur und Spruch laut Docs | gesetzt, Opt-in nötig |
-| Jin | [FELIX] | Figur und Spruch laut Docs | gesetzt |
-| BrainOrb | [FELIX] | Figur und Spruch laut Docs (Fälscher W1) | gesetzt |
-| Shadrach | [FELIX] | Figur und Spruch laut Docs (Geschichtenhüter, SB §4.7) | gesetzt |
-| BitBlitBoi | [FELIX] | Figur und Spruch laut Docs | gesetzt |
-| Franchovy | [FELIX] | Figur und Spruch laut Docs | gesetzt |
-| Mapsky | [FELIX] | Figur und Spruch laut Docs | gesetzt |
+| `michael1011` | CTO | “Works on my node.” | Opt-in required |
+| `jedai` | CIAO | “Ciao.” (The only thing they say, coming or going.) | Opt-in required |
+| `Toni China` | CCN | “WAT NOSTR?” | Opt-in required |
+| `madmunky` | CDJ | “Drop the beat, not the keys.” | Opt-in required |
+| `rootzoll` | CDJ | “Drop the beat, not the keys.” | Opt-in required |
+| `mhb` “mrs. honeybadger” | CRO | “Freeze me. I dare you.” | Opt-in required |
+| `essex` “aaron of essex” | CPO | “Twelve words. Zero copies.” | Opt-in required |
+| `BlackCoffee` | CHO | “06:00. Table. Now.” | Opt-in required |
+| `benarc` | CVO | “Vibe check: orange.” | Opt-in required |
+| Gigi | [FELIX] | Character and line per docs (“GM.”, white rabbit) | Set, opt-in required |
+| Pablo | [FELIX] | Character and line per docs | Set, opt-in required |
+| Jin | [FELIX] | Character and line per docs | Set |
+| BrainOrb | [FELIX] | Character and line per docs (W1 forger) | Set |
+| Shadrach | [FELIX] | Character and line per docs (keeper of stories, SB §4.7) | Set |
+| BitBlitBoi | [FELIX] | Character and line per docs | Set |
+| Franchovy | [FELIX] | Character and line per docs | Set |
+| Mapsky | [FELIX] | Character and line per docs | Set |
 
-C-Titel für Gigi, Pablo, Jin, BrainOrb, Shadrach, BitBlitBoi, Franchovy und Mapsky stehen weder in `members.json` von 600.wtf noch in den Docs, deshalb [FELIX]. Wer kein signiertes Opt-in hat, bekommt einen erfundenen Avatar mit demselben Titel.
+Neither the 600.wtf `members.json` file nor the docs list C-titles for Gigi, Pablo, Jin, BrainOrb, Shadrach, BitBlitBoi, Franchovy or Mapsky. Those are marked [FELIX]. Anyone without a signed opt-in gets a fictional avatar with the same title.
 
-### Einheimische und Welt (erfunden)
-Dona Graça, Senhor Tó, Avó Lurdes, Zé Espetada, Senhor Sicher (Filialleiter), SicherBot (Bank-Chatbot), der Relay-Betreiber, der graue Herr / die grauen Herren, Racoodni, die Katze, die Ziege, Rudi Ransom.
+### Locals and other fictional characters
 
-### Szene-Parodien (Cameos), Status: Entwurf, Recherche bei Grokern
-Regel: Wortspiel-Name, keine echten Zitate, Spott über öffentliches Tun und Verkaufen, nie über die Person. Gesicht und Stimme nur mit signiertem Nostr-Opt-in. Höchstens 3 Auftritte, je ein Satz.
+Dona Graça, Senhor Tó, Avó Lurdes, Zé Espetada, Senhor Sicher (branch manager), SicherBot (bank chatbot), the Grey Gentleman / Grey Gentlemen, the relay operator, Racoodni, the cat, the goat, Rudi Ransom.
 
-| Echt | Spielname | Markenzeichen | Running Gag | Woche |
+### Community parodies (cameos) · WITHDRAWN 2026-12-10
+
+**Withdrawn (compliance F29).** The pun names below go (CLAUDE.md, cameos and Caution, 2026-12-09). A real person appears only under the real name and only through their own material taken over 1:1 with its source (words, titles, talks), in one data file; nothing is invented about them, no running gag puts a deed or a line in their mouth, and no hate is taken over. The table stays as a record only; its eleven entries left `design/assets/cast/characters.json`. New cameos start from the 1:1 sources, not from this table.
+
+The withdrawn rule called for a pun on the name, no real quotes and jokes about public actions and sales pitches, never the person. Faces and voices required signed Nostr opt-in. At most three appearances, one line each.
+
+| Real name | Game name | Trademark | Running gag | Week |
 |---|---|---|---|---|
-| Michael Saylor | Michael Sailor | „There is no second best“, kauft immer nach | Antwortet auf jede Frage mit „Buy more.“, auch auf die nach der Fähre | W2 |
-| Adam Back | Adam Front | Hashcash, im Whitepaper zitiert | Hat Proof of Work „schon 1997“ gemacht und hält dein Tischtennis für Spam | W1 |
-| Ben Perrin (BTC Sessions) | BTC Lessons | Schritt-für-Schritt-Tutorials, Wallet-Unboxing | W1 „…and never photograph it.“ · W4 „…wait, don't plug it in yet.“ · W6 „Verify the download. Always.“ Licht: 4000-K-Tutorial-Lampe | W1, W4, W6 |
-| Jack Dorsey | Jack Doorsey | Bart, finanziert Nostr | Verschenkt Zaps an jeden, der die Tür aufhält | W2 |
-| Matt Odell | Matt Oddell | „Stay humble, stack sats“, Privacy | Taucht nur verpixelt auf | W4 |
-| Saifedean Ammous | Saif-the-Dean | Bitcoin Standard, Steak statt „Fiat Food“ | Prüft am Espetada-Grill die Kohle auf Inflation | W1 |
-| Max Keiser | Max Kaiser | Laser-Eyes-Kampagne, laut | Seine Laseraugen sind das Leuchtfeuer am Hafen | W5 |
-| Jimmy Song | Jimmy Sung | Cowboyhut, Fiat-Kritik | Singt Country über Inflation an der Bar | W3 |
-| Andreas Antonopoulos | Andreas Anotherpoulos | Erklärvideos, „Not your keys“ | Erklärt Bitcoin geduldig zum 10.000. Mal, der Kellner schläft ein | W2 |
-| Peter McCormack | Peter McCormick | What Bitcoin Did, Fußballklub | Kauft den Inselklub und bezahlt die Spieler in Sats | W6 |
-| Roman Reher | Blocktrainer-Roman | Deutscher YouTube-Bildungskanal | Macht aus jeder Rettungsweste ein Tutorial | W5 |
+| Michael Saylor | Michael Sailor | “There is no second best”, keeps buying | Answers every question with “Buy more.”, even the one about the ferry | W2 |
+| Adam Back | Adam Front | Hashcash, cited in the white paper | Did Proof of Work “back in 1997” [EN at lock] and thinks your table tennis is spam | W1 |
+| Ben Perrin (BTC Sessions) | BTC Lessons | Step-by-step tutorials, wallet unboxing | W1 “…and never photograph it.” · W4 “…wait, don't plug it in yet.” · W6 “Verify the download. Always.” Lighting from a 4000 K tutorial lamp | W1, W4, W6 |
+| Jack Dorsey | Jack Doorsey | Beard, funds Nostr | Zaps anyone who holds the door open | W2 |
+| Matt Odell | Matt Oddell | “Stay humble, stack sats”, privacy | Only appears pixelated | W4 |
+| Saifedean Ammous | Saif-the-Dean | Bitcoin Standard, steak over “Fiat Food” | Checks the charcoal at the espetada grill for inflation | W1 |
+| Max Keiser | Max Kaiser | Laser eyes campaign, loud | His laser eyes serve as the harbour beacon | W5 |
+| Jimmy Song | Jimmy Sung | Cowboy hat, fiat critic | Sings country songs about inflation at the bar | W3 |
+| Andreas Antonopoulos | Andreas Anotherpoulos | Explainer videos, “Not your keys” | Patiently explains Bitcoin for the 10,000th time. The waiter falls asleep | W2 |
+| Peter McCormack | Peter McCormick | What Bitcoin Did, football club | Buys the island’s club and pays the players in sats | W6 |
+| Roman Reher | Blocktrainer-Roman | German educational YouTube channel | Turns every life jacket into a tutorial | W5 |
 
-Gestrichen bei BTC Lessons: „Smash that like button“ (klingt nach echtem Zitat), einschlafender Kellner (gehört Anotherpoulos), Rolle als Lehrer der Seed-Recovery-Quest, Auftritt in W3. Die Lesestunde/Mises-Nummer gehört ggf. dem Einundzwanzig-Ben (Ideenliste).
+Cuts from BTC Lessons include “Smash that like button” (sounds like a real quote), the sleeping waiter (belongs to Anotherpoulos), teaching the seed recovery quest and the W3 appearance. The reading session/Mises bit might go to Einundzwanzig-Ben (see the idea list).
 
-**Toxic-Klischees als Weltgags (Entwurf):**
-- Laseraugen-Filter flackern bei jedem Hoch, beim Absturz gehen sie aus.
-- „Have fun staying poor!“ ruft der Bitcoin-Bro auf dem Roller, kurz bevor er in die Levada fährt (W1).
-- Speisekarte: „Carnivore only. Vegetables are shitcoins.“
-- „There is no second best“ als Podiumsschild beim Tischtennis über Platz 2.
-- Shitcoin-Shaming als Schandpfahl am Markt, wo die PonchaCoin-Miner ausgestellt werden (W3).
-- To the moon (W6): Ballon unter „Wen Lambo“, Punktlandung im Hof bei der Katze nur für Selbstverwahrer.
+**Toxic stereotypes as environmental jokes (draft)**
 
-**SicherBot, Skandal-Check-Vermerk:** Die SicherBot-Gags zielen auf den Bot, die Bank und uns selbst (Abspann-Karte), nie auf eine echte Person oder Institution.
+- Laser eye filters flicker at each new high and go dark in a crash.
+- A Bitcoin bro on a scooter shouts “Have fun staying poor!” just before riding into the levada (W1).
+- The menu reads “Carnivore only. Vegetables are shitcoins.”
+- A sign over second place on the table tennis podium reads “There is no second best”.
+- A public pillory in the market puts PonchaCoin miners on display for shitcoin shaming (W3).
+- To the moon (W6). The balloon flies beneath “Wen Lambo”. Only players holding their own keys land neatly beside the cat in the courtyard.
+
+**SicherBot controversy check.** The jokes target the bot, the bank and ourselves (credits card), never a real person or institution.
 
 ---
 
-## 3. Voice-Regie
+## 3. Voice direction
 
-| Figur | Stimme |
+| Character | Voice |
 |---|---|
-| Rudi Ransom | Rauer Funk mit Statik, abgehackte Sätze, von W1 bis W5 lauter (W1 leise), in W6 ruhig und klar. Look und Stimme: [FELIX] |
-| Graue Herren / Bank | Monoton wie eine Warteschleife, höflich, nie steigende Tonhöhe, immer „Thank you for your time.“ Flach, komprimiert, leichter Hall wie eine Hotline |
-| SicherBot | Die einzige perfekt glatte Stimme im Spiel, fest gescriptet |
-| Senhor Sicher | Freundlich, kennt deinen Namen, im Ton einer Hotline |
-| Dona Graça | Warm, unaufgeregt, etwas amüsiert, portugiesischer Rhythmus ohne Karikatur |
-| Senhor Tó | Grantig, dann herzlich, Sätze setzen neu an wie ein bremsendes Taxi |
-| Gigi | [FELIX] echte Person, Stimme erst nach Zustimmung |
-| Pablo | [FELIX] Opt-in offen |
-| Mapsky | Schnell, präzise, Pitch-Deck-Energie, aufgeregte Pause vor dem Komma. Kein Akzent (Mapsky-Regeln) |
-| Qiao Lan | Trocken, ruhig, wenige Worte, jeder Satz wie ein Knoten |
-| BrainOrb | Leicht atemlos, drei Gedanken gleichzeitig, kichert nach seiner eigenen Fälschung |
-| Franchovy | Verschlafen und nerdig, spricht wie vorgelesene Commit-Messages |
-| Relay-Betreiber | Nachtradio-Moderator, flüstert, nie müde, im falschen Moment beleidigt |
-| Zé Espetada | Laut, warm, lacht über den Grill |
-| Racoodni, Katze, Ziege | Keine Stimme, nur Geräusche: Knuspern, Schnurren, Meckern |
-| Crew | Warm, nah, trocken |
+| Rudi Ransom | Rough radio voice, static, clipped phrases. Starts quiet in W1 and grows louder through W5. Calm and clear in W6. Appearance and voice [FELIX] |
+| Grey Gentlemen / bank | Monotonous as a message on hold, polite, pitch never rises. Always “Thank you for your time.” Flat, compressed, slight call centre echo |
+| SicherBot | The game’s only perfectly smooth voice. Fully scripted |
+| Senhor Sicher | Friendly, knows your name, sounds like a call centre agent |
+| Dona Graça | Warm, unruffled, slightly amused. Portuguese rhythm without caricature |
+| Senhor Tó | Gruff, then warm. Sentences stop and start like a taxi braking |
+| Gigi | [FELIX] Real person. Voice requires prior consent |
+| Pablo | [FELIX] Opt-in pending |
+| Mapsky | Fast, precise, pitch deck energy. An excited pause before each comma. No accent (Mapsky rules) |
+| Qiao Lan | Dry, calm, few words. Each sentence ties a knot |
+| BrainOrb | Slightly breathless, three thoughts at once. Giggles at his own forgery |
+| Franchovy | Sleepy and nerdy, as if reading commit messages aloud |
+| Relay operator | Late-night radio host. Whispers, never tired, takes offence at the wrong moment |
+| Zé Espetada | Loud, warm, laughing over the grill |
+| Racoodni, cat, goat | No dialogue. Crunching, purring, bleating |
+| Crew | Warm, close, dry |
 
-Regeln: Wenige Stimmen mit Charakter statt vieler flacher. Echte Personen nur mit ausdrücklichem OK geklont oder erkennbar, sonst neutrale Stimme. Keine Stimme macht sich über Herkunft lustig.
+The historical brief favoured a few distinctive voices. It required explicit consent for a cloned or recognisable voice and otherwise specified a neutral voice. No voice should mock anyone’s origins.
 
-### Witz-Spalte (Lieferart und Sprache)
-| Woche | Witz | Lieferart | Sprache im Spiel |
+### Joke delivery and language
+
+| Week | Joke | Delivery | In-game language |
 |---|---|---|---|
-| W1 | Quittung „Fee for the fee“ | Sprache (Bankangestellter liest monoton) + Bild (Easter Egg) | EN |
-| W1 | Schalterschild „Ihr Geld ist bei uns sicher. Vor Ihnen.“ | Bild | EN beim Lock |
-| W1 | Kuli „…Solange die Einlagensicherung hält.“ | Sprache (Senhor Sicher) | EN beim Lock |
-| W1 | Bitcoin-Bro „Have fun staying poor!“, fährt in die Levada | Sprache im Vorbeifahren + Bild | EN |
-| W1 | Katze um 06:00 | Ton (Gähnen) + Bild | – |
-| W2 | „Great question! Your money is safe.“ | Sprache (SicherBot) | EN |
-| W2 | Denkmal für die Opfer der Inflation | Bild | EN beim Lock |
-| W2 | Relay-Betreiber bannt seine Mutter | Bild + Sprache | EN |
-| W2 | Mempool als Pool | Bild | – |
-| W3 | „Wie immer, nur die Spitzen?“ + Scherenklicken | Sprache + Ton | EN beim Lock |
-| W3 | Automatenzettel „Danke für Ihre Spende an die Stabilität.“ | Bild | EN beim Lock |
-| W3 | „fix: carpet ownership race condition“ | Sprache (Franchovy) | EN |
-| W3 | FIAT LUX geht aus | Bild + Ton (Neonsummen bricht ab) | – |
-| W4 | T-Pose der Bankleute | Bild | – |
-| W4 | „Single point of failure: one raccoon.“ | Sprache (Netzplan) | EN |
-| W4 | Avó: „Und was machst du, wenn der Strom weg ist?“ | Sprache | EN beim Lock |
-| W4 | „…wait, don't plug it in yet.“ | Sprache (BTC Lessons) | EN |
-| W5 | Avó zählt Gold, Maxi sucht Seed, Schnitt | Bild (Kerze) | – |
-| W5 | Katze auf dem Solar-Node | Bild | – |
-| W6 | „Great decision! 🙂“ | Sprache (Wallet-Assistent) | EN |
-| W6 | „Technisch gesehen ein Higher Low.“ | Sprache | EN beim Lock |
-| W6 | Pappschild „Suche Job. Erfahrung: Vertrauen.“ | Bild, stumm | EN beim Lock |
-| W6 | Abspann „Script: 6 clankers. Contradictions: 3. Humans: 1.“ | Bild | EN |
+| W1 | Receipt “Fee for the fee” | Spoken (bank clerk reads in a monotone) + visual (Easter egg) | EN |
+| W1 | Counter sign “Your money is safe with us. From you.” | Visual | EN at lock |
+| W1 | Pen “…As long as the deposit insurance holds.” | Spoken (Senhor Sicher) | EN at lock |
+| W1 | Bitcoin bro “Have fun staying poor!”, rides into the levada | Spoken in passing + visual | EN |
+| W1 | Cat at 06:00 | Sound (yawn) + visual | – |
+| W2 | “Great question! Your money is safe.” | Spoken (SicherBot) | EN |
+| W2 | Monument to the victims of inflation | Visual | EN at lock |
+| W2 | Relay operator bans his mother | Visual + spoken | EN |
+| W2 | Mempool as a swimming pool | Visual | – |
+| W3 | “Just a trim, as usual?” + scissors clicking | Spoken + sound | EN at lock |
+| W3 | Queue ticket “Thank you for your donation to stability.” | Visual | EN at lock |
+| W3 | “fix: carpet ownership race condition” | Spoken (Franchovy) | EN |
+| W3 | FIAT LUX goes dark | Visual + sound (neon hum cuts out) | – |
+| W4 | Bank staff in T-poses | Visual | – |
+| W4 | “Single point of failure: one raccoon.” | Spoken (network map) | EN |
+| W4 | Avó asks “And what do you do when the power goes out?” | Spoken | EN at lock |
+| W4 | “…wait, don't plug it in yet.” | Spoken (BTC Lessons) | EN |
+| W5 | Avó counts gold, Maxi looks for seed, cut | Visual (candle) | – |
+| W5 | Cat on the solar node | Visual | – |
+| W6 | “Great decision! 🙂” | Spoken (wallet assistant) | EN |
+| W6 | “Technically, a higher low.” | Spoken | EN at lock |
+| W6 | Cardboard sign “Looking for work. Experience: Trust.” | Silent visual | EN at lock |
+| W6 | Credits “Script: 6 clankers. Contradictions: 3. Humans: 1.” | Visual | EN |
 
-Achtung KI-Vertonung: Wortspiele über Sprachgrenzen („Poncha scheme“, „Senhor Miner“) werden oft falsch betont; pro Witz ist die Sprache festzuhalten.
+AI voice work often gets the stress wrong in cross-language puns (“Poncha scheme”, “Senhor Miner”). Record the language for each joke.
 
-### Humorregeln
-- Höchstens ein Witz pro Szene, danach Stille, deadpan. Niemand im Spiel lacht.
-- Witze in der Welt, nicht im Dialog. Schilder und Quittungen sind Easter Eggs; die Pointe trägt Stimme oder Bild.
-- Gezielt wird nach oben (Staat, Bank, Bot, unsere eigene Szene), über Parodien, ohne echte Namen oder echte Institutionen.
-- Spott über das, was jemand tut oder verkauft, nie über das, was jemand ist.
-- Skandal-Check (3 Fragen) für jeden scharfen Witz.
-- Story-Freeze: keine neuen Figuren, keine neuen Witze.
+### Rules for humour
 
-### Ideenliste (nicht im Drehbuch)
-Bäcker „Ich mache die Preise nicht. Ich drucke sie nur.“ · 47-Seiten-Steuerformular · doppeltes Wahlplakat · „Few understand.“ / „Ich auch nicht.“ · Sonnenbrillen-Anzüge am Hafen · Banner „Beste Währung des Jahres“ · „Ohne Adresse existieren Sie nicht. Bitte ziehen Sie eine Nummer.“ · „Ihre Wartezeit: 7 Tage …“ · „Unterschreiben Sie hier, dass Sie freiwillig gespendet haben.“ · „Haben Sie es schon mit Aus- und wieder Einschalten versucht?“ · Katze als Load Balancer · Daylight-Saving-Gag · Neonröhre über dem Bowler · oranger Mini-Blitz bei Lightning · „We keep the lights on.“ · Hot Wallet am Grill / Cold Storage im Kühlschrank · Poncha scheme · Lesestunde/Mises-Nummer (Einundzwanzig-Ben) · Ziege mit npub · Gold-Quest (verworfen, widerspricht D2).
+- One joke per scene at most. Deliver it deadpan, then leave silence. Nobody in the game laughs.
+- Put jokes in the world. Signs and receipts are Easter eggs. A voice or an image delivers the punchline.
+- Punch up at the state, the bank, the bot and our own community. Use parody and keep real names and institutions out of it.
+- Mock what someone does or sells, never who they are.
+- Run the three-question controversy check on every edgy joke.
+- Story freeze. No new characters or jokes.
+
+### Idea list (outside the screenplay)
+
+Translated lines here also need English approval at lock.
+
+Baker “I don’t set the prices. I just print them.” · 47-page tax form · duplicate election poster · “Few understand.” / “Me neither.” · suits in sunglasses at the harbour · “Currency of the Year” banner · “Without an address, you don’t exist. Please take a number.” · “Your wait time: 7 days …” · “Sign here to confirm that you donated voluntarily.” · “Have you tried turning it off and on again?” · cat as load balancer · daylight saving joke · neon tube above the bowler hat · tiny orange bolt for Lightning · “We keep the lights on.” · hot wallet on the grill / cold storage in the fridge · Poncha scheme · reading session/Mises bit (Einundzwanzig-Ben) · goat with an npub · gold quest (rejected, conflicts with D2).
 
 ---
 
-## 4. Balancing (Felix kann jeden Wert überschreiben)
+## 4. Balancing (Felix can override any value)
 
-| Woche | satsPerEur | Poncha (sats) | Poncha (€) | Ereignis |
+| Week | satsPerEur | Poncha (sats) | Poncha (€) | Event |
 |---|---|---|---|---|
-| W1 | 1000 | 3000 | 3,00 | Fr Schreckschuss „Scheduled maintenance“, um 15:00 zurück |
-| W2 | 950 | 3000 | 3,16 | Digest zeigt 3,16 € statt 3,00 € |
-| W3 | 900 | 3000 | 3,33 | Bail-in Fr 08:00: Karte 7 Spieltage gesperrt, danach 6,75 % Abgabe |
-| W4 | 850 | 3000 | 3,53 | – |
-| W5 | 800 | 3000 | 3,75 | – |
-| W6 | 750 | 3000 | 4,00 | – |
+| W1 | 1000 | 3000 | 3.00 | Friday scare “Scheduled maintenance”. Back at 15:00 |
+| W2 | 950 | 3000 | 3.16 | Digest shows €3.16, up from €3.00 |
+| W3 | 900 | 3000 | 3.33 | Bail-in Friday 08:00. Card locked for seven game days, then a 6.75% levy |
+| W4 | 850 | 3000 | 3.53 | – |
+| W5 | 800 | 3000 | 3.75 | – |
+| W6 | 750 | 3000 | 4.00 | – |
 
-- D2: Im Spiel zahlt man nur in Sats; die Inflation läuft über den Kurs (−50 sats/€ pro Woche). Euro-Werte = 3000 / satsPerEur, gerundet.
-- Startgeld: 2000 € (ElonB-Default). Repo (`prices.data.ts`, D12): letztes Gehalt 2384 €, Swap am Kiosk 100 €; W1-Digest: Karte 2,281.04 €. Abgleich [FELIX].
-- Weitere Preise im Repo (`apps/web/src/wallet/prices.data.ts`): Bica 1000 sats, Nata 1500, Taxi Bucht 5000, Taxi Flughafen 35000, E-Scooter 500, Lightning-Gebühr 1 sat, Abroad fee 2,75 %, Fee for the fee 7,5 %, B-Wort-Glas 1 sat.
-- **Normal:** Seed verloren → Seed-Recovery-Quest. **Builder:** echter Verlust.
-- Pain-Level: sichtbar steigende Preise, keine leise Satire. Euro-Kontostand ab Minute 1 im HUD.
+- **D2.** Players pay only in sats. The exchange rate models inflation (−50 sats/€ each week). Euro prices equal 3000 / satsPerEur, rounded.
+- **Starting funds.** ElonB’s default is €2,000. The repo (`prices.data.ts`, D12) gives a final salary of €2,384 and a €100 kiosk swap. The W1 Digest shows a card balance of 2,281.04 €. Reconcile [FELIX].
+- **Other prices** in `apps/web/src/wallet/prices.data.ts` include bica 1000 sats, nata 1500, bay taxi 5000, airport taxi 35000, e-scooter 500, Lightning fee 1 sat, Abroad fee 2.75%, Fee for the fee 7.5%, B-word jar 1 sat.
+- **Normal.** Losing the seed triggers the seed recovery quest. **Builder.** The loss is permanent.
+- **Impact.** Make rising prices obvious. Keep the euro balance on the HUD from minute one.
 
 ---
 
-## 5. Proof of Work und Netcode-Notizen
+## 5. Proof of Work and netcode notes
 
-| Woche | Baustein für Palace of Culture |
+| Week | Component for Palace of Culture |
 |---|---|
-| W1 | Wallet, Swap, Signaturcheck (Wallet-Logik existiert) |
-| W2 | Echtes NIP-07-Signieren und Relay-Wechsel |
-| W3 | Napplet-Shell (README: nicht fertig) |
-| W4 | Mesh + Billard als wiederverwendbare Mini-Engine |
-| W5 | Offline- bzw. degradierter Modus für Unplug |
-| W6 | Teamspiel mit mehreren Spielern gleichzeitig |
+| W1 | Wallet, swap, signature check (wallet logic exists) |
+| W2 | Real NIP-07 signing and relay switching |
+| W3 | Napplet shell (unfinished per README) |
+| W4 | Mesh + pool as a reusable mini-engine |
+| W5 | Offline or degraded mode for Unplug |
+| W6 | Team play with simultaneous players |
 
-Netcode-Notizen (außerhalb des Drehbuchs):
-- Keine Woche braucht Echtzeit-Multiplayer; SECsim bleibt Singleplayer. Multiplayer, Server, PvP gehören zu Palace.
-- W1: Geld-Ökonomie (Wallets, Preise, Kurs, Bail-in-Status) als kleines serialisierbares State-Modul getrennt von `game.ts` / `director.ts`, mit Tests.
-- W2: NIP-07-Login, echt signierte Events an ein oder zwei Relays, lokal gespiegelt; optional Tischtennis-Leaderboard als Nostr-Events.
-- W3: Napplet-Shell; Saves als signierte Nostr-Events passen hierher.
-- W4–W6: Mesh und FIPS bleiben Simulation (Honesty-Regeln in `docs/FIPS-RADIO-MISSION.md`) und werden so beschriftet.
-- Audio und Video pro Woche nachladen, vor dem ersten Klick nur W1; Hosting über Blossom (Nostr-Medienserver).
-- Opt-in für echte Personen: signierte Nostr-Anfrage an die npub; nur mit signierter Zusage wird die Figur freigegeben, jederzeit widerrufbar.
+Netcode notes outside the screenplay
+
+- SECsim stays single-player. No week needs real-time multiplayer. Multiplayer, servers and PvP belong to Palace.
+- **W1.** Put the economy (wallets, prices, exchange rate, bail-in state) in a small, serialisable state module separate from `game.ts` / `director.ts`, with tests.
+- **W2.** NIP-07 login. Send genuinely signed events to one or two relays and mirror them locally. Optional table tennis leaderboard using Nostr events.
+- **W3.** Napplet shell. Saves as signed Nostr events fit here.
+- **W4–W6.** Mesh and FIPS remain simulations. Label them accordingly (honesty rules in `docs/FIPS-RADIO-MISSION.md`).
+- Load audio and video one week at a time. Load only W1 before the first click. Host on Blossom (Nostr media server).
+- Send real people a signed Nostr opt-in request addressed to their npub. Release the character only after receiving signed consent. They can withdraw consent at any time.
 
 ---
 
-## 6. [FELIX]-Liste
+## 6. [FELIX] list
 
-**Blockiert W1**
-1. Entschieden: Gigi ist Kapitän in W1.
-2. W1-Grillen: Monte-Downhill oder Câmara de Lobos mit Zé Espetada?
-3. Fehlende Szene: Mittwoch-Pitch und Teamwahl.
-4. Zeitpunkt der Kuli-Szene und der BTC-Lessons-Szene in W1.
-5. Startgeld 2000 € vs. Repo 2384 € / Digest 2,281.04 €; verstößt der sinkende Kurs gegen D2?
-6. W1 öffentlich releasen (Boss-Entscheidung).
+**W1 blockers**
 
-**Besetzung und Recht**
-7. Kapitän W6.
-8. Opt-ins: 12 aus 600.wtf, Gigi, Pablo, alle Szene-Parodien (inkl. BTC Lessons).
-9. C-Titel für Gigi, Pablo, Jin, BrainOrb, Shadrach, BitBlitBoi, Franchovy, Mapsky.
-10. Welche der 30 Mitglieder von 600.wtf sind Frauen? Weitere weibliche Story-Rollen.
-11. Toni China als Absender der China-Kiste (nur mit Zustimmung).
+1. Decided. Gigi captains W1.
+2. W1 barbecue. Downhill from Monte or Câmara de Lobos with Zé Espetada?
+3. Missing scene. Wednesday pitch and team selection.
+4. Schedule the pen scene and BTC Lessons scene in W1.
+5. Reconcile €2,000 starting funds with €2,384 in the repo and 2,281.04 € in the Digest. Does the falling exchange rate violate D2?
+6. Public W1 release (boss’s decision).
 
-**W2–W6 Inhalt**
-12. Walks W2/W3, Talks W3–W5.
-13. W3: Napplet-Inhalt (nach NIP-5D-Live-Text), Boot-Freischaltung, Satz von Qiao Lan, Formulierung SB §1.1.
-14. W4: Optik und Ankunft der China-Kiste, 2.4-GHz-Gate-Szene.
-15. W5: Ort des U-Boot-Auftauchens; FIPS nur nach Live-Text.
-16. W6: Rudis Look und Stimme, Optik der Box.
-17. Vorschläge bestätigen: Mapskys und Qiao Lans Zeilen.
-18. Englische Fassung der deutsch abgenommenen Witzzeilen.
-19. Klangpalette (Lichtregime-Vorschlag, nicht in den Docs).
+**Casting and rights**
 
-**Nicht blockierend:** Porto Santo, ob Qiao Lan an Bord wohnt, Knoten der Woche, Avó Lurdes' Portugiesisch, Farbe der Festung, Look des Taxis, Flagge im Intro und im Zine.
+7. W6 captain.
+8. Opt-ins for 12 people from 600.wtf, Gigi, Pablo and all community parodies (including BTC Lessons).
+9. C-titles for Gigi, Pablo, Jin, BrainOrb, Shadrach, BitBlitBoi, Franchovy and Mapsky.
+10. Which of the 30 members of 600.wtf are women? More story roles for women.
+11. Toni China as sender of the crate from China (only with consent).
+
+**W2–W6 content**
+
+12. Walks in W2/W3 and talks in W3–W5.
+13. W3 napplet content (once the live NIP-5D text is available), boat unlock, Qiao Lan’s line and SB §1.1 wording.
+14. W4 design and arrival of the crate from China, 2.4 GHz gate scene.
+15. W5 surfacing location for the submarine. Base FIPS only on the live text.
+16. W6 appearance and voice for Rudi, box design.
+17. Confirm the proposed lines for Mapsky and Qiao Lan.
+18. Approve English versions of jokes signed off in German.
+19. Sound palette (Lichtregime proposal, absent from the docs).
+
+**Non-blocking items** include Porto Santo, whether Qiao Lan lives aboard, knot of the week, Avó Lurdes’ Portuguese, the colour of the fortress, the taxi design and the flag in the intro and zine.

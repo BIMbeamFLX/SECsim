@@ -13,7 +13,6 @@ import {
   hasCityStory,
 } from '../src/world/layers/props/cityStory';
 import { loadWorld } from '../src/world/load';
-import { terrainSurfaceSampler } from '../src/world/layers/terrain/sampling';
 import { CONFIG } from '../src/config';
 import { dirFetch, REAL_WORLD_DIR } from './helpers';
 
@@ -123,7 +122,7 @@ describe.skipIf(!existsSync(join(REAL_WORLD_DIR, 'meta.json')))('Funchal story f
     expect(triangles).toBeLessThan(5000);
     scene.dispose();
   });
-  it('stands the week-six manager on the ground the low tier draws', () => {
+  it('stands the week-six manager on the ground on every tier', () => {
     const grid = gridFromWorld(data);
     const ctx = {
       data,
@@ -136,10 +135,8 @@ describe.skipIf(!existsSync(join(REAL_WORLD_DIR, 'meta.json')))('Funchal story f
     const scene = createCityStory(ctx);
     scene.root.updateMatrixWorld(true);
     const feet = scene.root.getObjectByName('sicher')!.getWorldPosition(new Vector3());
-    const drawn = terrainSurfaceSampler(grid, CONFIG.quality.low.terrainStride)(feet.x, feet.z);
-    expect(feet.y).toBeCloseTo(drawn, 3);
-    // The coarse lattice lifts this steep street well above the true ground.
-    expect(feet.y - heightAt(grid, feet.x, feet.z)).toBeGreaterThan(0.5);
+    // The drawn ground is the full grid on every tier, the one the colliders use.
+    expect(feet.y).toBeCloseTo(heightAt(grid, feet.x, feet.z), 3);
     const sign = scene.root.getObjectByName('cardboard-job-sign')!.getWorldPosition(new Vector3());
     expect(sign.y).toBeCloseTo(feet.y, 3);
     scene.dispose();

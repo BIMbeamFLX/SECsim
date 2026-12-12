@@ -45,6 +45,11 @@ export interface MinigamesOptions {
    * table starts it at once, without the lobby, and a rematch stays a welcome match.
    */
   welcome?(): boolean;
+  /**
+   * Story gate: the table offers itself (prompt, E, lobby) only while true; default open. The
+   * debug open(), start() and welcome() ignore it.
+   */
+  allowed?(): boolean;
   /** Start muted (?audio=0); default: the remembered switch. */
   muted?: boolean;
   /**
@@ -189,6 +194,9 @@ export function createMinigames(options: MinigamesOptions): Minigames {
   let autoplay = false;
   let subtitle: Line | null = null;
   let subtitleS = 0;
+  /** Welcome intro lines still to show, one after the other; commentary meanwhile is skipped. */
+  let introLeft: Line[] = [];
+  let introShowing = false;
   let farewell: string | null = null;
   let farewellS = 0;
   let flash = 0;
@@ -208,7 +216,10 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     writeStored(PINGPONG_KEY, JSON.stringify(saved));
   }
 
-  function say(key: CommentKey, rally = 0): void {
+  function say(key: CommentKey, rally = 0, force = false): void {
+    if (introShowing && !force) return;
+    introLeft = [];
+    introShowing = false;
     subtitle = commentator.say(key, rally);
     subtitleS = SUBTITLE_S;
     view?.setSubtitle(subtitle);
@@ -249,11 +260,22 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     sfx.play('click');
   }
 
+  /** Show the next welcome intro line, if one is left. */
+  function nextIntro(): void {
+    const line = introLeft.shift();
+    introShowing = line !== undefined;
+    if (!line) return;
+    subtitle = line;
+    subtitleS = SUBTITLE_S + 1;
+    view?.setSubtitle(line);
+  }
+
   function open(): boolean {
     if (phase !== 'closed') return false;
     const v = ensureView();
     // While the story's welcome match is pending, the lobby states its rule, not the rematch one.
     const pending = options.welcome?.() === true;
+    v.setWelcome(false);
     match = createMatch({
       difficulty: pending ? 'chill' : saved.difficulty,
       pointsToWin: pending ? WELCOME.pointsToWin : undefined,
@@ -281,7 +303,8 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     serveQueued = false;
     phase = 'serve';
     view?.hideCards();
-    say(startKey(difficulty));
+    view?.setWelcome(false);
+    say(startKey(difficulty), 0, true);
     return true;
   }
 
@@ -301,12 +324,11 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     serveQueued = false;
     phase = 'serve';
     view?.hideCards();
-    const [first] = plan.intro;
-    if (first) {
-      subtitle = first;
-      subtitleS = SUBTITLE_S + 1;
-      view?.setSubtitle(first);
-    }
+    // No lobby before it: the board's rule line carries its rule and the tech stack promise.
+    view?.setWelcome(true);
+    // Its lines play in turn (LGTM answers BrainOrb); rally comments meanwhile are skipped.
+    introLeft = [...plan.intro];
+    nextIntro();
     return true;
   }
 
@@ -328,6 +350,8 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     }
     phase = 'closed';
     match = null;
+    introLeft = [];
+    introShowing = false;
     held.clear();
     pointerX = null;
     window.removeEventListener('keydown', onKeyDown, true);
@@ -413,7 +437,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     const fresh = won && options.award(PINGPONG_REWARD);
     options.onMatchEnd?.(won, { welcome: plan !== null, lgtm: plan?.lgtm === true });
     sfx.play(won ? 'win' : 'lose');
-    say(won ? (fresh ? 'youWin' : 'rewardAgain') : 'youLose');
+    say(won ? (fresh ? 'youWin' : 'rewardAgain') : 'youLose', 0, true);
     const { score, longestRally } = match.state;
     view?.showResult({
       won,
@@ -437,6 +461,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
       const table = options.tablePose();
       nearTable =
         !riding &&
+        (options.allowed?.() ?? true) &&
         canReachTable(table, player.x, player.z) &&
         table !== null &&
         distanceToTable(table, player.x, player.z) < scooterM;
@@ -463,6 +488,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     if (subtitleS === 0 && subtitle) {
       subtitle = null;
       view?.setSubtitle(null);
+      if (introShowing) nextIntro();
     }
     flash = Math.max(flash - dt / 0.18, 0);
     let left = Math.max(dt, 0);

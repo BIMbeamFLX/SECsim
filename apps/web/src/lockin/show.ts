@@ -11,6 +11,8 @@ import { createRng } from '../util/random';
 export interface ShowInput {
   solved: Record<Puzzle, Solver>;
   drawer: boolean;
+  /** The crate adapters of the heist are on the bench (spec 3.2): READY runs smooth. */
+  adapters?: boolean;
   /** A clanker side effect that waits for the stage. */
   clanker: Lamp | null;
   seed: string;
@@ -143,6 +145,7 @@ export function showLines(state: ShowState): Line[] {
       return [...SHOW.montage, SHOW.order];
     case 'ready':
       if (input.drawer) return [SHOW.go, SHOW.adapter];
+      if (input.adapters) return [SHOW.go, SHOW.crate];
       return input.clanker ? [SHOW.go] : [SHOW.go, SHOW.zoom];
     case 'timer':
       return [SHOW.timer, { speaker: null, text: SHOW.name }];
@@ -198,7 +201,8 @@ export function showChoices(state: ShowState): string[] {
 /** True if this step stages a glitch (the READY gag counts when it shows). */
 function stagesGlitch(state: ShowState, step: ShowStepId): boolean {
   if (step === 'glitch' || step === 'extra') return true;
-  return step === 'ready' && !state.input.drawer && !state.input.clanker;
+  const { drawer, adapters, clanker } = state.input;
+  return step === 'ready' && !drawer && !adapters && !clanker;
 }
 
 function nextStep(state: ShowState): ShowStepId {

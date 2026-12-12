@@ -87,6 +87,11 @@
   line-height: 1.3;
 }
 
+.tk-guess .tk-rice-answer,
+.tk-guess .tk-pic-label {
+  display: none;
+}
+
 .tk-art svg {
   display: block;
   width: 100%;
@@ -131,6 +136,11 @@
 
 .tk-pic-label.is-big {
   font-size: 7cqw;
+  letter-spacing: 0;
+}
+
+.tk-pic-label.is-field {
+  font-size: 8.5cqw;
   letter-spacing: 0;
 }
 
@@ -228,6 +238,40 @@
   font-style: italic;
 }
 
+/* The speaker's own recorded voice plays: a tab like the name tab, at the other end, quiet. */
+.tk-voice {
+  position: absolute;
+  top: -11px;
+  right: 14px;
+  padding: 0 8px;
+  border: 1.5px solid var(--ui-line);
+  border-radius: var(--ui-radius-s);
+  background: var(--ui-panel-solid);
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+  text-transform: uppercase;
+}
+
+.tk-voice:empty {
+  display: none;
+}
+
+/* On the skip card the tag sits after each voiced line. */
+.tk-best .tk-voice {
+  position: static;
+  display: inline-block;
+  margin-left: 0.6em;
+  vertical-align: 0.15em;
+}
+
+/* The tag of a voiced line that is silent now stays, dimmed: the card never moves. */
+.tk-best .tk-voice.tk-quiet {
+  opacity: 0.4;
+}
+
 .tk-choices {
   display: flex;
   flex-wrap: wrap;
@@ -320,7 +364,7 @@
   font-weight: 400;
 }
 
-/* While the recorded pitch plays, the written beats of the slide would say other words. */
-.tk-root.tk-playing .tk-say {
+/* While a recording plays, the box shows its captions; between two it keeps its place, empty. */
+.tk-say.tk-silent {
   visibility: hidden;
 }

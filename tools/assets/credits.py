@@ -20,6 +20,7 @@ OUTPUT = fetch.ROOT / "apps/web/public/credits.json"
 # Icon libraries and the icons taken from them (built by apps/web/scripts/build-icons.mjs).
 ICON_MANIFEST = fetch.ROOT / "apps/web/src/ui/icons.manifest.json"
 CC_BY_URL = "https://creativecommons.org/licenses/by/4.0/"
+CC_BY_SA_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
 CC0_URL = "https://creativecommons.org/publicdomain/zero/1.0/"
 SOURCE_NAMES = {"polyhaven": "Poly Haven", "ambientcg": "ambientCG", "polypizza": "Poly Pizza"}
 
@@ -366,10 +367,24 @@ BUNDLED: list[dict[str, str]] = [
         "author": "Street of SEC avatar pipeline",
         "license": "own assets of the project owner",
         "source": "",
-        "used_as": "Player figure, NPC Gigi, and NPC Pablo as a stand-in",
+        "used_as": "Player figure and NPC Gigi",
         "changes": "The Builder's face is a fabric wrap with glowing eyes, built on the file by "
-        "tools/blender/char_builder_wrap.py. Pablo is the Builder file recoloured at runtime, a "
-        "placeholder with no likeness until he opts in; otherwise none.",
+        "tools/blender/char_builder_wrap.py; otherwise none.",
+    },
+    {
+        "kind": "model",
+        "title": "Cowork host (models/story/pablo.glb)",
+        "author": "MakeHuman community assets; clips by Quaternius",
+        "license": "CC0 1.0",
+        "license_url": CC0_URL,
+        "source": "https://static.makehumancommunity.org/assets/assetpacks/"
+        "makehuman_system_assets.html",
+        "used_as": "NPC Pablo, the cohort's host: an invented figure with no likeness of him",
+        "changes": "Body, skin, hair and clothes from the MakeHuman system assets, built with "
+        "MPFB by tools/blender/char_cohort_flat.py; clips retargeted from the Quaternius "
+        "Universal Animation Library (CC0), skeleton cut to the 24 game joints. Dressed by "
+        "tools/assets/pablo_host.py in an original apron with shoulder straps, a neckerchief, a "
+        "service towel and a table tennis paddle.",
     },
 ]
 
@@ -383,10 +398,81 @@ DRAWN_AFTER: list[dict[str, str]] = [
         "author_url": "https://www.600.wtf",
         "license": "drawn in code, no third-party file",
         "source": "https://www.600.wtf",
-        "used_as": "The seal stone of the SEAL! minigame and of Gigi's sign in the intro",
+        "used_as": "The seal stone of the SEAL! minigame and of the intro's airport sign",
         "changes": "Drawn as a stylised SVG (apps/web/src/cinematic/art/stone.ts) after the "
         "project owner's description: a hand-sized stone engraved '600 000 000 000' and "
         "'www.600.wtf'; its stamp face carries the seal the player rolls.",
+    },
+]
+
+
+# Texts a talk adapts (apps/web/src/talks): share-alike, so the talk's text and the voice clips
+# cut from the reading keep their licence. The kick-off cuts Gigi's Riga talk and nothing else.
+KICKOFF_TALK = "Gigi's week 1 kick-off talk (apps/web/src/talks/gigi.data.ts)"
+TEXTS: list[dict[str, str]] = [
+    {
+        "kind": "text",
+        "title": "Cryptography is Not Enough (talk, Baltic Honeybadger, Riga, 2022)",
+        "author": "Gigi",
+        "author_url": "https://dergigi.com",
+        "license": "CC BY-SA 4.0",
+        "license_url": CC_BY_SA_URL,
+        "source": "https://dergigi.com/2022/09/10/cryptography-is-not-enough/",
+        "used_as": KICKOFF_TALK + ": its lines and voice clips cut from his reading "
+        "(tools/assets/voice.json); text, slides and reading are his",
+        "changes": "Cut and arranged: Gigi's lines are verbatim cuts, played in his own recorded "
+        "voice; the room's lines are new. The voice "
+        "clips are an adaptation under CC BY-SA 4.0 wherever they are hosted; the talk's text is "
+        "shared under CC BY-SA 4.0.",
+    },
+]
+
+# Works the intro quotes (apps/web/src/cinematic/script/quotes.ts): short quotes, each shown with
+# its source line; nothing else of the works is used. One entry per author of a filled slot.
+QUOTED: list[dict[str, str]] = [
+    {
+        "kind": "text",
+        "title": "A Cypherpunk's Manifesto (1993)",
+        "author": "Eric Hughes",
+        "license": "Quoted verbatim, with credit",
+        "source": "https://www.activism.net/cypherpunk/manifesto.html",
+        "used_as": "Two sentences on the intro's zine pages, each with its source line: the motto "
+        "as the stamp on page Z1, the second sentence on page Z2",
+        "changes": "Quoted word for word from the source, checked on 2026-12-10; nothing else of "
+        "the essay is used.",
+    },
+    {
+        "kind": "text",
+        "title": "Momo (1973)",
+        "author": "Michael Ende",
+        "license": "Short quotes in our own translation, with credit",
+        "source": "https://de.wikiquote.org/wiki/Michael_Ende",
+        "used_as": "Three quotes in the intro, each with its source line: the bank's poster "
+        "(s02), the box on the grey gentleman's ledger (s05) and the caption over the bay (s26)",
+        "changes": "Our own English translation of the German original (K. Thienemann Verlag, "
+        "Stuttgart 1973), at most two sentences each, checked against the cited source. The grey "
+        "gentlemen and the Time-Savings Bank are open references to the novel; the riddle on the "
+        "first card is ours, inspired by it.",
+    },
+]
+
+# Recordings made for the game with a text-to-speech voice; the words are ours. The licence is the
+# voice model's, as its repository and model card state it; what the render did not record is
+# named as open, never filled in.
+RECORDINGS: list[dict[str, str]] = [
+    {
+        "kind": "recording",
+        "title": "Mapsky's recorded pitch (apps/web/src/talks/wepeace-pitch.ogg)",
+        "author": "Piper text-to-speech, voice ru_RU-denis-medium (dataset 'denis')",
+        "license": "Voice model MIT (rhasspy/piper-voices); its dataset and its rdh base model CC0",
+        "source": "https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU/denis/medium",
+        "used_as": "Mapsky's 28 s pitch on the opening slide of his pitch (R), shown with captions",
+        "changes": "Our script (docs/MAPSKY.md), rendered with Piper "
+        "(https://github.com/OHF-voice/piper1-gpl) in six takes on 2026-11-27, joined, and cut "
+        "before Gigi's line on 2026-12-09. The voice model used is byte-equal to the published "
+        "ru_RU-denis-medium.onnx (sha256 879bc365…ce841, checked on 2026-12-11). Piper version: "
+        "the voice's own config records 1.5.0; the render command was not logged, and the only "
+        "Piper found on the machine that rendered it is piper-tts 1.8.0 (GPL-3.0-or-later).",
     },
 ]
 
@@ -551,39 +637,57 @@ def icon_entries(icons: dict[str, Any]) -> list[dict[str, str]]:
     return entries
 
 
-# What the game does with each track of tools/assets/music.json.
+# What the game does with a track of tools/assets/music.json; the rest play on the radio.
 MUSIC_USES: dict[str, str] = {
     "webfivefourthreetwoone": (
         "Music: the theme of the game. The score of the intro, quietly under the pause menu, "
-        "and WEB5 FM on the scooter radio"
+        "and the opener of WEB5 FM on the scooter radio"
     ),
 }
+RADIO_USE = "Music: a track of WEB5 FM, the scooter radio"
 MUSIC_CHANGES = (
     "Streamed directly from Wavlake through its OP3 play counter, so every play counts for the "
     "artist. Only when the stream fails, a local copy plays: loudness normalised to "
-    "{lufs:g} LUFS, cover art and tags removed, Opus with an MP3 fallback."
+    "{lufs:g} LUFS, cover art and tags removed, {formats}."
 )
+CODEC_NAMES = {"libopus": "Opus", "libmp3lame": "MP3"}
 
 
-def music_entries(tracks: list[dict[str, Any]]) -> list[dict[str, str]]:
-    """One credit per track, with the artist's page to listen and support; raises if unused."""
-    out: list[dict[str, str]] = []
+def _formats(outputs: list[dict[str, Any]]) -> str:
+    """The copy formats in order of preference: "Opus" or "Opus with an MP3 fallback"."""
+    names = [CODEC_NAMES[str(out["codec"])] for out in outputs]
+    if len(names) == 1:
+        return names[0]
+    return f"{', '.join(names[:-1])} with an {names[-1]} fallback"
+
+
+def music_entries(tracks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """One credit per on-air track, with the artist's page to listen and support.
+
+    A held track ("on_air": false) is not in the game, so it gets no credit either. The
+    release's number of tracks lets the credits call a one-track release a single.
+    """
+    out: list[dict[str, Any]] = []
     for track in tracks:
+        if track.get("on_air") is not True:
+            continue
         asset = str(track["asset"])
-        if asset not in MUSIC_USES:
-            raise KeyError(f"no use noted for the track '{asset}'")
         out.append(
             {
                 "kind": "music",
                 "title": str(track["title"]),
                 "author": str(track["artist"]),
+                "album": str(track["album"]),
+                "album_tracks": int(track["album_tracks"]),
                 "license": "Used with the artist's consent",
                 "source": str(track["page_url"]),
                 "support_url": str(track["page_url"]),
                 "support_label": "Listen and support on Wavlake",
-                "used_as": MUSIC_USES[asset],
+                "used_as": MUSIC_USES.get(asset, RADIO_USE),
                 "changes": f"From the album {track['album']}, {track['license']}. "
-                + MUSIC_CHANGES.format(lufs=float(track["target_lufs"])),
+                + MUSIC_CHANGES.format(
+                    lufs=float(track["target_lufs"]), formats=_formats(track["outputs"])
+                ),
             }
         )
     return out
@@ -625,7 +729,7 @@ def font_entries(faces: list[dict[str, Any]]) -> list[dict[str, str]]:
 
 
 ART_CHANGES = (
-    "{count} pictures, {origin}. PNG masters converted to WebP (alpha kept lossless) by "
+    "{pictures}, {origin}. PNG masters converted to WebP (alpha kept lossless) by "
     "tools/assets/art2d.py and loaded from the asset base; the game sets every word itself. "
     "Pictures: {titles}."
 )
@@ -642,6 +746,12 @@ ART_USED_AS: dict[int, str] = {
     "airport cardboard, phone Demo Day plates, the barbecue invitation, week 2 and 3 room "
     "papers and bank props, Bench Day props, the GrapheneOS phone, the long stamp and Zé's "
     "portrait",
+    5: "The white rabbit that leads the Monday Walk in week 1",
+    6: "Week 1 day cards from Tuesday to Friday, the kick-scooter rental plate at the Lido and "
+    "the tunnel still of the Walk's cut to Câmara de Lobos",
+    8: "The Market Hall coffee vendor's world cutout for week 1",
+    9: "The Market Hall coffee vendor's faces beside his lines in week 1",
+    10: "Gigi's kick-off talk slides in week 1",
 }
 
 
@@ -667,7 +777,7 @@ def art_entries(rows: list[dict[str, Any]]) -> list[dict[str, str]]:
                 "source": "",
                 "used_as": ART_USED_AS[batch],
                 "changes": ART_CHANGES.format(
-                    count=len(items),
+                    pictures=f"{len(items)} picture{'' if len(items) == 1 else 's'}",
                     origin="; ".join(origins),
                     titles="; ".join(str(item["title"]) for item in items),
                 ),
@@ -684,7 +794,7 @@ def build_credits(
     faces: list[dict[str, Any]] | None = None,
     art: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Assemble the credits document: map data, music, attributed assets, fonts, 2D art, CC0."""
+    """Assemble the credits: map data, music, assets, fonts, art, texts, quotes, recordings, CC0."""
     data = [
         {
             "title": source["name"],
@@ -712,6 +822,9 @@ def build_credits(
             *BUNDLED,
             *art_entries(art if art is not None else art2d.load_art()),
             *DRAWN_AFTER,
+            *TEXTS,
+            *QUOTED,
+            *RECORDINGS,
             *MANUAL_CC0,
             *cc0_entries(manifest),
         ],

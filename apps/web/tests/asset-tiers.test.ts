@@ -129,7 +129,7 @@ describe('rapier binary', () => {
   });
 
   it('finds the binary in the installed package', () => {
-    const path = 'node_modules/@dimforge/rapier3d-compat/dist/rapier.mjs';
+    const path = new URL(import.meta.resolve('@dimforge/rapier3d-compat'));
     const found = extractInlineWasm(readFileSync(path, 'utf8'), 'URL');
     expect(found).not.toBeNull();
     expect(Buffer.from(found?.base64 ?? '', 'base64').subarray(0, 4)).toEqual(

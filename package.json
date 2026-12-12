@@ -10,8 +10,10 @@
   "scripts": {
     "dev": "pnpm --filter @secsim/web dev",
     "build": "pnpm --filter @secsim/web build",
+    "build:beta": "pnpm --filter @secsim/web build:beta",
     "typecheck": "pnpm --filter @secsim/web typecheck",
     "test": "pnpm --filter @secsim/web test",
+    "test:quick": "pnpm --filter @secsim/web test:quick",
     "fixture": "pnpm --filter @secsim/web fixture",
     "cde": "pnpm --filter @secsim/web cde",
     "cde:build": "pnpm --filter @secsim/web cde:build"

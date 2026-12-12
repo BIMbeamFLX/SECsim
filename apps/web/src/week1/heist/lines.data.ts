@@ -1,0 +1,151 @@
+/**
+ * Every word and number of the heist (docs/W1-DEMO-SPEC.md rows 15 to 20, sections 3.3 to 3.6):
+ * the coffee vendor, the shipping notice on the 06:00 board, the crate's lock and its helpers,
+ * the ticket at the bank; and the words of Friday's bedside room (row 25), which the heist's
+ * package writes for Friday's. The numbers are PROPOSALs and wait for Felix's word. Each line
+ * stays under 100 characters, in the house terms. A speaker of '' is a caption: nobody says it.
+ */
+import { formatSats } from '../../wallet/logic';
+import { PRICES } from '../../wallet/prices.data';
+
+/** The Market Hall's coffee vendor; his name is open, so the subtitles say what he does. */
+export const VENDOR = 'VENDOR';
+
+/** Tuesday: one kilo of coffee for Friday (row 15, section 3.3). */
+export const MARKET = {
+  /** Reach of E at the vendor, metres. */
+  useM: 2.6,
+  /** A choice open longer than this far from him closes again, metres. */
+  leaveM: 5,
+  /** The cargo box counts while a parked scooter stands this near, metres (3.3). */
+  boxM: 12,
+  /** Hint lines as the HUD reads them: "K: text", parts three spaces apart. */
+  prompt: `E: Coffee · ${formatSats(PRICES.coffeeBag.value)}`,
+  choice: '1 / E: Show your fob   2: Just the coffee',
+  tourists: 'Coffee for tourists is over there. With the little flags.',
+  fob: 'Ah. One of the ones with the keys.',
+  box: 'One kilo. It rides in the box, not in your arms.',
+  nephew: 'No box? My nephew delivers. Oldest network in Funchal.',
+  /** Shown once, as the bag goes into the box. */
+  hint: 'The bag rides in the cargo box. No rush. Coffee waits.',
+} as const;
+
+/**
+ * Wednesday 06:00: the fourth card on the board in the dawn courtyard (section 3.4). It hangs
+ * under Gigi's name and picture and carries the W1 captain's seal, so every row of it is a line
+ * in his name outside his talk and waits for his release (CLAUDE.md, "Gigi's release").
+ */
+export const SHIPPING = {
+  // needs Gigi's release
+  label: 'Shipping notice · Gigi',
+  // needs Gigi's release
+  text: 'Crate on the mole. Code 21. Adapters for Friday.',
+  // needs Gigi's release
+  compare: 'Both match Gigi. Names and pictures are free to copy. Seals are not.',
+  // needs Gigi's release
+  seal: 'Gigi’s seal matches these words. The crate code is 21.',
+} as const;
+
+/** The dawn board's helper: after two name checks, or a minute at the board (row 17). */
+export const DAWN = {
+  /** Name and picture checks before LGTM steps in. */
+  lgtmChecks: 2,
+  /** Seconds at the board before LGTM steps in. */
+  lgtmS: 60,
+  lgtm: 'LGTM: Checked the seals for you. BrainOrb. LGTM.',
+  /** BrainOrb's words at the annex door while he waits there (T talks to him). */
+  brainorb: [
+    'Six sharp. Table tennis. Mandatory. The notice says so. It has a picture of Gigi.',
+    'LGTM reviewed the notice. LGTM approves everything. It is in the name.',
+  ],
+} as const;
+
+/** Wednesday 07:00: the two-digit lock of the crate on the mole (row 18, section 3.4). */
+export const CRATE = {
+  /** The code on the shipping notice (PROPOSAL). */
+  code: '21',
+  /** BrainOrb's hour on the forged notice: the decoy (PROPOSAL). */
+  decoy: '06',
+  digits: 2,
+  /** Reach of E at the crate, metres. */
+  useM: 2.6,
+  /** Wrong codes before LGTM tries them all. */
+  lgtmFails: 2,
+  /** Seconds after the dial panel first opens before LGTM tries them all. */
+  lgtmS: 60,
+  /** LGTM steps in only at the crate: the panel open, or the player this near, metres. */
+  lgtmNearM: 6,
+  prompt: 'E: Crate · two-digit lock',
+  title: 'Crate on the mole',
+  howTo: 'Two digits. Keys 0-9, E to try. Stuck? Shadrach reads notices for a bica.',
+  keys: `E: Try   B: A bica for Shadrach · ${formatSats(PRICES.bica.value)}   Esc: Later`,
+  short: 'Two digits, then E.',
+  wrong: 'Not that. Two digits. The board.',
+  /** SHADRACH, when the panel opens and the shipping notice was not read. */
+  unread: "Two digits. It's on the board you keep ignoring.",
+  /** SHADRACH, on the decoy. */
+  decoyLine: "06? That's BrainOrb's notice. Whose seal did you trust?",
+  /** SHADRACH, for a bica; then he reads the code out. */
+  bica: 'I keep a copy of every notice. A bica and I read it out.',
+  bicaCode: 'Twenty-one. My copy, seal checked twice. The bica checks out too.',
+  /** LGTM's brute force: the security lesson of the day. */
+  lgtm: "Tried all 100 codes in 3 seconds. It's 21. Two digits is not a lock.",
+  /** The caption as the lid comes up. */
+  open: 'KLACK. Adapters. Every plug on the island fits now.',
+} as const;
+
+/** The number on the bank's ticket; the lock-in room's grey desk shows the same on Friday. */
+const TICKET_NUMBER = 9999;
+
+/**
+ * Thursday: a number at the FIAT LUX branch (row 20, section 3.6). The ticket is free: in the
+ * game nobody pays by card, and the fee is your time. The display moves now and then; the wait
+ * ends by itself (rule 0.2).
+ */
+export const BANK = {
+  speaker: 'BANK',
+  /** The number on the ticket; the display starts at 1. */
+  number: TICKET_NUMBER,
+  /** The wait ends by itself after this long, seconds. */
+  waitS: 20,
+  /** Seconds between two numbers on the display. */
+  tickS: 6,
+  machine: 'Ticket machine',
+  machineWords: 'Free tickets. No account needed. Just your time.',
+  take: 'Take a number',
+  /** The bank, as the ticket prints (PROPOSAL). */
+  free: 'Tickets are free. The fee is your time.',
+  /** The bank, with Monday's photograph (flag "photo", section 3.5). */
+  photo: 'We have your picture on file. Since Monday.',
+  ticket: `Ticket ${TICKET_NUMBER}`,
+  ticketWords: 'Estimated wait: one halving. Your place is safe with us.',
+  display: 'Display',
+  /** The display once the counter has gone to lunch. */
+  closed: `Closed for lunch. Your number: ${TICKET_NUMBER}.`,
+  keep: 'Keep the ticket and go',
+  /** The bank, out on the street, when the wait ran out. */
+  lunch: 'Lunch break. Your number is valid until we change the rules.',
+  bell: 'Ring the bell',
+  bellLine: 'DING. A sign flips over: BACK IN 5 MIN. The sign is older than the web.',
+} as const;
+
+/** The display of the ticket machine while the ticket waits: "Now serving: 0001. ..." */
+export function servingLine(serving: number): string {
+  return `Now serving: ${String(serving).padStart(4, '0')}. Your number: ${BANK.number}.`;
+}
+
+/**
+ * Friday night: the two messages at the bedside (row 25). Unsigned and unnamed: the key is
+ * all the player learns of the sender (rule 0.6). One seal fits; the other copied the words.
+ */
+export const BEDSIDE = {
+  /** "Message 1", "Message 2". */
+  title: 'Message',
+  text: 'They took a slice. Not a fee. A habit. Hold what you hold.',
+  inspect: 'Inspect seal',
+  valid: 'Orange seal. It fits the key and these exact words. Whoever holds that key wrote this.',
+  invalid: 'Grey seal. It does not fit the key. Someone copied the words.',
+  /** The way out without the seals, after sleepS at the messages. */
+  sleep: 'Sleep on it',
+  sleepS: 30,
+} as const;

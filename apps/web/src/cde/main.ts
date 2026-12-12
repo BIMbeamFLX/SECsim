@@ -110,7 +110,7 @@ function renderHeader(): void {
       class: 'cde-btn', type: 'button', text: 'Reload', title: 'Rebuild the index',
       onclick: () => reload(),
     }),
-    h('a', { class: 'cde-btn', href: `${GAME}?intro=0`, target: '_blank', text: 'Game' }),
+    h('a', { class: 'cde-btn', href: `${GAME}?theme=local`, target: '_blank', text: 'Game' }),
   );
   renderStatus();
 }

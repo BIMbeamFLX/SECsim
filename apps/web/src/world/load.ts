@@ -1,3 +1,4 @@
+import { alignLidoRamp } from '../walk/lidoRamp';
 import { addCoworkAccess } from './cowork-arrival';
 import { Landcover } from './format';
 import promenadeHeights from './promenade-heights.json';
@@ -434,6 +435,7 @@ export async function loadWorld(
   }
   const streetNetwork = validateRoads(roads);
   straightenPromenade(streetNetwork);
+  alignLidoRamp(meta, streetNetwork, heights);
   const places = validateLocations(locations);
   addCoworkAccess(streetNetwork, places);
   if (present.has('w373280748') && present.has('w202171703')) gradeBarreirinhaBaths(meta, heights);

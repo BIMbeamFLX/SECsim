@@ -248,9 +248,12 @@ see SB H10). Felix accepted the dressing in the cowork (2026-11-27). Visual tran
 
 ### 6.1 Who may appear (DECIDED)
 
-- **Real people only by opt-in** (registration on Street of SEC), every line for them is fiction
-  (`CLAUDE.md` Caution, l.56). Celebrities and public figures never by name or likeness; pun
-  names (Olando Rinaldo, Rudi Ransom).
+- **Real people only by opt-in** (registration on Street of SEC) as characters; their lines are
+  fiction and need their release where `CLAUDE.md` says so (Gigi: his own talk only).
+- **Outside people only 1:1** (Felix, 2026-12-09, `CLAUDE.md` Caution): a public figure may appear
+  by name, only through their own words or works taken over verbatim with the source; nothing
+  about them is invented, and no hate is taken over. A likeness still needs opt-in. The invented
+  types keep their pun names (Olando Rinaldo, Rudi Ransom; Felix, 2026-12-09).
 - **Avatars vs. extras** (l.61, Felix 2026-11-26): every named character is an avatar like those on
   https://www.600.wtf (skill `create-600billion-characters`, 30 fullbody concepts); open-world
   extras are random people. Avatars of real people still need opt-in. Note: `docs/GAME-DESIGN.md`
@@ -469,10 +472,17 @@ themselves after a while (intro rule, l.43).
 - ESTABLISHED: `audio/theme.data.ts` (stream, fallback, levels: menu 0.32, radio 0.7, speech duck
   0.55, sfx duck 0.7, scene duck 0.3), `audio/theme.ts`, intro cues `cinematic/score.ts`.
 - **WEB5 FM** (ESTABLISHED, `audio/radio.ts`): San Andreas style station while riding, `V`
-  toggles, fades when you dismount. On foot no music: the island has its own sound.
-- PROPOSAL: parody radio ads for invented banks and tokens between plays (Vibe, l.51), voiced or
-  as text in the station chip; still the one track until Felix adds more (the soundtrack is rap,
-  l.12).
+  toggles, `U` skips, fades when you dismount. On foot no music: the island has its own sound.
+- **Soundtrack** (DECIDED, Felix 2026-12-09: all of Zaza's songs): the theme opens every ride and
+  comes back after every fourth pick; in between a shuffle bag plays Zazawowow's catalogue on
+  Wavlake (17 tracks on air; 11 held for Felix by the no-hate and no-violence rules or until he
+  has listened, `docs/ASSETS.md`), the week's playlist by day and only its night tracks while the
+  town's lamps burn (radio plan, `docs/SOUNDTRACK-LORE.md` §5), each track once before repeats
+  while the playlist holds;
+  between two tracks a DJ line from a roster character names the next one
+  (`audio/radio.data.ts`). Each track streams through OP3.
+- PROPOSAL: parody radio ads for invented banks and tokens between tracks (Vibe, l.51), voiced
+  or as text in the station chip.
 - **Sound words** (ESTABLISHED, office only, `cinematic/script/lines.ts`): TICK., BZZT,
   KA-DING, POP POP POP, CLICK, BRRRRR, FWIP, PLINK, KA-CHUNK. Outlined lettering, rotated −8°
   to 8°, pop 115 % → 100 % in 0.15 s. Not in the 3D world.

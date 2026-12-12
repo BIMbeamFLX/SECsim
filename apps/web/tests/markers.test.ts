@@ -1,9 +1,10 @@
-import { describe, expect, it } from 'vitest';
-import { CustomBlending, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { CustomBlending, OneFactor, OneMinusSrcAlphaFactor, PerspectiveCamera, Scene } from 'three';
+import type { WorldContext } from '../src/world/context';
 import { CONFIG } from '../src/config';
 import { createBeamMaterial, createBeamMesh, metresPerPixel } from '../src/render/beam';
 import {
-  buildRingGeometry,
+  createMarkersLayer,
   createLabelMaterial,
   declutterLabels,
   labelLiftM,
@@ -124,23 +125,42 @@ describe('declutterLabels', () => {
   });
 });
 
-describe('buildRingGeometry', () => {
-  it('drapes the ring on the ground with a bright middle and dark edges', () => {
-    const slope = (x: number, z: number): number => 10 + 0.5 * x + 0.1 * z;
-    const geometry = buildRingGeometry([{ x: 100, z: -40 }], slope, 2.5, 0.7, 0.08);
-    const positions = geometry.getAttribute('position');
-    const colours = geometry.getAttribute('color');
-    for (let i = 0; i < positions.count; i += 1) {
-      const x = positions.getX(i);
-      const z = positions.getZ(i);
-      expect(positions.getY(i)).toBeCloseTo(slope(x, z) + 0.08, 5);
-      const radius = Math.hypot(x - 100, z + 40);
-      expect(radius).toBeGreaterThan(2.1);
-      expect(radius).toBeLessThan(2.9);
-      expect(colours.getX(i)).toBe(Math.abs(radius - 2.5) < 0.01 ? 1 : 0);
-    }
-    expect(geometry.index?.count).toBe(48 * 2 * 6);
+it('shows passive places with a pillar and a label, leaving ground rings to active goals', async () => {
+  const scene = new Scene();
+  const layer = createMarkersLayer();
+  vi.stubGlobal('document', {
+    createElement: () => ({
+      getContext: () => ({
+        measureText: () => ({ width: 80 }),
+        beginPath() {},
+        roundRect() {},
+        fill() {},
+        fillRect() {},
+        fillText() {},
+      }),
+    }),
   });
+  try {
+    await layer.init({
+      scene,
+      heightAt: () => 0,
+      data: {
+        locations: [{ nr: 6, name: 'Market', x: 0, z: 0 }],
+        buildings: [],
+        features: { trees: [] },
+      },
+    } as unknown as WorldContext);
+    const markers = scene.getObjectByName('markers');
+    expect(markers?.getObjectByName('marker-label-6')).toBeDefined();
+    expect(markers?.children.map((child) => child.name).sort()).toEqual([
+      'marker-labels',
+      'marker-pillars',
+    ]);
+  } finally {
+    layer.dispose();
+    vi.unstubAllGlobals();
+  }
+  expect(scene.children).toHaveLength(0);
 });
 
 describe('name plates', () => {

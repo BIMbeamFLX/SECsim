@@ -4,7 +4,8 @@
  * script file as units, each with its lines, the people who speak or are named in them, its
  * place, and the voice recordings and videos made for it. Pure functions, no DOM.
  *
- * Media convention (Felix, 2026-11-29; the game does not play these yet), below the public dir:
+ * Loose media under the public directory can be previewed in the CDE.
+ * Playback in the game uses registered clips, including the Riga cuts in VOICE_CLIPS.
  * - voice: assets/audio/voice/<speaker-slug>/<hash>.<ogg|mp3|opus|wav>, hash = textHash of the
  *   line text, so a changed line makes its old recording stale without bookkeeping.
  * - video: assets/video/<unit-key>/<name>.<webm|mp4>, unit-key = unitKey(unit ref).
@@ -17,17 +18,20 @@ import type { CdeIndex, LoreString, VideoFile, VoiceFile } from './api';
 import { pending } from './api';
 import { SPEAKER_ALIASES, SPEAKER_ROLES } from './people.data';
 import { href } from './router';
+import { SHOW, T } from '../lockin/rooms/w1';
+import { HEIST_LINES } from '../lockin/rooms/w1.heist';
+import { VOICE_CLIPS } from '../talks/voice.data';
 import type { Game, Person } from './sources';
 
 export type { VideoFile, VoiceFile };
 
 /** Where a unit sits in the cohort. */
 export type StoryGroup =
-  | 'intro' | 'sunday' | 'monday' | 'w1' | 'w2' | 'w3' | 'w4' | 'w5' | 'w6' | 'talks' | 'other';
+  | 'intro' | 'sunday' | 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'w1' | 'w2' | 'w3' | 'w4' | 'w5' | 'w6' | 'talks' | 'other';
 
 /** Groups in story order. */
 export const STORY_GROUPS: readonly StoryGroup[] = [
-  'intro', 'sunday', 'monday', 'w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'talks', 'other',
+  'intro', 'sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'talks', 'other',
 ];
 
 /** One text of a unit. */
@@ -106,6 +110,7 @@ const FILES = {
   /** The stage code of each week (GAMES[week]); its texts come from the index. */
   games: 'apps/web/src/missions/games.ts',
   talks: 'apps/web/src/talks/mapsky.data.ts',
+  kickoff: 'apps/web/src/talks/gigi.data.ts',
 } as const;
 
 /** Voice folder below the public dir (scripts/cde.ts VOICE_DIR). */
@@ -192,6 +197,13 @@ function hashOf(text: string): Promise<string> {
 }
 
 /** A unit before hashing and matching. */
+// Keep each objective tied to the module that owns its editable lines.
+const chapters = import.meta.glob<typeof import('../objectives/week1/sunday.data')>(
+  '../objectives/week1/*.data.ts', { eager: true },
+);
+const chapterFiles = new Map(Object.entries(chapters).flatMap(([path, chapter]) =>
+  chapter.objectives.map(o => [o.id, 'apps/web/src/' + path.slice(3)] as const)));
+
 interface Draft {
   ref: string;
   group: StoryGroup;
@@ -200,7 +212,17 @@ interface Draft {
   placeNr: number | null;
   file: string;
   /** `s`: the index literal (its speaker tells `known`); `file` when not the unit's file. */
-  lines: { speaker: string | null; text: string; s?: LoreString; file?: string }[];
+  lines: { speaker: string | null; text: string; clip?: string; s?: LoreString; file?: string }[];
+}
+
+// The interactive room branches on inventory and choices. List each authored
+// alternative once, without implying that one playthrough hears all of them.
+function roomLines(value: unknown, file: string): Draft['lines'] {
+  if (!value || typeof value !== 'object') return [];
+  if ('text' in value && typeof value.text === 'string' && 'speaker' in value) {
+    return [{ file, text: value.text, speaker: typeof value.speaker === 'string' ? value.speaker : null }];
+  }
+  return Object.values(value).flatMap(v => roomLines(v, file));
 }
 
 type Talks = NonNullable<Game['talks']>;
@@ -219,7 +241,7 @@ function beatLines(beats: readonly Beat[]): Draft['lines'] {
       return [{ speaker: null, text: b.choice.prompt },
         ...b.choice.options.flatMap((o) => beatLines(o.beats))];
     }
-    return [{ speaker: b.speaker, text: b.text }, ...(b.screen ? screenLines(b.screen) : [])];
+    return [{ speaker: b.speaker, text: b.text, clip: b.voice }, ...(b.screen ? screenLines(b.screen) : [])];
   });
 }
 
@@ -249,24 +271,28 @@ function drafts(game: Game, index: CdeIndex): Draft[] {
 
   if (game.objectives) {
     covered.add(FILES.objectives);
-    const { OBJECTIVES, BEATS, RIDE_LINES, GUARD_LINES } = game.objectives;
+    const { OBJECTIVES, BEATS, GUARD_LINES } = game.objectives;
     for (const o of OBJECTIVES) {
+      const chapter = chapterFiles.get(o.id);
+      const file = chapter && index.lore.some(f => f.file === chapter) ? chapter : FILES.objectives;
+      covered.add(file);
       const beat = BEATS.find((b) => b.id === o.beat);
       const lines: Draft['lines'] = [
+        ...(o.id === 'lock-in' ? roomLines(HEIST_LINES, 'apps/web/src/lockin/rooms/w1.heist.ts') : []),
+        ...roomLines(o.id === 'lock-in' ? T : o.id === 'demo-w1' ? SHOW : null, 'apps/web/src/lockin/rooms/w1.ts'),
         ...(beat?.steps ?? []).filter((st) => typeof st.text === 'string')
           .map((st) => ({ speaker: st.speaker ?? null, text: st.text as string })),
-        ...RIDE_LINES.filter((r) => r.during === o.id)
-          .map((r) => ({ speaker: r.speaker, text: r.text })),
+        ...(o.help ? [{ speaker: o.help.by, text: o.help.line }] : []),
         ...((o.leash ? GUARD_LINES[o.leash] : undefined) ?? [])
-          .map((g) => ({ speaker: g.speaker, text: g.text })),
+          .map((g) => ({ speaker: g.speaker, text: g.text, file: FILES.objectives })),
       ];
       out.push({
         ref: `obj:${o.id}`,
-        group: o.day === 'sunday' || o.day === 'monday' ? o.day : 'other',
+        group: o.day ?? 'other',
         title: o.label,
         summary: o.text,
         placeNr: o.target.kind === 'location' ? o.target.nr : null,
-        file: FILES.objectives,
+        file,
         lines,
       });
     }
@@ -285,7 +311,8 @@ function drafts(game: Game, index: CdeIndex): Draft[] {
       out.push({
         ref: `week:${i + 1}`,
         group: `w${i + 1}` as StoryGroup,
-        title: m.title,
+        title: i === 0 && game.objectives?.OBJECTIVES.some(o => o.id === 'demo-w1')
+          ? m.title + ' (separate weekly game, outside the demo chain)' : m.title,
         summary: m.brief,
         placeNr: game.progress?.VENUES[i] ?? null,
         file: FILES.missions,
@@ -300,6 +327,7 @@ function drafts(game: Game, index: CdeIndex): Draft[] {
 
   if (game.talks) {
     covered.add(FILES.talks);
+    covered.add(FILES.kickoff);
     const { TALKS, TALK_ORDER } = game.talks;
     for (const id of TALK_ORDER) {
       const talk = TALKS[id];
@@ -309,12 +337,12 @@ function drafts(game: Game, index: CdeIndex): Draft[] {
         title: talk.title,
         summary: `${talk.card} · ${talk.slides.length} slides`,
         placeNr: null,
-        file: FILES.talks,
-        lines: talk.slides.flatMap((slide) => [
+        file: id === 'kickoff' ? FILES.kickoff : FILES.talks,
+        lines: [...talk.slides.flatMap((slide) => [
           ...screenLines(slide.screen),
           ...beatLines(slide.beats),
           ...(slide.builder ? [{ speaker: null, text: slide.builder.text }] : []),
-        ]),
+        ]), ...beatLines(talk.best)],
       });
     }
   }
@@ -351,6 +379,8 @@ async function build(game: Game, index: CdeIndex, people: readonly Person[]): Pr
     literals.set(f.file, byText);
   }
   const voiceOf = new Map(index.media.voice.map((v) => [`${v.speaker}/${v.hash}`, v]));
+  const byPath = new Map(index.media.voice.map(v => [v.path, v]));
+  const usedClips = new Set<string>();
   const personCache = new Map<string, string | null>();
   const person = (speaker: string | null) => {
     if (speaker === null) return null;
@@ -377,6 +407,11 @@ async function build(game: Game, index: CdeIndex, people: readonly Person[]): Pr
       const l = { ...raw, text };
       const hits = literals.get(file)?.get(l.text) ?? [];
       const hash = await hashOf(l.text);
+      const clip = raw.clip && VOICE_CLIPS[raw.clip];
+      const files = clip && clip.text === l.text && clip.speaker === speakerSlug(l.speaker ?? '')
+        ? clip.files : [];
+      for (const { path } of files) usedClips.add(path);
+      const recording = files.map(f => byPath.get(f.path)).find(Boolean);
       return {
         speaker: l.speaker,
         known: raw.s ? raw.s.speaker !== undefined : true,
@@ -386,7 +421,7 @@ async function build(game: Game, index: CdeIndex, people: readonly Person[]): Pr
         s: l.s ?? (hits.length === 1 ? hits[0] : null),
         hash,
         voice: l.speaker === null
-          ? null : voiceOf.get(`${speakerSlug(l.speaker)}/${hash}`) ?? null,
+          ? null : recording ?? voiceOf.get(`${speakerSlug(l.speaker)}/${hash}`) ?? null,
       };
     }));
     const speaking = [...new Set(lines.map((l) => l.personId).filter((p): p is string => !!p))];
@@ -402,7 +437,7 @@ async function build(game: Game, index: CdeIndex, people: readonly Person[]): Pr
       summary: d.summary,
       placeNr: d.placeNr,
       file: d.file,
-      line: lines.find((l) => l.s)?.s?.line ?? null,
+      line: lines.find((l) => l.file === d.file && l.s)?.s?.line ?? null,
       lines,
       people: speaking,
       at: d.placeNr === null ? [] : people
@@ -446,14 +481,16 @@ async function build(game: Game, index: CdeIndex, people: readonly Person[]): Pr
   const pairs = new Map<string, boolean>();
   for (const u of units) {
     for (const l of u.lines) {
-      if (l.speaker !== null) pairs.set(`${speakerSlug(l.speaker)}/${l.hash}`, l.voice !== null);
+      if (l.speaker === null) continue;
+      const pair = speakerSlug(l.speaker) + '/' + l.hash;
+      pairs.set(pair, !!pairs.get(pair) || l.voice !== null);
     }
   }
   // A text the scanner cannot give a speaker may still be the recorded one: not stale.
   const loose = new Set(await Promise.all(index.lore.flatMap((f) => f.strings)
     .filter((s) => s.speaker === undefined).map((s) => hashOf(s.text))));
   const stale = index.media.voice
-    .filter((v) => !pairs.has(`${v.speaker}/${v.hash}`) && !loose.has(v.hash));
+    .filter((v) => !usedClips.has(v.path) && !pairs.has(`${v.speaker}/${v.hash}`) && !loose.has(v.hash));
   const keys = new Set(units.map((u) => u.key));
   return {
     units,

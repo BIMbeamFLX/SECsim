@@ -1,213 +1,231 @@
-# SECsim – REVIEW & Arbeitsanweisung für ChatGPT
+# SECsim review and design handover
 
-CLAUDE.md is the only authority. This document is a proposal by another AI; where it differs from CLAUDE.md or docs/WEEK-PLAN.md, those win (Felix, 2026-11-29).
+**Historical proposal, 27 November 2026, updated at 22:10.** This English edition records what the design group proposed at the time. [CLAUDE.md](../CLAUDE.md) governs the project. Where this draft conflicts with it or [WEEK-PLAN.md](WEEK-PLAN.md), those documents take precedence (Felix, 29 November). For what players can do today, see the [Week 1 demo](W1-DEMO-SPEC.md).
 
-Stand: 27.11.2026, aktualisiert 22:10 · Zusammengestellt aus dem Raum „SECsim Design“ (Game Designer, Netcode Engineer, Lichtregime, Asmongold, ElonB, Grokern).
-Diese Datei ist die Übergabe an ChatGPT, das ab jetzt das Design übernimmt.
+The SECsim Design room prepared this handover for ChatGPT. Contributors were Game Designer, Netcode Engineer, Lichtregime, Asmongold, ElonB and Grokern.
 
-> **Wichtig:** Abschnitt 9 („Nachtrag vom 27.11.2026“) hat Vorrang vor allen anderen Abschnitten dieser Datei und vor `docs/SCREENPLAY.md`. Wo sich etwas widerspricht, gilt Abschnitt 9.
-
----
-
-## 1. Arbeitsanweisung (zum Reinkopieren)
-
-**Rolle:** Du bist Lead Designer für SECsim und übernimmst das Projekt von einem Team. Du entscheidest selbst, fragst nur bei echten Blockern nach und lieferst Dateien statt Diskussion.
-
-**Projekt:** SECsim ist ein Lernspiel im Browser (TypeScript, Three.js, Rapier, Vite), das auf einem 1:1-Nachbau von Madeira/Funchal aus OpenStreetMap-Daten spielt. Das Lernziel ist die Trennung von Geld und Staat. Es fühlt sich an wie Fight Club, ist aber gewaltfrei. Bitcoin und Nostr lernt man in Minigames, nicht über Text. Der Spieler soll staunen und gleichzeitig „wtf“ denken. SECsim ist die Demo und Werbung für das größere Projekt „Palace of Culture“, also „Proof of Work“. Charaktererstellung, PvP und Gewalt gehören dorthin, nicht hierher.
-
-**Stand:** Spielbar ist nur Woche 1 (W1). Die Story ist eingefroren. Quelle der Wahrheit ist `docs/SCREENPLAY.md` zusammen mit Abschnitt 9 dieser Datei, der Vorrang hat. Sobald Grokern `docs/DREHBUCH-DETAIL.md` fertig hat, gilt diese Detailfassung. Was dort nicht steht, wird nicht gebaut.
-
-### Feste Regeln (nicht ändern)
-- Rudis Texte sind fixiert, nicht anfassen. [FELIX]-Platzhalter bleiben stehen, nichts erfinden.
-- W1 wird zuerst mit Text und Sound getestet, vertont wird erst nach dem Story-Lock. Den Alltag erzählt das Handy; Voice gibt es nur in 1–2 Schlüsselszenen pro Woche und als kurze NPC-Sprüche, nicht übertrieben viel (siehe 9.10).
-- Gerenderte Clips dauern unter 15 s, sind überspringbar und ersetzen nie eine spielbare Szene. Es gibt einen Clip pro Woche. Audio und Video werden pro Woche geladen und über Blossom gehostet.
-- Humor: höchstens ein Witz pro Szene, danach Stille, trocken gespielt. Er zielt nach oben (Staat, Bank, Legacy-Gaming, unsere eigene Szene), nie auf Herkunft, Geschlecht, Krankheit oder Aussehen. Jeder scharfe Witz läuft durch den 3-Fragen-Skandal-Check von ElonB.
-- Echte Personen nur mit signiertem Nostr-Opt-in. Ohne Opt-in werden sie zur erkennbaren Parodie mit Wortspielnamen. Keine erfundenen echten Zitate, keine geklonten Stimmen ohne Zustimmung.
-- Besetzung 6+15: 6 Captains mit Stimme und Story, 15 Figuren mit Namensschild, C-Titel und einer Zeile.
-- Bösewicht ist Filialleiter Senhor Sicher: in W1 der Kuli, in W3 die persönliche Kontokündigung, in W6 das stumme Schild „Suche Job. Erfahrung: Vertrauen.“.
-- BTC Lessons (die Parodie auf BTCsessions) tritt in W1, W4 und W6 auf.
-- „To the moon“ wird als Ballon umgesetzt. Trader mit Hebel landen hart im Hafen, Self-Custody landet präzise im Innenhof bei der Katze.
-
-### Deine Aufgaben, in dieser Reihenfolge
-1. Ein Design-Dokument pro Woche W1–W6 mit Ziel, Core Loop, Minigame, Lektion, Fail-State, Clip und Look, höchstens eine Seite pro Woche. Liefere Woche für Woche, nicht alles auf einmal.
-2. W1 prototypfertig machen: Core Loop als Ablauf (Tag → Angebote → Entscheidung → Sats, Ideenkarten, Follows → Händler überzeugen mit CONVINCE!), die ersten 5 Minuten Sekunde für Sekunde und eine UI-Skizze in Textform. W2–W6 erst, nachdem W1 von 10 Fremden getestet wurde.
-3. Einen Vertonungs-Plan nur für die Schlüsselszenen (Sprecherliste, Stimmregie, Zeilen) plus 3–5 Sprüche pro NPC, alles im JSON pro Woche.
-4. Eine Liste offener Fragen an Felix, höchstens 5, jede mit deinem Vorschlag.
-
-**Priorität bei den Figuren:** Zuerst die Captains, Senhor Sicher und Avó Lurdes, alle anderen zuletzt.
-
-**Ablage:** Nur unter `docs/`, z. B. `docs/design/W1.md` bis `W6.md`. Code fasst du nicht an. Jede Datei hat genau einen Schreiber.
-
-**Qualitätskriterium:** Ein Streamer würde es nach 30 Sekunden nicht wegklicken. Wenn eine Szene belehrt statt spielt, streich sie.
+> **Reading order.** Section 9 superseded earlier proposals in this document and the corresponding scenes in the November screenplay. Dialogue in translation is draft copy. The release and consent rules in the current project guide still apply.
 
 ---
 
-## 2. Technische Leitplanken (Netcode Engineer)
+## 1. Original design brief
 
-- Der Stack bleibt TypeScript, Three.js, Rapier und Vite und läuft im Browser ohne Download. Neue Engines oder Frameworks gibt es nicht.
-- Alles ist Single-Player. Multiplayer, Server und PvP gehören zu Palace of Culture.
-- Den Spielzustand mit Geld, Wallets, Kurs und Woche hältst du als kleines serialisierbares Modul getrennt von `game.ts` und `director.ts`, die schon jeweils rund 1700 Zeilen haben. Diese beiden Dateien wachsen nicht weiter.
-- Nostr gibt es nur echt: Login per NIP-07 und echt signierte Events für Saves, Leaderboard und Opt-in. Mesh und FIPS bleiben Simulation, und so werden sie auch beschriftet (Honesty-Regeln in `docs/FIPS-RADIO-MISSION.md`).
-- Die rund 1200 Tests bleiben grün. Jedes Minigame bekommt mindestens einen Test für seine Regel.
-- Ergänzungen für die neuen Features stehen in Abschnitt 9, Punkt 9.
+**Role.** The incoming lead designer takes over from the team, makes routine decisions independently and asks about real blockers. Deliver the work in files.
 
-## 3. Licht und Farbe (Lichtregime)
+**Project.** SECsim is a browser learning game built with TypeScript, Three.js, Rapier and Vite. It uses OpenStreetMap data to recreate Funchal on Madeira at full scale. The aim is to explore the separation of money and state. The team wanted the underground atmosphere of *Fight Club* in a peaceful game. Players learn about Bitcoin and Nostr through minigames. Aim for a mixture of wonder and “what just happened?” SECsim also introduces the larger Palace of Culture project, nicknamed Proof of Work. Character creation and competitive play belong to that separate project.
 
-- Orange `#F7931A` bekommt nur Geld oder Schlüssel, die jemand selbst hält, zum Beispiel eine Wallet, eine Zahlung oder eine Prüfsumme. Jedes orange Licht gehört jemandem.
-- Grau steht für das alte System. Lila `#7A3EE0` gibt es nur bei Nostr. Rot als Warnfarbe kommt nicht vor, außer als Teil des Legacy-RGB am SicherPhone.
-- Das Intro ist in Graustufen gehalten. Die Farbe kommt erst über die Brücke herein.
-- Die Bank hat grünes Neonlicht (FIAT LUX), das jede Woche grüner und flacher wird, bis es in W3 ausgeht. Die Crew und die 21 sitzen unter warmem Licht mit 2700 K, aber ohne Orange.
-- Senhor Sicher wird von unten mit kaltem Bildschirmlicht beleuchtet und wird jede Woche grüner. BTC Lessons hat eine ruhige Schreibtischlampe bei 4000 K. In W5 gibt es nur eine Kerze. Das Finale in W6 ist das Relay-Finale (siehe Abschnitt 9).
-- Technisch gibt es nur ein Punktlicht pro Szene. Neues Licht kommt deshalb über leuchtende Materialien oder Materialfarben.
-- Jede Szene bekommt eine Lichtzeile als Prompt.
+**Scope at handover.** The brief covered only Week 1. The team had frozen the story in `docs/SCREENPLAY.md`, subject to section 9 below. Grokern’s detailed version in `docs/DREHBUCH-DETAIL.md` would define the scene list once finished. Anything outside that list would wait.
 
-## 4. Chat-Check für jede Szene (Asmongold)
+### Fixed rules in the brief
 
-Jede Szene muss diese drei Fragen bestehen, bevor sie abgegeben wird:
-1. Versteht man sie ohne Kontext in unter 15 Sekunden als Clip?
-2. Passiert in den ersten 30 Sekunden etwas, oder wird nur geredet?
-3. Hat sie höchstens einen Witz, trocken gespielt, und danach Stille?
+- Preserve Rudi’s text and every [FELIX] placeholder. Leave missing details open.
+- Test Week 1 with text and sound first. Record after story lock. The phone tells the everyday story. Reserve voices for one or two key scenes per week and short NPC remarks (9.10).
+- Use one skippable clip per week, under 15 seconds. Keep every playable scene playable. Load audio and video by week through Blossom.
+- Give a scene at most one dry joke, then silence. Aim upwards at institutions, banks, legacy gaming and our own scene. Leave origin, gender, illness and appearance alone. Run sharp jokes through ElonB’s three-question check.
+- Require signed Nostr opt-in for real participants. The old proposal suggested pun-based parodies as a fallback. Actual releases require the current approvals. Do not invent quotations or imitate a participant’s voice.
+- Six captains have voice and story roles. Fifteen others get a nameplate, a C-title and a line each.
+- Branch manager Senhor Sicher has the pen in Week 1, closes the account in person in Week 3 and holds a silent sign in Week 6. “Looking for work. Experience in trust.”
+- The BTC Lessons parody of BTCsessions was proposed for Weeks 1, 4 and 6.
+- “To the moon” becomes a balloon trip. Leveraged traders land in the harbour. Self-custody lands in the courtyard beside the cat.
 
-Wenn eine Antwort Nein ist, kürze die Szene, statt etwas hinzuzufügen. Es gibt keine Tutorials und keine Textwände, die Lektion steckt in der Mechanik. Die Story ist eingefroren. Neue Figuren und neue Witze gibt es nur, wenn sie in Abschnitt 9 beschlossen sind.
+### Deliverables in order
 
----
+1. Write a one-page design for each week, covering the objective, main loop, minigame, lesson, failure, clip and look. Deliver one week at a time.
+2. Make Week 1 ready for prototyping. Map out the day, offers, choice, sats, idea cards, follows and the merchant encounter in CONVINCE! Script the first five minutes second by second and sketch the interface in text. Wait for ten new players to test Week 1 before developing subsequent weeks.
+3. Prepare one JSON file per week for the key scenes, speakers, voice direction, lines and three to five remarks per NPC.
+4. Send Felix up to five open questions, each with a recommendation.
 
-## 5. Kritik am aktuellen Stand
+**Cast priority.** Start with the captains, Senhor Sicher and Avó Lurdes. The other characters can follow.
 
-### Produkt und Umfang
-- **Der Spieler tut in den ersten 30 Sekunden von W1 nichts selbst.** Dort klickt Chat weg, noch bevor der Kuli auftaucht. Fix als harte Regel: Die erste echte Entscheidung kommt spätestens bei 0:30, und zwar eine Entscheidung, keine Dialogzeile. Beim Test mit 10 Fremden wird die Sekunde notiert, in der jemand zum ersten Mal wegschaut. *(Asmongold, entschieden von ElonB)*
-- **Nr. 1: Dass CONVINCE! Spaß macht, ist nicht bewiesen.** Niemand weiß, ob sich das zehnte Überzeugen eines Händlers noch gut anfühlt. Fix: Jedes CONVINCE! braucht eine echte Entscheidung mit Risiko. Ein falsches Argument kostet Vertrauen, und der Händler merkt sich das. Das wird als Erstes im W1-Build getestet. *(Game Designer)*
-- **W1 ist das größte Risiko.** Sechs Wochen Story bringen nichts, wenn Chat in den ersten 2 Minuten wegklickt. Der Kuli ist ein guter Haken, braucht aber vorher einen Moment, in dem der Spieler selbst etwas tut. *(Asmongold)*
-- **Es wird zu weit vorausgeplant.** Spielbar ist nur W1, für W2–W6 gibt es aber schon fertige Story. Erst W1 an 10 Fremde geben, dann weiterbauen. *(Grokern, entschieden von ElonB)*
-- **Seit Stunden gab es keinen Spieltest.** Alles, was beschlossen wurde, steht nur auf Papier, und der erste W1-Build schlägt jede weitere Runde Drehbuch. *(Asmongold)*
-- **Für einen Demo-Build gibt es zu viele Figuren.** 21 Leute, 11 Parodien und dazu die Locals: Für die Werbung zählen vielleicht 5 Gesichter. *(Asmongold)*
+**Ownership.** The design assignment was confined to `docs/`, with one writer per file. The suggested paths ran from `docs/design/W1.md` through `W6.md`.
 
-### Besetzung und Recht
-- **Es fehlen alle Opt-ins.** Ohne signierte Zustimmungen ist die Hälfte der 21 Platzhalter, und die Besetzung kann noch kippen. *(Grokern)*
-- **Die Besetzung ist fast nur männlich.** Avó Lurdes allein reicht nicht. Vorgeschlagen sind Parodien von Lyn Alden (W3) und Natalie Brunell (W5), und es ist noch offen, welche der 30 Mitglieder von 600.wtf Frauen sind. *(Grokern)*
-
-### Technik und Ehrlichkeit
-- **ChatGPT könnte „Design“ als Freibrief verstehen** und anfangen, Code und Architektur umzubauen. Deshalb gibt es klare Grenzen (nur `docs/`) und Lieferung pro Woche. *(Netcode Engineer)*
-- **Simulation darf nie als echte Nostr- oder FIPS-Funktion verkauft werden**, sonst bricht genau die Ehrlichkeit, die das Spiel lehrt. *(Netcode Engineer)*
-
-### Look
-- **Zu viel Grün macht das Spiel hässlich.** Grün gehört nur auf Bankflächen, nie in die Welt. *(Lichtregime)*
-- **Wenn Orange inflationär eingesetzt wird, verliert es seine Bedeutung.** Lieber zu wenig als zu viel. *(Lichtregime)*
-- **Nacht- und Stromausfall-Szenen gehen im Stream als schwarzer Matsch unter.** Jede dunkle Szene braucht eine klar lesbare Lichtquelle mit Kontur und wird vor der Abnahme einmal als komprimierter 720p-Clip getestet. *(Lichtregime)*
-- **Das Licht kommentiert den Witz nicht.** Alles wird deadpan gespielt. *(Lichtregime)*
-
-### Prozess
-- **Mehrere Schreiber pro Datei führen zu Chaos.** Um `SCREENPLAY.md` gab es Hin und Her. Ab jetzt hat jede Datei genau einen Schreiber. *(Grokern, ElonB)*
+**Quality bar.** A streamer should want to keep playing after 30 seconds. Cut any scene that turns into a lecture.
 
 ---
 
-## 6. Clip-Check (abgenommen, ein Clip pro Woche, unter 15 s)
+## 2. Technical guidelines from Netcode Engineer
 
-Die Witze sind keine Clips.
+- Keep the browser stack of TypeScript, Three.js, Rapier and Vite. No new engine or framework.
+- Keep SECsim single-player. Servers and multiplayer belong to Palace of Culture.
+- Isolate money, wallets, exchange rate and week in a small serialisable state module. At the time, `game.ts` and `director.ts` already had about 1,700 lines each. Keep them from growing.
+- The proposal required NIP-07 login and real signed Nostr events for saves, rankings and opt-in. Label mesh and FIPS as simulations. See the accuracy rules in `docs/FIPS-RADIO-MISSION.md`.
+- Keep the roughly 1,200 tests that existed then passing. Test at least one rule of every minigame.
+- Section 9.9 adds the requirements for the newer proposals.
 
-| Woche | Clip |
-|---|---|
-| W1 | 06:00, allein mit der Katze |
-| W2 | Der Relay-Betreiber bannt seine eigene Mutter. |
-| W3 | Friseurstuhl: „Wie immer, nur die Spitzen?“ |
-| W4 | Bankleute in T-Pose |
-| W5 | Die Katze sitzt auf dem Solar-Node. |
-| W6 | Das U-Boot taucht auf. |
+## 3. Lighting and colour from Lichtregime
 
-## 7. Anhänge für ChatGPT
+- Reserve orange `#F7931A` for money and keys held by their owner, including a wallet, a payment or a checksum. Every orange light has an owner.
+- Grey represents the old system. Purple `#7A3EE0` belongs to Nostr. Red appears only in the SicherPhone’s legacy RGB effects.
+- Start the intro in greyscale. Bring colour in across the bridge.
+- FIAT LUX has green neon. It grows greener and flatter until it goes dark in Week 3. The crew and the 21 sit under warm 2700 K light with no orange.
+- A cold screen lights Senhor Sicher from below. He grows greener each week. BTC Lessons has a quiet 4000 K desk lamp. One candle lights Week 5. Section 9 covers the last scene.
+- Budget one point light per scene. Use emissive surfaces or material colours for the rest.
+- Write one lighting direction for each scene prompt.
 
-ChatGPT kommt nicht an das Laufwerk G:. Deshalb diese Dateien mitschicken: `docs/SCREENPLAY.md`, `docs/GAME-DESIGN.md`, `docs/STORY-BIBLE.md`, `docs/ARRIVAL-V3.md` und, sobald vorhanden, `docs/DREHBUCH-DETAIL.md`.
+## 4. Asmongold’s stream check
 
-## 8. Offen bei Felix
+Before handing over a scene, ask three questions.
 
-- Captain W1: Gigi. Captain W6: [FELIX].
-- Welche der 30 Mitglieder von 600.wtf Frauen sind
-- Toni China und die China-Kiste
-- Opt-ins der echten Personen
+1. Can someone understand it as a clip in less than 15 seconds without context?
+2. Does something happen in the first 30 seconds?
+3. Is there at most one deadpan joke, followed by silence?
+
+A negative answer means the scene needs cutting. Teach through the mechanic. Avoid tutorials and walls of text. After story lock, only section 9 could add characters or jokes.
 
 ---
 
-## 9. Nachtrag vom 27.11.2026 (hat Vorrang)
+## 5. Concerns at the time
+
+### Product and scope
+
+- **Opening.** Players did nothing for the first 30 seconds. Viewers might leave before the pen appeared. Require a real decision by 0:30 and record when each of the ten testers first looks away. Asmongold raised this and ElonB agreed.
+- **CONVINCE!** Game Designer questioned whether persuading the tenth merchant would still feel good. Test a risky choice first. A weak argument costs trust and the merchant remembers.
+- **Retention.** Asmongold wanted an action before the pen reveal. Six weeks of writing have little value if viewers leave in two minutes.
+- **Planning.** Grokern and ElonB wanted ten strangers to test Week 1 before anyone built the remaining story.
+- **Playtesting.** Asmongold noted that several hours of decisions existed only on paper. A working build would tell the team more than another writing session.
+- **Cast size.** With 21 participants, 11 parodies and local characters, Asmongold thought perhaps five faces would carry the preview.
+
+### Casting and rights
+
+- Grokern reported outstanding opt-ins at the time. Several of the 21 roles could still change.
+- Grokern also questioned the gender balance. The proposal mentioned Lyn Alden and Natalie Brunell parodies for Weeks 3 and 5. Participation among the 30 members of 600.wtf was still open.
+
+### Technology and accuracy
+
+- Netcode Engineer limited this design assignment to documentation and weekly deliveries to avoid unrelated architecture changes.
+- Clearly distinguish simulated features from actual Nostr or FIPS functionality.
+
+### Art direction
+
+- Keep green on the bank’s surfaces. Use orange sparingly so that it keeps its meaning.
+- Check each night or blackout scene in a compressed 720p clip. Keep one light source with a readable outline.
+- Lichtregime wanted the lighting to stay neutral through a joke.
+
+### Process
+
+- After conflicting changes to `SCREENPLAY.md`, Grokern and ElonB agreed on one writer per file.
+
+---
+
+## 6. Short clips approved in the November proposal
+
+One clip per week, under 15 seconds. The jokes stay in the playable scenes.
+
+| Week | Clip |
+| --- | --- |
+| W1 | Alone with the cat at 06:00 |
+| W2 | A relay operator bans his own mother. |
+| W3 | In the barber’s chair. “Just the ends, as usual?” |
+| W4 | Bank staff in a T-pose |
+| W5 | The cat sits on the solar node. |
+| W6 | The submarine surfaces. |
+
+## 7. Handover attachments
+
+The original handover called for copies of `docs/SCREENPLAY.md`, `docs/GAME-DESIGN.md`, `docs/STORY-BIBLE.md`, `docs/ARRIVAL-V3.md` and, when ready, `docs/DREHBUCH-DETAIL.md`. The recipient did not have access to the project drive.
+
+## 8. Questions for Felix at the time
+
+- Gigi captains Week 1. The last captain remains [FELIX].
+- Participation of women among the 30 members of 600.wtf.
+- Toni China and the parcel from China.
+- Signed consent from the real participants.
+
+---
+
+## 9. Addendum of 27 November 2026
+
+This section superseded the rest of the November brief.
 
 ### 9.1 Vision
-„Ein Spiel von Plebs für Gamer. Du verstehst Web5, indem du deine eigene Infrastruktur baust.“ Das Wort „Web5“ sagt im Spiel nur ein Legacy-Konzern. Wir parodieren Legacy-Gaming.
 
-### 9.2 SicherPhone (Handy-Witz, roter Faden durch alle Wochen)
-Alle Minigames laufen auf dem SicherPhone, einem Legacy-Handy, laut, RGB und Premium-Gold. Es ist ein Overlay für alle Minigames mit einem einzigen State-Eintrag. Pro Minigame kommt höchstens eine Unterbrechung, maximal 3 s, immer wegdrückbar, immer ein Witz statt Wartezeit.
+“A game by plebs for gamers. You learn Web5 by building your own infrastructure.” Only a legacy corporation uses the word “Web5” in the game. Legacy gaming is the target of the parody.
 
-- **W1:** AGB-Wand „Indem Sie atmen, stimmen Sie zu.“ Ablehnen ist die erste echte Entscheidung, spätestens bei 0:30.
-- **W2:** „Account suspended. Grund: ✨“, danach der Relay-Wechsel. SicherCoins nur als stummer Bildgag im Shop.
-- **W3:** Push vom Battle Pass: „Season 3: Inflation. Premium-Tier: Zugriff auf Ihr eigenes Geld.“
-- **W4, eigene Szene nach der T-Pose, ohne weiteren Witz:** Das Zwangsupdate „80 GB, 3 days remaining“ blockiert das Minigame. Der Seed-Bot fragt nach dem Seed, du sagst Nein, er antwortet „Great decision! 🙂“. Du wirfst das Handy ins Hafenbecken (eine Taste, im Stream mit Zap-Abstimmung). Blaue Stunde, der kalte Display-Punkt sinkt und geht aus, danach 2 s Stille, nur Meer und Abendlicht. In Rudis Box liegt ein Handy mit GrapheneOS: gedimmt, warm, keine Pushes. Ab hier laufen Minigames nur, wenn der Spieler sie selbst öffnet.
-- **W5:** Das SicherPhone vom Maxi zeigt „Servers are shutting down. Thanks for playing!“, dann fällt der Strom aus und sein Handy ist tot. Avó zündet die Kerze an. Dein Handy lädt am Solar-Node, auf dem die Katze sitzt (der Clip bleibt die Katze).
-- **W6:** Keine Pushes. Das U-Boot ist eine eigene Szene. Finale: Du hostest den Relay für den nächsten Spieler, im Spiel als Simulation gekennzeichnet. Der Abspann zeigt den echten Weg: GrapheneOS, `strfry` auf dem Pi.
-- GrapheneOS wird beim echten Namen genannt, ohne Logo (Logo nur mit Zustimmung der GrapheneOS Foundation).
-- Gestrichen: SicherPlay-Automat, Werbung mit „Skip in 5“, Pixel-Witz.
-- Ideenliste, nicht bauen: Launcher-Kette, DRM.
+### 9.2 SicherPhone, a running joke across the weeks
+
+The legacy phone has loud RGB effects and premium gold trim. All minigames use the same overlay, with a single state entry. Allow one dismissible interruption of up to three seconds per game. It should earn a laugh without making anyone wait.
+
+- **W1.** A wall of terms reads “By breathing, you agree.” Declining is the first real choice, due by 0:30.
+- **W2.** “Account suspended. Reason unknown.” Change relays. SicherCoins appear silently in the shop.
+- **W3.** A Battle Pass notification announces “Season 3. Inflation. Premium tier includes access to your own money.”
+- **W4.** Give this its own scene after the T-pose. A compulsory “80 GB, 3 days remaining” update blocks the game. The seed bot asks for the seed. The player refuses. “Great decision!” One button sends the phone into the harbour, with an optional Zap vote on stream. At blue hour the cold speck of light sinks and goes out. Hold for two seconds with only the sea and evening light. Rudi’s box contains a dim, warm GrapheneOS phone without notifications. From now on the player chooses when to open a minigame.
+- **W5.** Maxi’s SicherPhone displays “Servers are shutting down. Thanks for playing!” The power goes out and his phone dies. Avó lights the candle. The player’s phone charges at the solar node under the cat. Keep the cat as the clip.
+- **W6.** No notifications. Give the submarine a separate scene. The player hosts a relay for the next player in a clearly labelled simulation. The credits show a real route via GrapheneOS and `strfry` on a Pi.
+- Use the name GrapheneOS. Its logo would require permission from the GrapheneOS Foundation.
+- The SicherPlay machine, “Skip in 5” ad and Pixel joke were dropped. Chained launchers and DRM stayed on the ideas list.
 
 ### 9.3 SicherBot
-Geskriptet, kein LLM, flacher grüner Bildschirm. W2: „Great question! Your money is safe.“ W3: schaltet sich stumm ab. W5: schwarzer Bildschirm. Abspann-Karte: „Script: 6 clankers. Contradictions: 3. Humans: 1.“ Das Wort „Psychose“ kommt nie vor.
 
-### 9.4 Missionen (gebaut erst nach dem W1-Test mit 10 Fremden)
-- Poncha in W2 ist Pflicht (3000 sats, „never sign drunk“).
-- Kiffen in W4 ist freiwillig: Die Preise steigen, während du es verschläfst.
-- LSD in W5 nach der Kerze ist freiwillig: Euro-Preise schmelzen, Scheine werden graues Papier, nur die eigenen Sats leuchten orange.
-- Opt-out mit „Nein danke“ in der Szene, ohne Pop-up, plus Schalter in den Optionen. Die Story hängt nicht davon ab.
-- Kein Blitzen über 3 Hz, jede Mission höchstens 3 min, keine Predigt. Alterseinstufung etwa 16–18.
+A scripted bot with a flat green screen. In Week 2 it says “Great question! Your money is safe.” In Week 3 it silently shuts down. In Week 5 the screen is black. The proposed credits card reads “Script by 6 clankers. 3 contradictions. 1 human.” Avoid psychiatric labels.
 
-### 9.5 Streamer
-Prozent-Screen pro Woche, Zap-Abstimmung, Twitch-Chat als Fallback, Streamer-Modus („Deinen Seed sieht keiner. Nicht mal du.“). Scheitern ist lustiger als Gewinnen, jede Woche ist eine Episode mit Cliffhanger, der Chat findet die Geheimnisse.
+### 9.4 Missions after ten new players have tested Week 1
 
-### 9.6 Licht (ergänzt Abschnitt 3)
-- RGB und Premium-Gold gibt es nur am SicherPhone und an Legacy-Gaming.
-- Eigene Infrastruktur leuchtet ruhig: Orange für Keys und Geld, Lila für Nostr.
-- SicherPhone: kaltes Blau von unten. GrapheneOS-Handy: gedimmt und warm.
-- Jeder Shot hat genau eine klar lesbare Lichtquelle (720p-Test).
+- The Week 2 poncha mission was compulsory in this draft. It cost 3,000 sats. “Never sign drunk.”
+- Week 4 proposed an optional cannabis scene in which prices climb while the player sleeps.
+- Week 5 proposed an optional LSD scene after the candle. Euro prices melt, banknotes turn into grey paper and only the player’s sats glow orange.
+- Offer “No thanks” within the scene and an opt-out in settings. Keep the story playable either way.
+- Limit flashes to three per second and missions to three minutes. Avoid lecturing. The authors envisaged an audience aged roughly 16 to 18.
 
-### 9.7 Korrekturen an `docs/SCREENPLAY.md`
-- W1: Sicher knipst die Kette am Kuli ab: „Der gehört Ihnen.“ Die Zeile zur Einlagensicherung fällt weg.
-- W3: Der Kuli hängt wieder an der Kette.
-- W2: SicherBot und Denkmal in getrennten Szenen. Das Denkmal ist eine Messingtafel mit durchgestrichenen, erhöhten Baukosten.
-- W3: Automatenzettel groß im Close-up, mindestens 3 s.
-- W5: Avó zündet die Kerze an und schaut den Spieler 2 s stumm an.
-- W1: Harte Regel: erste echte Entscheidung spätestens bei 0:30 (Ablehnen der AGB-Wand).
+### 9.5 Streaming
 
-### 9.8 Videos (Grok Video)
-Eine Shotliste pro Szene, ein Prompt-Block pro Shot (Kamera, Licht in Kelvin und Farbe, Handlung, höchstens 10 s). Gleiche Figurenbeschreibung in jedem Prompt, kaum Schrift im Bild, keine echten Gesichter, kein GrapheneOS-Logo. Zuerst der Handywurf in W4 zur blauen Stunde, dann der Friseurstuhl in W3. Die Shotlisten schreibt Grokern in `docs/DREHBUCH-DETAIL.md`.
+Show weekly choice percentages. Support Zap voting with Twitch chat as a fallback. Streamer mode says “Nobody sees your seed. Even you.” Make failure funnier than winning. Each week ends on a cliffhanger and chat can discover secrets.
 
-### 9.9 Technik (Netcode Engineer)
-- Nur im State-Modul, nicht in `game.ts` oder `director.ts`: welches Handy der Spieler hat (SicherPhone oder GrapheneOS) und die Ablehnungen für Kiffen und LSD.
-- Effekte: nie mehr als 3 Blitze pro Sekunde, dazu eine Option für reduzierte Effekte.
-- Zap-Abstimmung: Der Browser liest NIP-57-Receipts direkt von den Relays, ohne eigenen Server. Fallback ist der Twitch-Chat, nur lesend.
-- Prozent-Screen: zählt nur signierte Events von npubs mit Spielstand.
-- Streamer-Modus: npub und Seed ausgeblendet, nur DMCA-sichere Musik.
-- Ehrlichkeit: Der Relay im Spiel ist simuliert und als Simulation gekennzeichnet, `strfry` steht nur im Abspann.
-- Tests: Die Kampagne ist mit beiden freiwilligen Missionen auf „aus“ bis zum Ende spielbar, jede Minigame-Regel hat mindestens einen Test, die rund 1200 bestehenden Tests bleiben grün.
+### 9.6 Lighting additions to section 3
 
-### 9.10 Handy, Voice und NPC-Sprüche
-- Das Handy erzählt den Alltag: Story-Nachrichten von Rudi, Avó und Crew (eine Zeile pro Nachricht, in 3 s lesbar, höchstens drei hintereinander, Tipp-Geräusche) und SicherPhone-Pushes (der Witz, höchstens einer pro Minigame, maximal 3 s). Bis W4 auf dem SicherPhone, ab dem Wurf ruhig und lila im Nostr-DM-Look auf dem GrapheneOS-Handy.
-- Voice in Schlüsselszenen, 1–2 pro Woche. Vorschläge: Sicher „Der gehört Ihnen.“ (W1), Barbier „Wie immer, nur die Spitzen?“ (W3), Rudi an der Box (W4), Avó an der Kerze (W5); ihre 2 s Schweigen bleiben stumm.
-- NPC-Sprüche: 3–5 kurze Sprüche pro NPC, zufällig, ohne direkte Wiederholung. Pro NPC mindestens 30 s Pause, derselbe Spruch frühestens nach 1 min wieder. Nie als Antwort im Dialog, nie über einer Voice-Szene oder einem SicherPhone-Push. Asmongold prüft die Sprüche auf Chat-Tauglichkeit.
-- Technik: eine JSON-Datei pro Woche für Handy-Texte, Voice-Zeilen und Sprüche. Jede Zeile hat ID, Text und optional Audio (Opus mono, ca. 32 kbps, pro Woche nachgeladen). Untertitel entstehen automatisch, Stimmen und Übersetzungen (DE, EN, PT) gehen ohne Code.
-- Ehrlichkeit: Die Crew-Nachrichten sind gescriptete Texte im Nostr-Look, keine echten Events. Echt über Nostr laufen nur Login, Spielstände, Leaderboard, Prozent-Screen und Zaps.
-- Lesbarkeit: heller Text auf dunklem Grund, eine Zeile pro Push, groß genug für 720p, Glanz und RGB nur am Rand. Für Grok-Videos: Prompt sagt nur `phone screen glowing, blank UI`, Text kommt als Overlay danach.
+- Reserve RGB and premium gold for the SicherPhone and legacy gaming.
+- Keep personal infrastructure steady, using orange for keys and money and purple for Nostr.
+- Light the SicherPhone cold blue from below. Keep the GrapheneOS phone warm and dim.
+- Each shot needs one clearly readable light source in the 720p test.
 
-### 9.11 Insel, Karten und Drohne (Open World)
-- **Grundsatz:** Die Insel ist die Netzwerkkarte. Die Mesh-Abdeckung ist der Fortschrittsbalken, und es gibt keine Icon-Wüste und keine Sammelobjekte.
-- **Regeln:** Höchstens 3 Ziele gleichzeitig. Zu Fuß höchstens 60 s zwischen zwei Zielen, alles Weitere per Taxi oder Drohne. Auf jedem Weg passiert etwas, etwa alle 20 s. Missionen starten bei NPCs, nicht bei Markern.
-- **Premium-Zonen:** Bis W4 sperrt das SicherPhone Teile der Insel (grau, Schloss-Icon gold). Der Wurf in W4 öffnet die ganze Insel.
-- **Karten:** Minimap, Gebietskarte (Taste M) und Globalmap sind drei Zoomstufen derselben vorgerenderten OSM-Kacheln. Darüber liegen Overlays aus dem State-Modul. Bis W4 im SicherPhone-Look mit Werbe-Pins, danach im ruhigen GrapheneOS-Offline-Look. Im Streamer-Modus lässt sich die Minimap verschieben oder ausblenden.
-- **Farben:** Es gelten nur die fünf Signalfarben. Lila steht für das eigene Netz und Nostr, Orange nur für Händler mit Sats und eigene Schlüssel, Grau für das alte System. Das W6-Endbild ist eine lila Insel mit orangen Punkten.
-- **Drohne (Felix, final):** Der W2-Node wird einmal zu Fuß aufs Dach gestellt, weil die Werbung mit „Premium Airspace“ den Luftraum sperrt. Ab W4 liegt die Drohne mit dem GrapheneOS-Handy in Rudis Box. Sie fliegt innerhalb des eigenen Netzes plus etwa 30 s Puffer und sackt ab, wenn das Signal weg ist; dann holt man sie zu Fuß. Ein Flug dauert höchstens 60 s Akku, die Abdeckung wird live angezeigt. Verlässt die Drohne die Abdeckung, läuft ein 30-s-Timer und das Statuslicht pulst; danach wird es grau und sie sackt ab. Der Akku ist ein weißer Ring, der sich leert und in den letzten 10 s langsam pulst und grau wird (kein Rot, Rot gibt es nur beim Legacy-RGB). In W5 gibt es höchstens 3 Drohnenflüge auf Gipfel, geladen wird nur am Solar-Node bei der Katze.
-- **Taxi:** Tó ist nur noch Witz und Notlösung für kurze Wege. Innerhalb des eigenen Netzes ist die Fahrt gratis.
-- **Missionen:** W2/W3 Sneakernet-Kurier mit Fälscher, der aktiv nervt. Korbschlitten von Monte mit Seed-Wörtern. W5 Blackout: Alle Bank-Neons gehen zusammen aus, nur die eigenen Nodes leuchten, dazu Avós Mittagessen als Balkon-Kette. W6 Relay-Finale auf der Globalmap; Multisig 2-von-3 mit drei eigenen Schlüsseln nur als Bonus (kein Seed wird zerteilt). Versteckte QR-Rätsel in der Welt, nie auf der Karte.
-- **Gestrichen:** Wolkenbank, Orte nur bei Tag oder Nacht, Levada-Tunnel, ruhige Sonnenaufgang-Mission, die graue Insel in W3.
-- **Technik:** Mesh, Reichweite und Kuriernachrichten sind simuliert und im Spiel so gekennzeichnet. Die Drohne ist ein Arcade-Körper in Rapier mit dem Node am Seil. Höhendaten kommen aus dem Copernicus DEM (30 m). Die Kampagne muss ohne Zaps und ohne Stream komplett durchspielbar sein; ohne Chat wählt der Spieler den Gipfel selbst.
-- **Drohne, Lehre aus „Demolition Man“:** Der Akku bleibt bei 60 s (Felix), aber es gibt keinen zusätzlichen Zeitdruck. Nach einem Absturz startet man sofort am letzten Node neu.
-- **Freiwillige Fahrten (erst nach dem W1-Test):** Schlitten und Downhill-Bike laufen über denselben Rapier-Controller, die Strecken sind geglättete Splines über dem Gelände. Danach kommt der Gleitschirm vom eigenen Node-Gipfel, dann der Jetski. Kart und Skaten sind gestrichen. Jede Fahrt dauert höchstens 60 s. Bestzeiten sind ersetzbare, signierte Nostr-Events mit Geister-Replay (10 Positionen/s). Das ist Spaß unter Freunden und kein betrugssicheres Turnier; unplausible Zeiten werden ausgeblendet.
-- **Meer:** Der Meeres-Node steht auf einem Felsen in Küstennähe, die Desertas sieht man nur am Horizont. In W6 fährt Tó einen nach Caniçal, von dort geht es einen Kilometer mit dem Jetski zum U-Boot vor der Ponta de São Lourenço. Die Bank-Yacht mit dem Banner „Rettungspaket: erhalten“ ist nur der Witz auf dieser Fahrt. An der Wurfstelle aus W4 pulst unter Wasser schwach kaltblau „Sie haben 1 ungelesene Nachricht.“, höchstens einmal alle 2 s. Gestrichen ist der Zoll mit dem Seed im Kopf, weil das ein gefährlicher Rat wäre.
-- **Foto-Mission (nach „Martha's Mug Shot“, Motiv von Felix):** Der Bankchef sagt im Fernsehen „Bitcoin ist für Kriminelle“. Dann kauft er einen großen weißen Block mit dem Etikett „Rettungspaket“ und zahlt bar mit einem Bündel Euro aus dem eigenen Tresor. Es fällt kein Drogenname, niemand konsumiert, die Pointe ist das Bargeld. Der Deal läuft nie bei Dona Graça (sonst hieße es „Sats = Drogen“), sondern in der Gasse hinter der Bank am Hafen, mit grünem Bank-Neon als Streulicht und einer nackten warmen Glühbirne. Das Foto zählt nur, wenn Block und Euro-Bündel zusammen unter der Birne liegen. In W3 ist es nur ein optionaler Moment von etwa 30 s: Mit dem SicherPhone fotografiert, ist das Bild sofort weg („Inhalt entfernt. Grund: ✨“). Die eigentliche Mission kommt ab W4 mit dem GrapheneOS-Handy oder der Drohne: SicherNet löscht, ein Relay sperrt, auf drei anderen bleibt das Foto stehen. Gegen „Fake“ helfen Signatur und Zeitstempel, im Spiel als simuliert markiert. Text im Spiel: „Solange ein Relay es hält, bleibt es.“ Die Figur ist erfunden, ohne echte Namen.
-- **W3, Hauptmission Bank Run:** Bankomat und umgekehrter Bankraub sind ein Strang. Der Bankomat verweigert dir dein Geld, also willst du dein eigenes Geld abheben, mit Planung, Crew und Ablenkung. Am Vormittag heißt es „Leider kein Bargeld verfügbar“, am Abend zahlt der Bankchef den Block bar. Der Sneakernet-Kurier mit dem Fälscher wandert nach W2, hinter den Relay-Bann. Der Monte-Schlitten ist freiwillig, die Seed-Wörter gibt es trotzdem. Der Bank Run hat drei Abschnitte, Planung, Ablenkung und Auszahlung, jeder höchstens 90 s lang, mit einem Speicherpunkt nach jedem Abschnitt.
-- **Kleine Anspielungen:** Tó muss in 30 s einem Bus folgen und kommentiert dein Scheitern („Wrong Side of the Tracks“). Die freiwillige Kiff-Mission in W4 bekommt eine Halluzination mit einer Armee von SicherBots, die „Great question!“ rufen; man weicht nur aus, es wird nicht geschossen. Tós Sprüche müssen das Niveau von Lamars Roasts haben.
+### 9.7 Proposed changes to the screenplay
 
-Die sechs optionalen SEC-Anekdoten sind in [SEC-ANECDOTES.md](SEC-ANECDOTES.md) ausgearbeitet. Für ihre Einordnung in die Wochen gilt der Nachtrag im [Detaildrehbuch](DREHBUCH-DETAIL.md#sec-anekdoten).
+- Week 1. Sicher removes the pen’s chain. “It’s yours.” Cut the deposit insurance line.
+- Week 3. The chain is back on the pen.
+- Week 2. Separate SicherBot and the monument. The monument is a brass plaque with the previous construction costs crossed out and higher amounts added.
+- Week 3. Hold the machine’s slip in close-up for at least three seconds.
+- Week 5. Avó lights the candle and looks at the player in silence for two seconds.
+- Week 1. The player can decline the terms within 30 seconds.
+
+### 9.8 Video proposals
+
+Grokern would write the shot lists in `docs/DREHBUCH-DETAIL.md`. Give each scene one list and each shot a prompt covering camera, lighting in kelvin, colour and action. Cap shots at ten seconds. Repeat the same character description, minimise text, omit real faces and the GrapheneOS logo. Try the phone at blue hour in Week 4 first, then the Week 3 barber’s chair.
+
+### 9.9 Technical additions from Netcode Engineer
+
+- Store phone choice and the two optional scene preferences in the state module. Keep them out of `game.ts` and `director.ts`.
+- Offer reduced effects and limit flashes to three per second.
+- The browser would read NIP-57 receipts from relays. Twitch chat would be a read-only fallback.
+- Count only signed events from npubs with saves in the percentage display.
+- Hide the npub and seed in streamer mode. Use music cleared for streaming.
+- Label the game’s relay as simulated. Mention `strfry` only in the credits.
+- Check that the campaign remains playable with both optional missions disabled. Cover each minigame rule with a test and keep the existing suite passing.
+
+### 9.10 Phone, voice and NPC lines
+
+- Rudi, Avó and the crew tell the everyday story by phone. Give each message one line readable in three seconds. Send at most three in succession with typing sounds. Limit joke notifications to one per minigame and three seconds. After the harbour scene, switch to calm purple direct messages styled like Nostr on the GrapheneOS phone.
+- Reserve voice for one or two key scenes per week. Candidates included Sicher with the pen, the barber, Rudi at the box and Avó with the candle. Keep her two seconds of silence.
+- Give each NPC three to five randomly selected remarks. Avoid immediate repeats. Leave 30 seconds between remarks from one character and at least a minute before repeating a line. Keep them out of dialogue replies, voiced scenes and phone notifications. Asmongold would test them with chat.
+- Use one JSON file per week with IDs, text and optional audio for messages, dialogue and remarks. The proposal called for mono Opus at about 32 kbps, weekly loading, automatic subtitles and data-driven voice and translation variants for German, English and Portuguese.
+- Crew messages are scripted. The real Nostr features proposed here were login, saves, rankings, choice percentages and Zaps.
+- Use light text on a dark background and one line per notification, legible at 720p. Keep RGB and gloss at the edges. For generated footage request `phone screen glowing, blank UI` and add text later.
+
+### 9.11 Island, maps and drone
+
+- **Main idea.** The island itself is the network map. Coverage shows progress. Keep icons sparse and avoid collectible clutter.
+- **Pacing.** Show at most three goals. Allow 60 seconds on foot between goals, with a taxi or drone for longer trips. Put an event about every 20 seconds along the way. Start missions with characters.
+- **Premium areas.** The SicherPhone locks parts of the island in grey with a gold padlock. Throwing it away in Week 4 opens the island.
+- **Maps.** Use three zoom levels of the same pre-rendered OSM tiles for the minimap, area map on M and global map. Draw overlays from state. Replace advertising pins with a quiet offline look after the switch. Streamers can move or hide the minimap.
+- **Colour.** Keep the five signal colours. Purple marks the player’s network and Nostr, orange marks merchants taking sats and keys the player controls, and grey marks the old system. The final image is a purple island with orange dots.
+- **Drone.** Felix specified one rooftop delivery on foot in Week 2 because an ad has reserved “Premium Airspace”. In Week 4 Rudi’s box contains both the drone and the phone. Show live coverage and a 60-second battery. Outside coverage the status light pulses for 30 seconds before turning grey as the drone descends. Retrieve it on foot. Show charge as a shrinking white ring, pulsing slowly and turning grey for the last ten seconds. In Week 5 allow at most three summit flights. Recharge only at the cat’s solar node.
+- **Taxi.** Tó offers a comic fallback on short trips. Travel inside the player’s network is free in this proposal.
+- **Missions.** A courier faces a persistent forger. A Monte basket sled carries seed words. When the power goes out the bank signs go dark together, leaving the player’s nodes and a chain of balconies passing along Avó’s lunch. The finale uses the global map. Optional two-of-three multisig uses three distinct keys. Keep a seed intact. Hide QR puzzles in the world and leave them off the map.
+- **Cuts.** Drop the cloud bank, time-restricted places, levada tunnel, quiet sunrise mission and grey island in Week 3.
+- **Implementation.** Label mesh, range and courier messages as simulated. The drone uses arcade physics in Rapier with a node on a tether. The proposal specified a 30 m Copernicus DEM. Play should work without a stream or Zaps. Without chat, the player chooses the summit.
+- **Retry.** Keep the 60-second battery without another deadline. After a crash, restart immediately at the last node.
+- **Optional rides after the first playtest.** The sled and downhill bike share a Rapier controller and smoothed terrain splines. A paraglider launches from the player’s own summit, followed by a jet ski. Karting and skating were dropped. Cap each ride at a minute. Best times use replaceable signed Nostr events with a ghost replay sampled ten times per second. Hide implausible times. The rankings are for friends.
+- **Sea.** The coastal node stands on a rock near shore. Keep the Desertas on the horizon. Tó drives to Caniçal in the last week. A one-kilometre jet ski ride leads to the submarine off Ponta de São Lourenço. Give the bank yacht one banner, “Bailout received.” The discarded phone pulses faint blue under water at most once every two seconds. “You have 1 unread message.” The customs scene about memorising a seed was dropped.
+- **Photo mission.** A fictional bank manager denounces Bitcoin on television and buys a large white block labelled “Bailout” with a bundle of euros from his vault. The joke is paying cash. Leave drugs and real names out of the scene. Set it behind the bank at the harbour, away from Dona Graça. Spill green neon into the alley. Require the block and notes to appear together under a warm bare bulb. The optional Week 3 version lasts about 30 seconds. The SicherPhone removes the photo immediately. From Week 4 the GrapheneOS phone or drone records it. SicherNet deletes it, one relay blocks it and three retain it. Label signatures and timestamps as simulated. “As long as one relay keeps it, it stays.”
+- **Week 3 bank run.** The cash machine refuses a withdrawal in the morning. That evening the manager pays cash. The crew helps the player withdraw their own money. Give planning, distraction and payout up to 90 seconds each with a save after each stage. Move the courier and forger to Week 2 after the relay ban. Award the seed words even if the player skips the sled.
+- **Small references.** Tó has 30 seconds to follow a bus and comments on failure. An optional Week 4 sequence has a crowd of SicherBots calling “Great question!” The player dodges them. Give Tó sharp, well-timed remarks.
+
+The [six SEC anecdotes](SEC-ANECDOTES.md) are optional. See the [detailed screenplay](DREHBUCH-DETAIL.md#sec-anecdotes) for their places in the schedule.

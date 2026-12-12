@@ -937,9 +937,16 @@ export function headerDoc(text: string): string {
 const LORE_FILE = /(\.data|\.words)\.ts$|(^|\/)(lines|quotes|data|rules)\.ts$/;
 
 /** Script code files whose player-facing texts are lore too: the weekly mission stages. */
-export const LORE_SCRIPTS: readonly string[] = ['apps/web/src/missions/games.ts'];
+export const LORE_SCRIPTS: readonly string[] = [
+  'apps/web/src/missions/games.ts', 'apps/web/src/lockin/rooms/w1.ts',
+  'apps/web/src/lockin/rooms/w1.heist.ts',
+];
 
 /** Is `file` (repo-relative, normalised) a lore file the page may edit string by string? */
+function writableLore(file: string): boolean {
+  return isLoreFile(file) && !/\/talks\/(gigi|voice)\.data\.ts$/.test(file);
+}
+
 export function isLoreFile(file: string): boolean {
   return normalizePath(file) === file && file.startsWith('apps/web/src/')
     && !/^apps\/web\/src\/cde\//i.test(file)
@@ -1527,7 +1534,7 @@ export function applyChange(repo: string, change: Change): string {
     return BOARD;
   }
   if (c.type === 'string') {
-    const { rel, path } = editablePath(repo, c.file, isLoreFile, 'lore file');
+    const { rel, path } = editablePath(repo, c.file, writableLore, 'lore file');
     const source = read(path);
     // A skip, not ok: this run changed nothing. The message tells why.
     if (alreadyApplied(source, c)) throw new Error('Already applied: the new text is in the file');
@@ -1572,7 +1579,7 @@ export function applyChanges(repo: string, changes: unknown[]): ApplyResult[] {
     try {
       const c = checkChange(raw);
       if (c.type !== 'string') return void later.push(i);
-      const { rel, path } = editablePath(repo, c.file, isLoreFile, 'lore file');
+      const { rel, path } = editablePath(repo, c.file, writableLore, 'lore file');
       const group = groups.get(path) ?? { rel, edits: [] };
       group.edits.push({ i, c });
       groups.set(path, group);

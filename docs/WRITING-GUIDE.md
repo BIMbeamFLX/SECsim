@@ -147,8 +147,10 @@ the punchline. Also kept out: Mapsky must not use Madeira sugar or the captainci
    sexuality; no slurs; no real private persons; no violence; no sexual content
    (`src/npc/flx.data.ts` header). The behaviour shows, the label never: the words "autistic"
    and "psychosis" never appear in player text (`docs/INTRO.md` rule 6, `tests/cinematic-lines.test.ts`).
-6. **Celebrities never by name or likeness**; invent a pun name ("Olando Rinaldo", "Rudi
-   Ransom") (`CLAUDE.md` l.92).
+6. **Outside people only 1:1** (Felix, 2026-12-09, `CLAUDE.md` Caution): a public figure may
+   appear by name, only with their own words or works, verbatim and sourced; never an invented
+   line, deed or opinion, never "in the style of"; no hate taken over; no likeness without
+   opt-in. Invented types keep a pun name ("Olando Rinaldo", "Rudi Ransom").
 7. **Swearing is seasoning.** In game today almost all of it is FLX600's. Gigi and Pablo joke,
    but subtly (**DECIDED**, `DA` tone). PROPOSAL: never put
    swearing in a real person's mouth (Gigi, Pablo, Jin) without their release; at most one swear
@@ -256,7 +258,7 @@ slide with `confidence: 'high' | 'medium'` (`src/talks/mapsky.data.ts`). Real li
 | intro only: drone, vespa, airline, autistic, psychosis, tsb, $hour, "the same key", ngmi, nocoiner, "to the moon", "number go up", "staying poor", "red pill" | `tests/cinematic-lines.test.ts` FORBIDDEN |
 | talks: escape, trapped, prison; kill, shoot, gun, stab, punch; vodka, bear(s), KGB, comrade, Kremlin, Soviet, babushka; "autis"; "called Maps / why ... Maps" | `tests/talks.test.ts` |
 | Week 6 words before week 6: submarine, balloon, periscope, "stage 4", "week 6", Rudi, finale. Exception: "test balloon" only in W5 (C:55 decides a test balloon in week 5), only from the module `docs/MESH-GAMEPLAY.md` §14 names; never in mesh or talk data files | `tests/mesh-data.test.ts:177`, `tests/talks.test.ts:154`; INTERNAL rule |
-| Real people's names without opt-in; Satoshi, cypherpunk founders, Nostr's author | `docs/INTRO.md` rule 12; `CLAUDE.md` l.92 |
+| A real person's name with words or deeds they never said or did (a name stands only with their own verbatim, sourced material); hate from any source | `CLAUDE.md` Caution (Felix, 2026-12-09) |
 | German anywhere in the repo or game (except a name like "Knödel" or "Speck" as a joke word) | DECIDED l.86 |
 | "escape room" in player text | the lock-in is called "lock-in" (`tests/talks.test.ts` bans "escape"; `docs/DEMO-DAY.md`) |
 
@@ -285,10 +287,10 @@ slide with `confidence: 'high' | 'medium'` (`src/talks/mapsky.data.ts`). Real li
 
 A line stays at least `max(1.5 s, 0.4 s + characters / 15)`; chained lines get 0.25 s gaps, a
 shot a 0.3 s tail (`src/cinematic/script/reading.ts`, `docs/INTRO.md` rule 10). So 15
-characters per second: a 100-character line needs about 7.1 s. Gigi's ride lines come 7 s apart
-(`src/objectives/data.ts`, `rideLineGapS`). During a minigame at most one short line is on
-screen; text takes at most 45 % of play time. PROPOSAL: use the same formula for every
-world subtitle and keep world lines at 60 to 90 characters; anything over 100 is two lines.
+characters per second: a 100-character line needs about 7.1 s. During a minigame at most one
+short line is on screen; text takes at most 45 % of play time. PROPOSAL: use the same formula
+for every world subtitle and keep world lines at 60 to 90 characters; anything over 100 is two
+lines.
 
 ### 6.3 Formats
 
@@ -325,10 +327,10 @@ aphoristic; triads and parallel lines; gentle reframes ("you can't change Bitcoi
 change you"; "money is time"); recurring images of rabbit holes, maps, notes, lanterns; sincere
 gm. Titles like "Bitcoin Is Time", "The Words We Use In Bitcoin", "Brevity".
 
-In game (`src/npc/data.ts`, `src/objectives/data.ts`):
+In game (`src/npc/data.ts`, his T lines, each under its own `// needs Gigi's release`):
 - "The Timechain: a logbook, a new page about every ten minutes, no eraser. Unlike my diary."
-- "Your key. Never hand your keys to anyone. Except now."
-- "Fun fact: this trailer has better uptime than Banco Lentíssimo. And it's a trailer."
+- "Don't trust, verify. I said that to my coffee machine. It agreed. Suspicious."
+- "Demo Day is Friday. Ship one thing. Not fourteen. Fine, fourteen. One must work."
 
 Do: let him be the calm one with the clean one-liner; use his real images (notes, maps for the
 next traveller, time); let him gently land other people's punchlines ("Correct diagnosis. Worst
@@ -434,8 +436,9 @@ In game:
 Do: slow, low, a little mythic; points at places (his hint tier says *where*); the archivist who
 saves the day with a copy.
 Don't: nostalgia as sermon (canon: he "does not romanticize the old network"); threats; jokes
-about what the tattoo on his arse is (FLX already made it; Shadrach shuts it down: "It is a map.
-Of a different thing. Stop asking.").
+about his body (his tattoos are canon maps of vanished forums and forks, nothing more).
+FLX600's tattoo quip in the lock-in (`l-tattoo`, `src/npc/flx.data.ts`) is on FLX600 himself and
+LGTM answers it; Shadrach is not in it (compliance F19, 2026-12-10).
 
 ### Avó Lurdes (invented; the grandmother next door)
 
@@ -537,7 +540,7 @@ Invented names already in use (reuse them before inventing more):
 | EfficiencyNet | the grey gentlemen's one-tower mesh | `docs/MESH-GAMEPLAY.md` §8 |
 | GreyBoard | one central noticeboard (W2 trap) | `docs/DEMO-DAY.md` §8 |
 | wepeace, OneTile, wepeace Pay, TrailPal, PinPop, RouteRoulette, NapNav | Mapsky's products and rivals | `docs/MAPSKY.md` §0 |
-| WEB5 FM | the radio | `src/audio/theme.data.ts` |
+| WEB5 FM | the radio | `src/audio/radio.data.ts` |
 | Rudi Ransom, Olando Rinaldo | pun names for tycoon and footballer types | `CLAUDE.md` l.55, l.92 |
 | Node McNodeface, Aunt Enna, Sir Pings-a-Lot, Works On My Hill | node names | `src/mesh/lines.data.ts` |
 
@@ -589,23 +592,13 @@ the intro names *where to go first*; the chip always shows one next step. The wh
 (red thread) goes into the payoff line, not the brief ("Every roof you asked now talks to every
 other one.").
 
-### 9.3 Gigi ride exchange (pattern IN GAME, `src/objectives/data.ts` `RIDE_LINES`)
+### 9.3 Gigi ride exchange (CUT)
 
-The player rides the orange scooter, Gigi sits in the trailer. Today a ride line is a single
-Gigi line with a trigger (`afterM` metres ridden or `withinM` of the target), 7 s apart.
-
-```ts
-{ id: 'uptime', during: 'ride-to-flat', speaker: 'GIGI',
-  // needs Gigi's release
-  text: "Fun fact: this trailer has better uptime than Banco Lentíssimo. And it's a trailer.",
-  trigger: { afterM: 300 } },
-```
-
-Rules: one observation of the place passing by + one turn; at most 90 chars; never an
-instruction the player needs (the goal chip does that), except the last line near the target
-("Slow down. Our flat is the one with the door."); always `// needs Gigi's release`.
-PROPOSAL for an exchange: an optional second line by someone in earshot (a passer-by, the
-radio, FLX600 on another scooter), never a player line; the player's answer is their driving.
+Cut on 2026-12-10 (compliance F11): `RIDE_LINES` in `src/objectives/data.ts`, his guard lines
+and his navigator set (turn calls and banter from the trailer) are deleted. Every one of those
+lines was invented in his voice, and since arrival v3 no ride seats him; the goal chip and the
+route guide show the way. One rule stays: if a ride ever seats Gigi again, every line he gets
+carries `// needs Gigi's release` on its own row before it ships (CLAUDE.md, "Gigi's release").
 
 ### 9.4 Talk slide (pattern IN GAME, `src/talks/mapsky.data.ts`, readable copy `docs/MAPSKY.md`)
 
@@ -631,14 +624,14 @@ room, not one server, holds the map); the projector is the slickest thing on the
 | Intro quotes (Momo and others) | `src/cinematic/script/quotes.ts` | verified wording and source only |
 | World NPC talk lines (Gigi, Pablo, flatmates) | `src/npc/data.ts` | ≤ 6 per NPC |
 | FLX600 quips, reactions, mute texts, timing | `src/npc/flx.data.ts` | `moment`, `when`, `needsRelease`, `spoiler` per quip |
-| Story beats, goal chips, Gigi ride lines, item toasts | `src/objectives/data.ts` | |
+| Story beats, goal chips, guard lines, item toasts | `src/objectives/data.ts` | |
 | Table tennis commentary | `src/minigames/pingpong/commentary.ts` | |
 | Lock-in W1 room and Friday show | `src/lockin/rooms/w1.ts` | ≤ 90 chars |
 | Mapsky talks and daily lines | `src/talks/mapsky.data.ts` + `docs/MAPSKY.md` | change both together |
 | Mesh: briefs, perches, why-not lines, feed, notebook rows | `src/mesh/lines.data.ts` | realism numbers in `src/mesh/rules.data.ts` (felix-bot) |
-| Radio DJ lines | `src/audio/theme.data.ts` `djLines` | |
+| Radio DJ lines | `src/audio/radio.data.ts`, FLX600's in `src/npc/flx.data.ts` | ≤ 99 chars |
 | Collectibles (names, real links, no affiliate links) | `src/collectibles/data.ts` | l.47 |
-| Credits, theme track credit | `src/ui/credits.ts`; track credit in `src/audio/theme.data.ts` | Zazawowow with the Wavlake link (l.12) |
+| Credits, music credits | `src/ui/credits.ts`; tracks from `tools/assets/music.json` | Zazawowow with the Wavlake link (l.12) |
 | UI icons | `src/ui/icons.manifest.json` → `scripts/build-icons.mjs` → `src/ui/icons.data.ts` (generated, do not edit) | Lucide and Phosphor, licences in `public/licenses/icons.txt` |
 
 How to change a line:
@@ -677,8 +670,8 @@ How to change a line:
    mesh feed says "{place} is on air. NGU."; the long form stays banned in the intro.
 2. **"TSB"**: `docs/INTRO.md` rule 14 says never abbreviate the Time-Savings Bank; the lock-in
    speaker is "AGENT TSB/21/b" (`src/lockin/rooms/w1.ts`).
-3. **"timechain" lowercase** in a DJ line ("Just the timechain and this one song.",
-   `src/audio/theme.data.ts`); the house word is "Timechain".
+3. **"timechain" lowercase** in a DJ line: resolved 2026-12-09, the old lines went with the
+   soundtrack (`src/audio/radio.data.ts`); the house word is "Timechain".
 4. **"Web 5" vs "web 5"**: **DECIDED 2026-11-27** (`DA` spellings): "web5" everywhere; the radio
    stays "WEB5 FM". Fixed in `src/npc/data.ts`, `src/cinematic/script/lines.ts`, `ship.ts`.
 5. **Intro rule 6 vs the Vibe decision**: `docs/INTRO.md` rule 6 still says "never at outsiders";

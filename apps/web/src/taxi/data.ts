@@ -49,6 +49,8 @@ export const TAXI = {
   rankReachM: 3,
   /** Rank signs stand by these places (location numbers): the flat and the cowork. */
   rankPlaces: [3, 2],
+  /** The rank's parked taxi stands this far back along the kerb from the drop's road point, m. */
+  rankCarBackM: 6,
   /** Road kinds a taxi drives on. */
   roadKinds: [
     'trunk',

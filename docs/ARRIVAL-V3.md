@@ -21,7 +21,7 @@ Tags: **DECIDED** (Felix), **BUILT** (file in the build), **PROPOSAL** (this doc
 | D7 | The welcome match against Pablo, to 3, is at the **barbecue after the Walk**. | DECIDED, arrival v3 answers; BUILT `src/minigames/pingpong/welcome.ts` |
 | D8 | The Monday Walk goes from the beach through the seaside tunnel to the fishing village **Câmara de Lobos**, on **e-scooters** instead of walking. | DECIDED, arrival v3 answers |
 | D9 | A **real white rabbit** guides the Walk ("Follow the white rabbit"). | DECIDED, arrival v3 answers |
-| D10 | Gigi: "GM." then "Follow the white rabbit. The rabbit hole is deep." | DECIDED 2026-11-26; BUILT `cinematic/script/lines.ts` `arrival.s22.welcome`, `arrival.s22.seal` |
+| D10 | Gigi: "GM." then "Follow the white rabbit. The rabbit hole is deep." | DECIDED 2026-11-26; BUILT as the Monday Walk beat `lido` in `objectives/week1/monday-walk.data.ts`, text only, each line marked for Gigi's release (the `arrival.s22` keys went with arrival v3; `walk/walk.data.ts` repeats the beat, not bundled) |
 | D11 | The barbecue is run by a new local (Madeiran) chef. | DECIDED 2026-11-27; proposal Zé Espetada, `docs/STORY-BIBLE.md` §4.18 |
 | D12 | Fiction numbers and names as placeholders in one data file: last salary 2,384 €, swap 100 € at 1,000 sats per €, taxi 35,000 sats, bay rides 5,000, driver "Senhor Tó", kiosk "Dona Graça". | DECIDED, arrival v3 answers |
 | D13 | Tourists are a running satire vein: behaviour cliches only (cruise herd, towel on the sunbed, sunburn, socks in sandals, selfie sticks, blocked lanes, "all of Madeira in four hours"). | DECIDED, Felix 2026-11-27 |
@@ -377,13 +377,14 @@ rabbit hole". Its speed is a joke nobody explains.
 | "Flat is up in the old town. Mind the trailer." / blocker (s27) | drop |
 | "Cowork's up the hill. P: taxi. First ride's on me." (move-in) | drop |
 | `TAXI_LINES.first` ("Gigi pays"), `TAXI_LINES.locked` ("Gigi has the number") | rewrite: Tó and the talk |
-| `RIDE_LINES`, `GUARD_LINES.gigi`, `CALLS` / `MISSED` / `WRONG_WAY` / `ARRIVE` | Tuesday's antenna run (DECIDED: antennas go first by scooter) |
+| `RIDE_LINES`, `GUARD_LINES.gigi`, `CALLS` / `MISSED` / `WRONG_WAY` / `ARRIVE` | deleted on 2026-12-10 (compliance F11, 1d41f53): invented in his voice. Tuesday's antenna run (DECIDED: antennas go first by scooter) starts without them; each line Gigi gets there needs his release |
 
 ### 6.5 Tuesday hook (outlook, not built here)
 
 From the flat to the cowork with the antenna crate ("FOR LATER") and Gigi in the trailer, under
-0.8 km (`FH` 4.1 limit). The BUILT navigation and banter kit comes back here; at the cowork Gigi
-gives his kick-off talk, then Mapsky's pitch. The intro gag becomes the first mesh delivery.
+0.8 km (`FH` 4.1 limit). The BUILT navigation (route, chip, guide) comes back here, without
+Gigi's banter kit, which F11 cut (6.4); at the cowork Gigi gives his kick-off talk, then Mapsky's
+pitch. The intro gag becomes the first mesh delivery.
 
 ## 7 Built code: reuse, rewrite, drop, new
 

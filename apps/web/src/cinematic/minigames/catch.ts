@@ -1,11 +1,11 @@
 /**
- * CATCH! (mg5, INTRO.md section 5.2), pure rules. After Gigi's "You drive. I navigate." the
- * scooter key flies in slow motion towards the player's hand; an orange ring shrinks around the
- * hand. Click or Enter while the key is inside the ring: SNAP! Too early: PLINK, the key lands in
- * Gigi's espresso first ("Self-custody takes practice."). Nobody acts: the player catches it
- * anyway at the end of the window. The 3D throw always lands; this game only decides how. The
- * window is at least 0.4 s (0.7 s with reduced motion, with a bigger, slower ring). Teaches,
- * lightly: you hold your own key.
+ * CATCH! (mg5, INTRO.md section 5.2), pure rules. At the flat door Franchovy tosses the flat
+ * fob (docs/ARRIVAL-V3.md B2); it flies in slow motion towards the player's hand; an orange ring
+ * shrinks around the hand. Click or Enter while the key is inside the ring: SNAP! Too early:
+ * PLINK, the key lands in Franchovy's espresso first ("Self-custody takes practice.", his line).
+ * Nobody acts: the player catches it anyway at the end of the window. The 3D throw always lands;
+ * this game only decides how. The window is at least 0.4 s (0.7 s with reduced motion, with a
+ * bigger, slower ring). Teaches, lightly: you hold your own key.
  */
 import type { Rng } from '../../util/random';
 import { baseState, emit, type GameStateBase, type MinigameRules } from './types';
@@ -18,7 +18,7 @@ export function catchWindowS(reduced: boolean): number {
 }
 /** Seconds after a catch before the play may end. */
 export const CATCH_AFTER_S = 0.7;
-/** Gigi's line after a miss stays this long (its reading time and a little). */
+/** Franchovy's line after a miss stays this long (its reading time and a little). */
 export const CATCH_MISS_S = 2.6;
 /** Play window, seconds (mg5 is 8 s with a 2.2 s pre-roll). */
 export const CATCH_WINDOW_S = 5.8;

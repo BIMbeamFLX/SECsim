@@ -18,10 +18,12 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
-import { createRadio } from './audio/radio';
+import { createRadio, type RadioDebugApi, radioNight, radioWeek } from './audio/radio';
 import type { ThemePlayer } from './audio/theme';
 import type { HandoverTarget } from './cinematic/scenes/arrival/handover';
+import { type RoomDoorInfo, urlConvince, urlTalk } from './debug'; // calendar hook, talks hook
 import { createArrivalTarget } from './cinematic/scenes/arrival/target';
+import { chipDay, chipWithDay } from './calendar/chip'; // calendar hook
 import { FOUND_GIVEN } from './collectibles/data';
 import { createCollectibleShelf } from './collectibles/shelf';
 import { safeStorage } from './collectibles/store';
@@ -34,15 +36,17 @@ import { createMinigames, PINGPONG_PROMPT, type PingPongDebugApi } from './minig
 import { createNavigation, type Navigation } from './navigation';
 import { findRoute } from './navigation/route';
 import { asTablePose } from './minigames/table';
-import { NPCS } from './npc/data'; // talks hook
+import { HIDDEN_AT_BOOT, NPCS, W1_NPCS } from './npc/data'; // talks hook, calendar hook
 import { createPassersby, type PasserInfo } from './npc/passersby';
 import { createFlx, type Flx, type FlxShot } from './npc/flx'; // flx600 hook
-import { FLX } from './npc/flx.data';
+import { FLX, FLX_NAME } from './npc/flx.data';
 import { createNpcSystem, type NpcInfo } from './npc/system';
+import { createAnchorLayer } from './ui/anchors';
+import { createSeatsDebug, type SeatsDebugApi } from './npc/seatsDebug'; // seat hook
 import { createStory, type Story } from './objectives';
 import { headingAlongView } from './objectives/logic';
-import { GUARD, OBJECTIVES } from './objectives/data'; // flow hook
-import { easeYaw, holdsAtFlat, viewYawAwayFrom } from './objectives/logic';
+import { GUARD, ITEMS, OBJECTIVES, STORY } from './objectives/data'; // flow hook
+import { doorOffset, easeYaw, holdsAtFlat, viewYawAwayFrom } from './objectives/logic';
 import { createPhysicsWorld, initRapier } from './physics/world';
 import { type AvatarInfo, createBuilderAvatar } from './player/avatar';
 import { showHudWarning } from './player/avatar/warning';
@@ -74,7 +78,6 @@ import {
   type PostSettings,
   postSettingsFor,
 } from './render/post';
-import { SIGHT_MARGIN_M } from './render/sight';
 import {
   measureByDistance,
   measureObjects,
@@ -84,12 +87,14 @@ import {
 import { drawingHeightPx, setDetailTier, setDrawingHeightPx } from './render/screenLod';
 import { setBuildingLayers } from './render/slices';
 import { textures } from './render/textures';
-import { createTalks, type TalksDebugApi, talkParam } from './talks'; // talks hook
+import { createTalks, type TalksDebugApi } from './talks'; // talks hook
+import { voiceParam } from './talks/voice.data'; // talks hook
 import { createTaxi, type TaxiDebugApi } from './taxi'; // flow hook
 import { TAXI_UI } from './taxi/data'; // flow hook
 import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
 import { createMissionProgress, VENUES } from './missions/progress';
 import { createQuests, createQuestStore, type QuestsDebugApi } from './quests';
+import { questStorage } from './quests/store';
 import { benchChip, firstLightHeld, gameOpen, opensInWeek } from './quests/gates';
 import { rewardHeard } from './quests/log';
 import { annexPrompt } from './quests/logbook';
@@ -120,10 +125,14 @@ import { type LoadProgress, stepShare, yieldToPaint } from './ui/progress';
 import { createRng } from './util/random';
 import { createVehicles, type ScooterDebugApi } from './vehicles';
 import { SCOOTER } from './vehicles/config';
+import { createWeek1, type Week1DebugApi } from './week1'; // calendar hook
+import { createW1Flags } from './week1/flags';
+import { upgradeW1Save } from './week1/upgrade';
 import type { Layer, WorldContext } from './world/context';
 import { createFootprintIndex } from './world/footprints';
 import type { Road, WorldData, WorldLocation } from './world/format';
 import { loadSantaLuzia } from './world/santa-luzia';
+import { installStage } from './world/stage';
 import { gridFromWorld, heightAt, isWalkable } from './world/heightfield';
 import { createLayers } from './world/layers';
 import { landmarkPointLights } from './world/layers/landmarks';
@@ -221,6 +230,13 @@ export interface GameOptions {
   renderScale?: number;
   /** The theme player (src/audio): under the pause menu and on the scooter radio. */
   theme?: ThemePlayer | null;
+  /**
+   * calendar hook: the story step to start at (?step=hear-kickoff). An unknown id is ignored
+   * with a warning; on a profile already past the step nothing happens.
+   */
+  step?: string | null;
+  /** calendar hook: week 1 flags to set at boot (?flags=coffee,coffee-box; QA only). */
+  flags?: readonly string[];
 }
 
 /** The game's view while a cinematic plays in the world (src/cinematic). */
@@ -252,6 +268,8 @@ export interface CinematicHost {
   readonly handoverTarget: HandoverTarget;
   /** Link the programs under object for the game's frame: post target, scene lights. */
   compile(object: Object3D): Promise<void>;
+  /** True while the layers are rebuilt for another tier. */
+  busy(): boolean;
 }
 
 /** The running game. */
@@ -269,13 +287,15 @@ export interface Game {
   readonly lockin: LockinDebugApi;
   /** Debug access to the mesh gameplay (src/mesh). */
   readonly mesh: MeshDebugApi; // mesh hook
-  /** Debug access to Mapsky's talks (src/talks). */
+  /** Debug access to the slide talks (src/talks). */
   readonly talks: TalksDebugApi; // talks hook
   /** FLX600's voice (src/npc/flx.ts): debug.eager(true) skips chance and cooldown. */
   readonly flx: Flx; // flx600 hook
   /** Debug access to Bench Day, the W5 radio bench (src/bench). */
   readonly bench: BenchDebugApi; // bench hook
-  /** Route, guide and Gigi's turn calls (src/navigation): state(), routeLine, setRides(n). */
+  /** WEB5 FM, the scooter radio (src/audio/radio.ts); null without the theme player. */
+  readonly radio: RadioDebugApi | null;
+  /** Route, guide and HUD chip (src/navigation): state(), routeLine. */
   readonly navigation: Navigation;
   /** The taxi (src/taxi): state(), call(), choose(i), skip(), know(nr). */
   readonly taxi: TaxiDebugApi; // flow hook
@@ -285,6 +305,14 @@ export interface Game {
   readonly quests: QuestsDebugApi;
   /** Sunday evening at the flat (src/flat): CATCH! and the sleep card. */
   readonly flat: FlatDebugApi; // flat hook
+  /** Week 1 (src/week1): the hub's debug API, one branch per part. */
+  readonly w1: Week1DebugApi; // calendar hook
+  /** The goal chip's text as the HUD showed it last, with the weekday; '' without a goal. */
+  chip(): string; // calendar hook
+  /** Street doors of the rooms: their name, room ids and where E opens them. */
+  roomDoors(): RoomDoorInfo[]; // calendar hook
+  /** What the door at the player offered in the last frame, or null. */
+  entrance(): { name: string; ids: readonly string[] } | null; // calendar hook
   getState(): GameState;
   /** Main pass triangles and draw calls per layer by distance from the camera (slow). */
   distanceStats(bandsM?: readonly number[], objects?: number): Record<string, DistanceStats>;
@@ -310,6 +338,8 @@ export interface Game {
   layerInfo(name: string): LayerInfo[];
   /** Positions of all NPCs and their distance to the player. */
   npcs(): NpcInfo[];
+  /** Seat and stand NPCs on the kick-off seats (src/npc/seatsDebug.ts). */
+  readonly seats: SeatsDebugApi; // seat hook
   /** Model, clip and loading state of the player figure. */
   avatar(): AvatarInfo;
   /** Walking locals: cast, route, position and clip; empty with ?passersby=0. */
@@ -384,6 +414,9 @@ export async function createGame(
   // Landmark footprints replace their OSM buildings before anything reads the outlines.
   applyLandmarkSites(data);
   const grid = gridFromWorld(data);
+  // The Câmara stage's ground overlay (world/stage), before the river copies the grid and the
+  // backdrop plans its tiles: Monday's barbecue deck off the grid stands figures from here on.
+  installStage(grid);
   const assetBase = options.assetBaseUrl ?? './';
   const river = await loadSantaLuzia(data, grid, assetBase).catch(error => {
     console.warn('Funchal river models unavailable', error);
@@ -445,6 +478,18 @@ export async function createGame(
   const startHours = options.hours ?? CONFIG.time.startHours;
 
   const questStore = createQuestStore();
+  // A save of the Monday-only chain moves to the week 1 calendar before anything reads it.
+  upgradeW1Save(questStorage(), questStore);
+  // calendar hook: what the player did on each day of week 1, for a later day to read.
+  const w1Flags = createW1Flags(questStorage());
+  // calendar hook: ?step=<id>. The log hears every main step before it, so the director resumes
+  // there; if the resume lands earlier, the frame jumps there once the director has begun.
+  let pendingStep = options.step && OBJECTIVES.some((def) => def.id === options.step)
+    ? options.step : null;
+  if (options.step && pendingStep === null) {
+    console.warn(`?step=${options.step}: no story step has this id; ignored.`);
+  }
+  if (pendingStep !== null) questStore.cheatTo(pendingStep);
   const missionProgress = createMissionProgress(questStore);
   const ctx: WorldContext = {
     chapter: () => Math.min(6, missionProgress.done + 1),
@@ -622,10 +667,13 @@ export async function createGame(
         : id === 'bench' ? opensInWeek('benchDay', questStore.week(), bench.started)
           : null,
   });
+  // The 2D tags over world points (goal plate, speech bubbles): no building hides them.
+  const anchors = createAnchorLayer(hudContainer);
   const npcs = createNpcSystem({
     scene,
     physics,
     hudContainer,
+    anchors,
     baseUrl: assetBase,
     heightAt: ctx.heightAt,
     arrivalOf: (nr) => {
@@ -634,7 +682,8 @@ export async function createGame(
     },
     nearestFree: (x, z) => nearestWalkable(grid, x, z, undefined, isBlocked),
     // talks hook: Mapsky joins from src/talks, so npc/data.ts stays untouched.
-    defs: [...NPCS, MAPSKY_NPC],
+    // calendar hook: the locals of week 1 (Zé, the coffee vendor), hidden until their day.
+    defs: [...NPCS, MAPSKY_NPC, ...W1_NPCS],
     onError: warn,
     labelsHidden: () => ctx.labelsHidden === true,
     ownHint: false,
@@ -649,6 +698,7 @@ export async function createGame(
           )
         : null,
   });
+  for (const id of HIDDEN_AT_BOOT) npcs.setHidden(id, true); // calendar hook
   const photoSubject = new Vector3();
   const outings = createBayOutings(npcs, () => {
     const y = ctx.heightAt(BANK_PHOTO.table.x, BANK_PHOTO.table.z);
@@ -669,7 +719,8 @@ export async function createGame(
       .map((npc) => ({ npc, d: Math.hypot(npc.x - me.x, npc.z - me.z) }))
       .filter((item) => item.d <= FLX.timing.presentM)
       .sort((p, q) => p.d - q.d)
-      .map((item) => NPCS.find((def) => def.id === item.npc.id)?.name ?? item.npc.id);
+      .map((item) =>
+        [...NPCS, ...W1_NPCS].find((def) => def.id === item.npc.id)?.name ?? item.npc.id);
   }
   /** flx600 hook: counts his lines; a reaction still waiting when the next line comes is dropped. */
   let flxLineNr = 0;
@@ -743,39 +794,38 @@ export async function createGame(
     park: () => vehicles.parkAtArrival(),
     // Beats frame the speaker; look or move input hands the view straight back.
     guide: (pose) => rig.setGuide(pose),
-    sightBlocked: (from, to) => physics.sightBlocked(from, to, SIGHT_MARGIN_M),
+    anchors,
     labelsHidden: () => ctx.labelsHidden === true,
-    // Gigi's ride lines wait behind his turn calls (src/navigation).
-    rideVoice: (speaker, text) => navigation.rideLine(speaker, text),
-    // flow hook: the guard's leash shares that queue and puts "back on track" on the route, so
-    // the guard and the reroute agree on where the goal is.
+    // flow hook: the guard's leash goes through the navigation's subtitle queue and puts "back
+    // on track" on the route, so the guard and the reroute agree on where the goal is.
+    indoorLine: (by, text) => flat.indoorLine(by, text),
     guardVoice: (speaker, text) => navigation.storyLine(speaker, text),
     respawnAt: (id, beforeM) => navigation.pointBefore(id, beforeM),
     // flat hook: the sleep card and a reload on Sunday evening at the flat door.
-    act: (action) => flat.act(action), // flat hook
+    // calendar hook: every action reaches the flat and every part of week 1 (spec 6.1).
+    act: (action) => {
+      flat.act(action); // flat hook
+      week1.act(action);
+    },
     placePlayer: (x, z, yaw) => placeOnFoot(x, z, yaw),
+    // The sky hour of a resumed or jumped-to step of week 1 (calendar: each step has its hour).
+    setTime: (hours) => game.setTime(hours),
     resume: () => questStore.resumeId(),
   });
   const roomDoors = locateInteriorDoors(data.buildings, story.door,
     (x, z) => isWalkable(grid, x, z) && !isBlocked(x, z));
   const doorPlaques = mountDoorPlaques(roomDoors, ctx.heightAt);
   scene.add(doorPlaques.root);
-  // Route to the goal along the streets, the chevron and route line, Gigi calling the turns.
+  // Route to the goal along the streets, the chevron and route line, the chip's next turn.
   // Built before the shader warm-up, so its two programs link with the scene.
   const navigation = createNavigation({
     scene,
     roads: data.roads,
-    places: markedPlaces,
-    pois: data.features.pois,
     groundAt: (x, z, yHint) => physics.groundBelow(x, z, yHint, { reachM: 6 }),
     say: (speaker, text, seconds) => story.sayFor(speaker, text, seconds),
     speakingS: () => story.speakingS(),
     // A prop, wall or building on the road centre at scooter height: routes go round it.
     obstacleAt: (x, z) => physics.blockedAt(x, ctx.heightAt(x, z) + 0.65, z, 0.5),
-    random: (() => {
-      const rng = ctx.rng('navigation');
-      return () => rng.next();
-    })(),
   });
   const arrival = createArrivalTarget({
     scene,
@@ -816,6 +866,8 @@ export async function createGame(
     // the objective once the table is closed, so Pablo's lines are not under the overlay.
     welcome: () =>
       story.objective()?.id === 'play-match' && !shelf.owned().includes(PINGPONG_REWARD),
+    // Reserve the first radio win for Friday. After that the table is open for rematches.
+    allowed: () => story.passed('play-match') && story.usePrompt() === null,
     onMatchEnd: (won) => {
       // flx600 hook: the table's overlay covers the subtitles; he speaks once the player leaves.
       flxAfterTable = flx.moment(won ? 'tt-win' : 'tt-loss', { near: nearFlx() }) ?? flxAfterTable;
@@ -830,6 +882,18 @@ export async function createGame(
     setTime: (hours) => game.setTime(hours),
     // The show plays on Friday: the story's day follows the clock (repair round 1).
     setDay: (day) => story.setDay(day),
+    // calendar hook: the room opens on Friday morning, after the last night of the heist.
+    allowed: () => story.passed('lock-in') && story.objective()?.id !== 'play-match',
+    matchDue: () => !story.passed('demo-w1') && !questStore.state.finished.includes('play-match'),
+    // calendar hook: what the heist brought, from the week 1 flags (spec 3.2).
+    heist: () => ({
+      coffee: w1Flags.has('coffee-nephew') ? 'nephew'
+        : w1Flags.has('coffee') || w1Flags.has('coffee-box') ? 'box' : null,
+      adapters: w1Flags.has('adapters'),
+      ticket: w1Flags.has('ticket'),
+    }),
+    // calendar hook: Demo Day is due while the story's step is the show.
+    demoDue: () => story.objective()?.id === 'demo-w1',
     // flx600 hook: his line and its answer join the room's lines.
     moment: (id) => {
       const shot = flx.moment(id as Parameters<Flx['moment']>[0], { channel: 'lockin' });
@@ -838,23 +902,40 @@ export async function createGame(
       return shot.reaction ? [...said, { speaker: shot.reaction.by, text: shot.reaction.text }] : said;
     },
   });
-  // talks hook: E near Mapsky in the courtyard opens his pitch, then his talk (src/talks).
+  // talks hook: E near a speaker opens their next talk (src/talks): Gigi's kick-off; Mapsky's
+  // pitch, then his talk.
   const sessionMuted = new URLSearchParams(window.location.search).get('audio') === '0';
   const talks = createTalks({
     container: hudContainer,
-    mapskyAt: () => {
-      const at = npcs.list().find((npc) => npc.id === MAPSKY_NPC.id);
+    // A speaker is the NPC of the same id; only a figure on show offers a talk.
+    speakerAt: (id) => {
+      const at = npcs.list().find((npc) => npc.id === id);
       return at?.visible ? { x: at.x, z: at.z } : null;
     },
     setLines: (id, lines) => npcs.setLines(id, lines),
-    blocked: () => story.scripted() || hud.menuOpen,
-    // flow hook: the money talk belongs to week 2; week 1 offers only the pitch.
-    allow: (id) => id !== 'money' || missionProgress.done >= 1,
-    // The recorded pitch keeps the session mute (?audio=0) and the sound-effects switch.
+    // No offer in a beat, the menu or a bay outing. The bench and a taxi rank sign take E
+    // before the talks (their update runs first): there the prompt line names them, not a talk.
+    blocked: () => story.scripted() || hud.menuOpen || outings.active !== null ||
+      bench.prompt() !== null || // bench hook
+      taxi.prompt() !== null, // flow hook
+    // flow hook: the kick-off only during its story step; Mapsky's pitch and his talk wait for
+    // week 2 (src/talks/gates.ts). calendar hook: so E at Gigi on the Walk's step starts the
+    // Walk (spec 2.6), also on a save whose talks never saw the kick-off.
+    progress: () => ({
+      objective: story.objective()?.id ?? null,
+      weeksDone: questStore.weeksDone(),
+    }),
+    // The recorded pitch and the voice clips keep the session mute (?audio=0) and the
+    // sound-effects switch.
     muted: () => sessionMuted || minigames.muted,
+    // Gigi's own recorded voice under his lines (src/talks/voice.ts): ?voice=0 keeps it silent,
+    // and the clips load from the asset base. None plays under the menu: menuBlocked keeps the
+    // menu shut while a talk is open.
+    voice: voiceParam(window.location.search),
+    assetBaseUrl: assetBase,
   });
-  /** ?talk=pitch|money opens that talk on the first free frame. */
-  let pendingTalk = talkParam(window.location.search); // talks hook
+  /** ?talk=<talk id> opens that talk on the first free frame, with cheats only (debug.ts). */
+  let pendingTalk = urlTalk(window.location.search); // talks hook
   // bench hook: Bench Day at the cowork's hacker corner (src/bench); ?bench=0 leaves it out.
   const bench = createBench({
     container: hudContainer,
@@ -982,8 +1063,8 @@ export async function createGame(
     },
     toast: (title, note) => story.toast(title, note, 'taxiUnlocked'),
   });
-  /** ?talk=1 opens CONVINCE! on the first free frame (taxi talk hook). */
-  let pendingConvince = new URLSearchParams(window.location.search).get('talk') === '1';
+  /** ?talk=1 opens CONVINCE! on the first free frame, cheats only (taxi talk hook). */
+  let pendingConvince = urlConvince(window.location.search);
   // wallet hook: the euro and sats strip and the swap overlay (src/wallet); ?wallet=1 shows the
   // strip, ?swap=kiosk|phone opens the swap on the first free frame.
   const wallet = createWallet({
@@ -1011,10 +1092,10 @@ export async function createGame(
   const handAt = new Vector3(); // flat hook
   // flat hook: CATCH! at the door, the dinner table and the sleep card (src/flat).
   const flat = createFlat({
-    scene,
+    dinnerPlaying: () => story.state().beat === 'dinner',
+    goToBed: () => { story.complete('sleep'); },
     container: hudContainer,
     door: story.door,
-    heightAt: ctx.heightAt,
     objective: () => story.objective()?.id ?? null,
     blocked: () =>
       cinematic !== null ||
@@ -1040,6 +1121,11 @@ export async function createGame(
     caught: () => {
       story.complete('catch-key');
     },
+    // calendar hook: each morning the player's own scooter waits at the flat door, unless it is
+    // ridden (Vehicles.parkOwn): what rides on it comes along, the location scooters stay.
+    parkScooter: (x, z, heading) => {
+      if (!vehicles.riding) vehicles.parkOwn(x, z, heading);
+    },
   });
   /** flow hook: Backspace takes "back on track" while the story offers it. */
   let respawnQueued = false;
@@ -1053,6 +1139,81 @@ export async function createGame(
   let storySyncS = 0;
   const quests = createQuests({ store: questStore, story, shelf, talks, minigames, lockin,
     venue: (week) => weeklyVenues[week - 1] ?? null });
+  // calendar hook: week 1's hub and its parts (src/week1, spec 6.1): Monday, the heist, Friday.
+  // Its story listeners join after the quest log's, before the story begins in a frame.
+  const week1 = createWeek1(
+    {
+      scene,
+      container: hudContainer,
+      heightAt: ctx.heightAt,
+      physics,
+      npcs,
+      story: {
+        objective: () => story.objective()?.id ?? null,
+        complete: (id) => story.complete(id),
+        passed: (id) => story.passed(id),
+        day: () => story.day(),
+        onStart: (listener) => story.onStart(listener),
+      },
+      flags: w1Flags,
+      wallet: { pay: (what, sats) => wallet.pay(what, sats) },
+      taxi: { know: (nr) => taxi.know(nr) },
+      player: () => {
+        const at = subject();
+        return { x: at.x, z: at.z, riding: vehicles.riding };
+      },
+      placePlayer: (x, z, yaw) => placeOnFoot(x, z, yaw),
+      setTime: (hours) => game.setTime(hours),
+      say: (speaker, text) => story.arrival.say(speaker, text),
+      toast: (item) => {
+        const entry = ITEMS[item];
+        if (entry) story.toast(entry.title, entry.note, 'newItem');
+      },
+      award: (id) => shelf.award(id),
+      enterInterior: (entrance) => hud.enterInterior(entrance),
+      cargoAnchor: (x, z, maxM) => vehicles.cargoAnchor(x, z, maxM),
+      flatDoor: () => {
+        const door = story.door;
+        if (!door) return null;
+        const at = doorOffset(door, STORY.resumeFrontM);
+        return { x: at.x, z: at.z, yaw: door.yaw };
+      },
+    },
+    {
+      // Without the intro nobody booked the swap at the kiosk: a save past the ride gets it.
+      arrive: (day) => {
+        wallet.arrive(day);
+      },
+      help: (by, line) => story.toast(by, line),
+      scripted: () => story.scripted(),
+      flags: options.flags,
+    },
+  );
+  /** calendar hook: the goal chip's text in the last frame, for the debug API. */
+  let chipText = '';
+  /** calendar hook: what the door at the player offered in the last frame. */
+  let offered: { name: string; ids: readonly string[] } | null = null;
+  /**
+   * calendar hook: one try at the ?step= target. Returns the id while it still waits (the
+   * director has not begun, or a beat plays), null once the story is there or past it.
+   */
+  function stepTowards(id: string): string | null {
+    const state = story.state();
+    if (id === 'ride-to-flat') {
+      // The ride starts the story, as the intro's handover does: only before anything else,
+      // and a save past the ride refuses it (Story.arrival.beginRide).
+      if (state.phase !== 'idle') return null;
+      story.arrival.beginRide(false);
+      if (story.state().phase === 'idle') return null;
+      wallet.arrive('sunday');
+      const hours = OBJECTIVES.find((def) => def.id === id)?.hours;
+      if (hours !== undefined) game.setTime(hours);
+      return null;
+    }
+    if (state.phase === 'idle') return id;
+    if (state.objective === id || state.phase === 'done' || story.passed(id)) return null;
+    return story.jump(id) ? null : id;
+  }
   // quest hook: during a beat the logbook shows the step that beat ends as done, as the chip.
   missionProgress.showLog(() => quests.shown());
   /** flow hook: progress made elsewhere (or before a reload) ends the matching quest step. */
@@ -1063,6 +1224,10 @@ export async function createGame(
     quests.sync();
     if (story.passed('ride-to-flat')) taxi.know(3);
     if (story.passed('go-to-cowork')) taxi.know(2);
+    // calendar hook: each evening the taxi learns the next morning's stop of the heist.
+    if (story.passed('sleep-mon')) taxi.know(6); // the Market Hall
+    if (story.passed('sleep-tue')) taxi.know(4); // the harbour
+    if (story.passed('sleep-wed')) taxi.know(7); // the centre, near the bank
     // The taxi knows the place of the current Demo Day (weeks 2 to 6): the Lido is 2.4 km away.
     const venueNr = quests.venueNr();
     if (venueNr !== null) taxi.know(venueNr);
@@ -1100,8 +1265,13 @@ export async function createGame(
     turn.leftS -= dt;
     if (turn.leftS <= 0) turn = null;
   }
-  // WEB5 FM on the scooter and the theme under the menu; no music on foot (src/audio).
-  const radio = theme ? createRadio(hudContainer, theme, safeStorage()) : null;
+  // WEB5 FM on the scooter and the theme under the menu; no music on foot (src/audio). A muted
+  // FLX600 ("FLX, no." or ?flx=0) says no DJ line either: the next speaker in turn takes it.
+  const radio = theme
+    ? createRadio(hudContainer, theme, safeStorage(), {
+        silent: (by) => by === FLX_NAME && flx.muted,
+      })
+    : null;
   /** Someone speaks on screen: a subtitle of the story, an NPC line, a fresh feed line. */
   function speaking(): boolean {
     if (npcs.speaking()) return true;
@@ -1116,6 +1286,10 @@ export async function createGame(
       cinematic: cinematic !== null,
       speech: speaking(),
       scene: minigames.active || lockin.active,
+      // The week's playlist (weeks done + 1: week 1 until Friday night's end card) and, while
+      // the town's lamps burn (the street lights' window), only its night tracks.
+      week: radioWeek(questStore.weeksDone()),
+      night: radioNight(ctx.env.daylight),
     });
   }
   flxCanSpeak = () => cinematic === null && !story.scripted() && !hud.menuOpen; // flx600 hook
@@ -1171,6 +1345,8 @@ export async function createGame(
     for (const root of layerRoots.get('markers') ?? []) root.visible = visible;
   }
   let rebuilding: Promise<void> = Promise.resolve();
+  /** Tier changes asked for and not yet built (the intro holds on them). */
+  let rebuildsPending = 0;
   /** True when the frame draws the scene into a post target (programs without tone mapping). */
   const offscreen = (quality: Quality): boolean =>
     options.post !== false && POST_TIERS[quality].enabled;
@@ -1396,6 +1572,7 @@ export async function createGame(
 
   /** Rebuild all layers for a tier; setQuality without the change of who decides. */
   function applyQuality(quality: Quality): Promise<void> {
+    rebuildsPending += 1;
     rebuilding = rebuilding.then(async () => {
       if (quality === ctx.quality) return;
       // A preparation under way finishes first, while the current tier keeps rendering.
@@ -1433,16 +1610,32 @@ export async function createGame(
       } finally {
         paused = false;
       }
+    }).finally(() => {
+      rebuildsPending -= 1;
     });
     return rebuilding;
   }
 
+  /**
+   * calendar hook: the short weekday of the step the goal chip names, while week 1 runs. The
+   * HUD's chip goes through here once a frame; its text is kept for the debug API.
+   */
+  function withDay(objective: HudState['objective']): HudState['objective'] {
+    chipText = objective?.text ?? '';
+    if (!objective) return objective;
+    const day = chipDay(story.state(), (id) => OBJECTIVES.find((def) => def.id === id)?.day);
+    const text = chipWithDay(objective.text, day, questStore.weeksDone());
+    chipText = text;
+    return text === objective.text ? objective : { ...objective, text };
+  }
   /** The story's objective for the HUD, with the route's distance, next turn and aim. */
   function routedObjective(): HudState['objective'] {
     const goal = story.objective();
     // After a refused taxi call the chip leads to the street, the nearest pickup spot.
     const street = taxi.pickupGuide(); // flow hook
     const at = subject();
+    // calendar hook: a part of week 1 may name the step its own way ("Follow the white rabbit").
+    const partChip = goal ? week1.chip() : null;
     const objective: HudState['objective'] = street
       ? {
           text: TAXI_UI.streetChip,
@@ -1450,11 +1643,12 @@ export async function createGame(
           x: street.x,
           z: street.z,
         }
-      : goal;
+      : goal && partChip !== null ? { ...goal, text: partChip } : goal;
     if (!objective) return null;
     const chip = navigation.chip();
-    // flow hook: a goal the taxi drives to (ObjectiveDef.taxi) shows no turns on foot.
-    if (!chip || (!street && goal?.byTaxi)) return objective;
+    // flow hook: a goal the taxi drives to (ObjectiveDef.taxi) shows no turns on foot, nor one
+    // someone leads the way to (ObjectiveDef.guide 'beacon': the rabbit, the smoke).
+    if (!chip || (!street && (goal?.byTaxi || goal?.guide === 'beacon'))) return objective;
     return {
       ...objective,
       distanceM: chip.remainingM,
@@ -1539,16 +1733,29 @@ export async function createGame(
     const outingUsed = !cinematic && !story.scripted() && raw.interact && outings.use();
     if (outingUsed) raw.interact = false;
     const storyInteract = raw.interact && (minigames.active || !story.scripted());
-    const busy =
+    // flow hook: a scooter at hand gets E before a taxi rank's sign, as before the table; P still
+    // calls the taxi there. The morning's scooter stands a step from the flat's rank.
+    const scooterAtHand =
+      !vehicles.riding && vehicles.nearestScooterM() <= SCOOTER.rider.mountRadiusM;
+    // calendar hook: a week 1 prompt (Friday night's door, say) keeps E from a taxi rank in reach,
+    // as the prompt line already shows it first; the rank's sign answers E only when it is alone.
+    // Like the line, it ignores week 1's prompt while a beat plays.
+    const week1Offers = !story.scripted() && week1.prompt() !== null;
+    const held =
       !cinematic &&
       // bench hook: first, so its crawl keeps ticking while a match is played.
       (        bench.update(dt, subject(), raw.interact, vehicles.riding) ||
         flat.update(dt, raw.interact) || // flat hook
         wallet.update(dt, raw.interact) || // wallet hook
-        taxi.update(dt, subject(), raw.interact) || // flow hook
+        taxi.update(dt, subject(), raw.interact && !scooterAtHand && !week1Offers) || // flow hook
         minigames.update(dt, subject(), storyInteract, vehicles.riding, vehicles.nearestScooterM()) ||
         lockin.update(dt, subject(), raw.interact, vehicles.riding) ||
         talks.update(dt, subject(), raw.interact, vehicles.riding)); // talks hook
+    // calendar hook: week 1's hub ticks every frame (its cuts, the help, the parts); it gets E
+    // only when nothing above took it, and never while a beat plays. Its help clock waits while
+    // anything above holds the input.
+    const busy =
+      (!cinematic && week1.update(dt, raw.interact && !held && !story.scripted(), held)) || held;
     // The shelf toast and badge would cover the lock-in and its Friday show; hold them.
     shelf.setHeld(lockin.active || talks.active); // talks hook
     // flat hook: E at the bed ends Sunday; it never mounts the scooter parked at the door.
@@ -1563,7 +1770,10 @@ export async function createGame(
     const entrance = !cinematic && !busy && !story.scripted() && !vehicles.riding &&
       !story.usePrompt() && !vehicles.hud().prompt && !lifts?.prompt() && !outings.prompt &&
       !(atMission && distance < 2.5)
-      ? availableEntrance(roomDoors, subject(), nextWeek) : null;
+      // calendar hook: a room of week 1 opens on its day; `passed` alone is false during it.
+      ? availableEntrance(roomDoors, subject(), nextWeek,
+        (id) => story.state().objective === id || story.passed(id)) : null;
+    offered = entrance; // calendar hook
     let enteredMission = false;
     if (entrance && !used && raw.interact) {
       enteredMission = hud.enterInterior(entrance);
@@ -1614,6 +1824,7 @@ export async function createGame(
     // An outing mutes the story's guidance: no beacon, no route line, no leash line.
     const muted = outings.active !== null;
     const hideWaypoint = hudHidden || cameraPhone || muted;
+    if (pendingStep !== null && !cinematic) pendingStep = stepTowards(pendingStep); // calendar hook
     story.update(dt, {
       ...subject(),
       riding: vehicles.riding,
@@ -1653,23 +1864,19 @@ export async function createGame(
       speed: mover.speed,
       riding: vehicles.riding,
       // No route while the intro stages the scooter: the first one is planned from the pose the
-      // player gets at the handover, so Gigi never opens with "the goal is behind us".
+      // player gets at the handover, so the chip never opens with "Turn around".
       goal: street
         ? { id: 'taxi-pickup', label: TAXI_UI.streetLabel, x: street.x, z: street.z }
         : cinematic === null && goal && typeof goal.x === 'number' && typeof goal.z === 'number'
           ? { id: goal.id, label: goal.label, x: gate?.[0] ?? goal.x, z: gate?.[1] ?? goal.z }
           : null,
-      // Gigi talks only from a trailer that hangs behind the ridden scooter (hitched, not parked).
-      gigiAboard:
-        cinematic === null &&
-        story.state().gigiInTrailer &&
-        vehicles.towPose()?.hitched === true,
-      // flow hook: no way on foot is drawn to a goal the taxi drives to (ObjectiveDef.taxi).
+      // flow hook: no way on foot is drawn to a goal the taxi drives to (ObjectiveDef.taxi),
+      // nor to one someone leads the way to (ObjectiveDef.guide 'beacon'); the beacon stays.
       visible:
         cinematic === null &&
         !story.scripted() &&
         !hideWaypoint &&
-        (street !== null || goal?.byTaxi !== true),
+        (street !== null || (goal?.byTaxi !== true && goal?.guide !== 'beacon')),
       daylight: ctx.env.daylight,
     });
     if (!cinematic) {
@@ -1714,6 +1921,8 @@ export async function createGame(
     for (const layer of layers) layer.update?.(dt, ctx);
 
     if (lateMaterials?.update()) lateMaterials = null;
+    // After the phone view and the cinematic moved the camera: the tags use the frame's matrices.
+    anchors.update(camera);
     if (!paused && (!cinematic || cinematic.render)) {
       // Programs still linking stall single frames; the scale waits until the scene is whole.
       const showAvatar=avatar.object.visible;
@@ -1730,6 +1939,7 @@ export async function createGame(
       fps,
       seaLevel: data.meta.sea_level_m,
       vehicleKmh: vehicleHud.kmh,
+      vehicleKind: vehicles.kick.riding ? 'kick' : 'scooter',
       // One prompt line: what E does here, then whom T talks to (nobody while a beat plays).
       // wallet hook: the swap overlay has its own keys; no world prompt under it.
       // flat hook: CATCH! and the sleep card show their own keys.
@@ -1738,9 +1948,10 @@ export async function createGame(
         (story.scripted() ? null : outings.prompt ?? minigames.prompt()) ?? // flow hook
           annexPrompt(lockin.prompt(), questStore.state) ?? // quest hook: Demo Day words
           talks.prompt() ?? // talks hook
+          (story.scripted() ? null : week1.prompt()) ?? // calendar hook
           bench.prompt() ?? // bench hook
           story.usePrompt() ?? // flat hook: "E: go to bed" before "E: ride"
-          taxi.prompt() ?? // flow hook
+          (scooterAtHand ? null : taxi.prompt()) ?? // flow hook: E rides the scooter at hand
           (!vehicles.riding ? lifts?.prompt() : null) ??
           // flat hook: no ride prompt in a beat, nor under the taxi talk (newcomer check 2).
           (story.scripted() || taxi.active ? null : vehicleHud.prompt) ?? // flow hook
@@ -1754,13 +1965,15 @@ export async function createGame(
       // flat hook: while a beat plays the chip already shows the next step (never empty).
       // quest hook: one goal. After the story chain it names the current Demo Day.
       antennas: !meshHeld, // quest hook: week gate
-      objective: (meshHeld ? null : mesh.objective()) ??
+      objective: withDay(
+        (meshHeld ? null : mesh.objective()) ??
         // Bench Day leads the chip in its week until the player sat there (repair round 1).
         (street === null && !muted && story.passed('lock-in')
           ? benchChip(questStore.week(), benchVisited, BENCH_SPOT, subject())
           : null) ??
         quests.chip(routedObjective(), subject(), muted, street !== null) ??
         story.upcoming(),
+      ),
       heading: rig.forward(),
     });
     requestAnimationFrame(frame);
@@ -1798,6 +2011,7 @@ export async function createGame(
     data,
     handoverTarget: arrival.target,
     compile: (object) => compileObjectAsync(renderer, object, camera, post.enabled, scene),
+    busy: () => rebuildsPending > 0,
   };
 
   const game: Game = {
@@ -1810,11 +2024,17 @@ export async function createGame(
     talks: talks.debug, // talks hook
     flx, // flx600 hook
     bench: bench.debug, // bench hook
+    radio: radio?.debug ?? null,
     navigation,
     taxi: taxi.debug, // flow hook
     wallet: wallet.debug, // wallet hook
     quests: quests.debug,
     flat: flat.debug, // flat hook
+    w1: week1.debug, // calendar hook
+    chip: () => chipText, // calendar hook
+    roomDoors: () => // calendar hook
+      roomDoors.map((door) => ({ name: door.name, ids: door.ids, x: door.at.x, z: door.at.z })),
+    entrance: () => offered, // calendar hook
     cinematicHost: () => cinematicHost,
     distanceStats,
     getState(): GameState {
@@ -1906,6 +2126,7 @@ export async function createGame(
       return roots.map((root) => ({ name: root.name, data: { ...root.userData } }));
     },
     npcs: () => npcs.list(),
+    seats: createSeatsDebug(npcs), // seat hook
     avatar: () => avatar.info(),
     passersby: () => passersby?.list() ?? [],
     dispose(): void {
@@ -1922,6 +2143,7 @@ export async function createGame(
       story.dispose();
       outings.finish();
       npcs.dispose();
+      anchors.dispose();
       radio?.dispose();
       passersby?.dispose();
       minigames.dispose();
@@ -1930,6 +2152,7 @@ export async function createGame(
       taxi.dispose(); // flow hook
       wallet.dispose(); // wallet hook
       flat.dispose(); // flat hook
+      week1.dispose(); // calendar hook
       window.removeEventListener('keydown', onRespawnKey); // flow hook
       mesh.dispose(); // mesh hook
       bench.dispose(); // bench hook

@@ -1,8 +1,9 @@
 /**
- * Pure parts of the objective system: the objective chain, timed story beats, ride lines,
- * the door spot on a facade and the spawn view. No three.js, no DOM; tested in node.
+ * Pure parts of the objective system: the objective chain, timed story beats, the door spot
+ * on a facade and the spawn view. No three.js, no DOM; tested in node.
  */
 
+import type { Day } from '../calendar/days';
 import type { GoalVerb } from '../ui/iconSlots';
 
 /** A point on the ground plane, local metres. */
@@ -54,9 +55,20 @@ export interface ObjectiveDef {
   /** What the player does, shown as the icon before the goal line (ui/iconSlots.ts). */
   verb?: GoalVerb;
   /** Story day of the objective ("sunday", "monday"): the wallet's day card counts by it. */
-  day?: string;
-  /** After a reload the player starts in front of the flat's door (a Sunday evening goal). */
+  day?: Day;
+  /** After a reload or a jump the player starts in front of the flat's door, facing it. */
   resumeAtDoor?: boolean;
+  /** After a reload or a jump the player starts here, the camera at this yaw. */
+  startAt?: { x: number; z: number; yaw: number };
+  /**
+   * The sky hour of the step. A reload, a jump and ?step= set it; in normal play the beats and
+   * the cuts own the clock.
+   */
+  hours?: number;
+  /** 'beacon': no route line and no chevron, only the beacon (someone leads the way). */
+  guide?: 'beacon';
+  /** Shown once as a toast after afterS seconds on the step (default 60): the next step, said. */
+  help?: { by: string; line: string; afterS?: number };
   /**
    * A goal the taxi takes the player to: on foot and further than beyondM from it, metres, no
    * way on foot is drawn (the text names the call key, the same on foot, on the scooter and in
@@ -84,19 +96,11 @@ export interface BeatDef {
   steps: readonly BeatStep[];
   /** Length of the beat, seconds; the chain continues after it. */
   endS: number;
-}
-
-/** When a ride line is due: after a travelled distance or inside a distance to the target. */
-export type RideTrigger = { afterM: number } | { withinM: number };
-
-/** A line said during an objective, e.g. by Gigi from the trailer. */
-export interface RideLine {
-  id: string;
-  /** Objective during which the line can play. */
-  during: string;
-  speaker: string;
-  text: string;
-  trigger: RideTrigger;
+  /**
+   * Until this second the goal chip keeps the step that played the beat, not the next one:
+   * for a beat whose cut moves the scene to where the next step starts (the evening at Zé's).
+   */
+  chipHoldS?: number;
 }
 
 /** Phase of the chain. */
@@ -217,21 +221,6 @@ export function stepsBetween(
       step.atS < toS &&
       (step.ifFlag === undefined || flags.has(step.ifFlag)),
   );
-}
-
-/** Ride lines of an objective that are due and not played yet, in list order. */
-export function dueRideLines(
-  lines: readonly RideLine[],
-  objectiveId: string,
-  played: ReadonlySet<string>,
-  progress: { travelledM: number; toTargetM: number },
-): RideLine[] {
-  return lines.filter((line) => {
-    if (line.during !== objectiveId || played.has(line.id)) return false;
-    const trigger = line.trigger;
-    if ('afterM' in trigger) return progress.travelledM >= trigger.afterM;
-    return progress.toTargetM <= trigger.withinM;
-  });
 }
 
 /** Seconds a subtitle stays: longer lines stay longer, within 2.6 to 6 s. */
@@ -415,6 +404,9 @@ function sideTowards(door: WallSpot, player: GroundPoint): number {
   return Math.cos(door.yaw) * dx - Math.sin(door.yaw) * dz < 0 ? -1 : 1;
 }
 
+/** Flatmates this close to the flat's door, metres, stand in front of it: the street films them. */
+export const DOOR_SHOT_M = 12;
+
 /**
  * Pose of a story shot: a figure from the player's side in a three-quarter view, or the door
  * with the flatmates from the street. Null if the subject cannot be seen right now.
@@ -440,10 +432,13 @@ export function storyShot(
   if (!feet) return null;
   const look = { x: feet.x, y: feet.y + framing.headM, z: feet.z };
   let yaw: number;
-  if ((subject === 'brainorb' || subject === 'franchovy') && door) {
+  const flatmate = subject === 'brainorb' || subject === 'franchovy';
+  if (flatmate && door && Math.hypot(feet.x - door.x, feet.z - door.z) <= DOOR_SHOT_M) {
     // Flatmates stand in front of the door and face the street: film them from there.
     yaw = door.yaw + sideTowards(door, stage.player) * framing.sideRad;
   } else {
+    // Anyone else, and a flatmate away from the door (Franchovy at the Câmara barbecue), is
+    // filmed from the player's side.
     yaw = towards(feet, stage.player, 0) + framing.talkSideRad;
     const pair = pairShot(feet, stage.player, yaw, look.y, framing);
     if (pair) return pair;

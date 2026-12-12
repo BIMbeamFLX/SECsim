@@ -378,6 +378,37 @@ export interface ShotSpec {
   minigame?: MinigameShot;
   /** Put the player on the scooter at the handover spot when this shot starts. */
   stageRider?: boolean;
+  /**
+   * The playhead follows the wall clock in this shot (a DOM card without 3D), so a frame
+   * stalled by the world load does not stretch it the way the frame-step cap would.
+   */
+  realTime?: boolean;
+  /**
+   * The loading screen in disguise (the riddle card): a hold after this shot, or a skip
+   * during it, keeps its page on screen with a quiet hint instead of going black.
+   */
+  loadingCard?: boolean;
+  /**
+   * A clock ticks once a second from the shot's start (at 0.5 s, 1.5 s ...), scheduled on the
+   * audio clock so a stalled frame does not bunch the ticks; it keeps ticking through a hold
+   * that keeps this shot's page.
+   */
+  ticking?: boolean;
+  /**
+   * A living picture for this shot's hold, drawn by CSS on the compositor so it moves while
+   * the main thread is busy: 'tunnel' rides on under passing tunnel lamps.
+   */
+  holdArt?: 'tunnel';
+  /**
+   * The game gets its own tier ready ahead from this shot on (WorldHost.prepareTier), so the
+   * rebuild at the gameTier shot mostly swaps. At most one shot.
+   */
+  prepareTier?: boolean;
+  /**
+   * The game takes its own tier on the cut into this shot (the intro plays on high); the
+   * playhead holds at the shot's start while the game rebuilds (under holdArt, if any).
+   */
+  gameTier?: boolean;
   /** Control passes to the player when this shot starts. At most one shot. */
   handover?: boolean;
   /** Line key of one short gameplay hint shown during the shot. */
@@ -401,6 +432,12 @@ export interface ShotSpec {
    * the world, its sets and the warm-up views (engine/readiness.ts).
    */
   waitAll?: boolean;
+  /**
+   * Hold this shot until loading is quiet: the world is attached, its sets are built and the
+   * warm-up views are drawn. The world's build runs long tasks of seconds; behind this hold
+   * they stall the riddle card (a loadingCard), never a playing shot.
+   */
+  waitQuiet?: boolean;
 }
 
 /** A world view rendered once, hidden, before the first shot (links programs, uploads). */
@@ -439,6 +476,12 @@ export interface WorldHost {
   setSaturation?(value: number): boolean;
   /** Link the programs under object for the game's own frame (post target, scene lights). */
   compile?(object: Object3D): Promise<void>;
+  /** True while the game rebuilds its layers for another tier: world shots and a skip hold. */
+  busy?(): boolean;
+  /** Get the game's own tier ready ahead while the intro's keeps rendering. */
+  prepareTier?(): void;
+  /** Move the game to its own tier now; busy() is true at once until it is built. */
+  takeTier?(): void;
 }
 
 /**
@@ -589,6 +632,11 @@ export interface IntroState {
   handedOver: boolean;
   skipped: boolean;
   worldReady: boolean;
+  /**
+   * The load hold settled (s01 may run); the game took its tier, the tier hold settled and the
+   * views along the way ahead drawn so far (QA: memory and timing around the tier swap).
+   */
+  holds: { settled: boolean; tierTaken: boolean; tierSettled: boolean; tierViews: number };
   /** Ids of sets that are still loading. */
   waitingFor: string[];
   /** Ids of sets replaced by a placeholder (none registered or init failed). */

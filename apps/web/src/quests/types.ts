@@ -4,6 +4,9 @@
  * docs/WEEK-PLAN.md, "Quest log model".
  */
 
+import type { Day } from '../calendar/days';
+import type { TalkId } from '../talks/types';
+
 /** A week of the cohort. */
 export type Week = 1 | 2 | 3 | 4 | 5 | 6;
 
@@ -17,7 +20,7 @@ export type Signal =
   /** The collectible is owned on the shelf. */
   | { kind: 'collectible'; id: string }
   /** The talk was seen (played) or skipped (heard). */
-  | { kind: 'talk'; id: 'pitch' | 'money' }
+  | { kind: 'talk'; id: TalkId }
   /** The lock-in has shown its demo at least once. */
   | { kind: 'show' }
   /** The phone game of that week called finish(). */
@@ -27,7 +30,7 @@ export type Signal =
 export interface QuestDef {
   id: string;
   week: Week;
-  day: 'sunday' | 'monday' | 'friday';
+  day: Day;
   kind: QuestKind;
   /** NPC id of who sends the player, null if nobody does in today's code. */
   giver: string | null;
@@ -35,7 +38,7 @@ export interface QuestDef {
   /** Step ids, at least one. An id that is an ObjectiveDef id is run by the director. */
   steps: readonly string[];
   endsOn: Signal;
-  /** What the quest opens: 'pingpong', 'talk:pitch', 'lockin', 'phone:2'. */
+  /** What the quest opens: 'pingpong', 'talk:kickoff', 'lockin', 'phone:2'. */
   opens?: string;
   /** Who does it for the player, and the line the log shows then. */
   shortcut?: { by: string; line: string };

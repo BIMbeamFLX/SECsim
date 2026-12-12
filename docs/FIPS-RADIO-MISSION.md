@@ -60,8 +60,8 @@ Every string, icon and notebook row obeys these. The slice tests them (section 1
 ## 4 Place, time, cast, systems reused
 
 - **Place.** The cowork, 2nd floor, the long table by the window: "the bench". The table-tennis
-  table is one room away (Pablo counts pings aloud). Franchovy's kitchen with the microwave is next
-  door. The router sits on a shelf with the cowork cat on top.
+  table is one room away (a ping-pong ball answers every ping). Franchovy's kitchen with the
+  microwave is next door. The router sits on a shelf with the cowork cat on top.
 - **Time.** W5 Wednesday (workshop day, a `CLAUDE.md` assumption): Part A. W5 Thursday: Part B
   set-up. W5 Friday: Part B payoff inside M8 "Reach the Ship, Not the Berth"
   (`docs/MESH-GAMEPLAY.md` section 7) and Part C on Demo Day. It needs no delivery stage.
@@ -93,7 +93,7 @@ Every string, icon and notebook row obeys these. The slice tests them (section 1
 | --- | --- | --- | --- | --- |
 | 1 | **Antenna first** | Plugs two antennas into boards L and R, then power | Power first: a puff of smoke, the board survives once ("Lucky."). One antenna is missing; the spare is in felix-bot's crate | Antenna before power (rule of thumb, notebook says so) |
 | 2 | **Handshake** | `E` on L ("call"), then on R ("answer") | Two hands meet over the table and grip only after each checked the other's face. Chip: "Session: both sides checked" | One side calls, one answers, both prove who they are |
-| 3 | **Ping Pong** | Starts the ping round | Dots fly: "50 out, 50 back, lost 0", then the other way. Pablo counts aloud next door | Every call answered, both ways |
+| 3 | **Ping Pong** | Starts the ping round | Dots fly: "50 out, 50 back, lost 0", then the other way. Next door a ping-pong ball answers: pong | Every call answered, both ways |
 | 4 | **The Crawl** | Sends the menu (128 KiB), then the Demo Day deck (1 MiB). Free to walk the cowork while it runs | Progress chip "Deck 37 %, about 12 min". At 50 % the keys change: one beat pause, a second 50/50 ping round. Then the hourglass runs dry (5.3) | It works and it is slow. Keys renew, the session keeps going. Airtime is a budget |
 | 5 | **exit 0** | Logs in to R by key and types `uptime` (auto-types after 8 s idle) | The answer: `up 3 days, load average: 14.00, 14.00, 14.00` (LGTM's agents). Then `exit`, and "exit 0" lands as a stamp | You can log in to a machine by its key over radio. On the bench it really runs |
 | 6 | **The Hundred** | Tries the 2.4 GHz box: 100 packets, zero errors | Tuning minigame (5.4). Usually "63 of 100. Gate: not passed." | Fast is a separate claim. 20/20 is real, the gate is not passed |

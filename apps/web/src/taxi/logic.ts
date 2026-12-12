@@ -278,6 +278,52 @@ export function atLastDrop(at: TaxiPoint, drop: TaxiPoint | null, withinM: numbe
   return drop !== null && Math.hypot(at.x - drop.x, at.z - drop.z) <= withinM;
 }
 
+/** Where a taxi stops: the point and the way along its road or lane (unit vector). */
+export interface TaxiStop extends TaxiPoint {
+  dx: number;
+  dz: number;
+  /** On a staged lane off the street graph (the Câmara deck): no streets lead there. */
+  staged?: boolean;
+}
+
+/** What a pickup can stop on, nearest first. */
+export interface PickupInput {
+  at: TaxiPoint;
+  /** A staged lane that serves a call from here (world/stage taxiStop), or null. */
+  lane: TaxiStop | null;
+  /** A taxi road within pickup reach, or null. */
+  road: TaxiStop | null;
+  /** Where the taxi last set the player down; a call within dropM of it is answered there. */
+  lastDrop: TaxiPoint | null;
+  dropM: number;
+  /** The taxi road at a point, for the last drop-off. */
+  roadAt(at: TaxiPoint): TaxiStop | null;
+}
+
+/**
+ * Where the taxi stops for a call: a staged lane first, then a road in reach, then the road at
+ * the last drop-off while the player still stands there (the Lido); null if no taxi can come.
+ */
+export function pickupStop(input: PickupInput): TaxiStop | null {
+  if (input.lane) return { ...input.lane, staged: true };
+  if (input.road || !atLastDrop(input.at, input.lastDrop, input.dropM)) return input.road;
+  return input.lastDrop ? input.roadAt(input.lastDrop) : null;
+}
+
+/**
+ * How the taxi pulls up: the last m metres of the streets if they lead to the stop, else
+ * straight in along its road or lane from m metres behind. A staged lane never takes the
+ * streets: they end at the bay, far from the lane.
+ */
+export function approachPath(
+  stop: TaxiStop,
+  streets: readonly TaxiPoint[] | null,
+  m: number,
+): TaxiPoint[] {
+  if (!stop.staged && streets && usablePath(streets, m)) return pathEnd(streets, m);
+  return [along(stop, { x: -stop.dx, z: -stop.dz }, m), { x: stop.x, z: stop.z }];
+}
+
 /** A spot a taxi can stop at; a call is answered within reachM of it, metres. */
 export interface PickupSpot extends TaxiPoint {
   reachM: number;

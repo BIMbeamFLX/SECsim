@@ -196,7 +196,7 @@ function personDetail(p: Person, game: Game, story: Story, index: CdeIndex,
   }
 
   // Talk lines of the NPC def (npc/data.ts, or the talks file for Mapsky).
-  const defFile = def && game.talks?.MAPSKY_NPC === def ? REPO_PATH.talks : REPO_PATH.npcs;
+  const defFile = def && game.talks?.MAPSKY_NPC === def ? 'apps/web/src/talks/mapsky.data.ts' : REPO_PATH.npcs;
   const talk = def
     ? h('ul', { class: 'cde-npc-lines' }, def.lines.map((t) => h('li', { class: 'cde-npc-line' },
       h('span', { class: 'cde-muted cde-npc-voice', text: '›' }),

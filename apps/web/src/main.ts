@@ -7,8 +7,8 @@ import { CONFIG } from './config';
 import { installDebugApi, parseUrlOptions } from './debug';
 import { installUiFonts, within } from './fonts';
 import { createGame } from './game';
-import { autoStartTier } from './render/autoQuality';
 import { detectGpu } from './render/gpu';
+import { planQuality, type QualityPlan, takeGameTier } from './render/introQuality';
 import { storeAutoTier, storedAutoTier, storedQuality } from './ui/menu';
 import { createLoadingProgress, useLoadingArt } from './ui/progress';
 import { loadWorld, worldBaseUrl } from './world/load';
@@ -28,9 +28,18 @@ async function start(): Promise<void> {
   const options = parseUrlOptions(window.location.search);
   // The address wins, then the tier chosen in the menu. With neither the game decides: it
   // starts on the tier that fits the GPU (or the one it settled on last time) and adapts.
-  const manual = options.autoQuality ? null : (options.quality ?? storedQuality());
+  // The intro always plays on high with nothing adapting; the game takes its tier after it.
   const gpu = detectGpu().gpu;
-  const quality = manual ?? autoStartTier(gpu, storedAutoTier(), CONFIG.defaultQuality);
+  const planNow = (): QualityPlan =>
+    planQuality({
+      url: options.quality,
+      urlAuto: options.autoQuality,
+      stored: storedQuality(),
+      gpu,
+      storedAuto: storedAutoTier(),
+      fallback: CONFIG.defaultQuality,
+    });
+  const plan = planNow();
   // The theme streams from Wavlake once a key or click unlocks the sound (src/audio).
   const theme = createTheme({
     assetBaseUrl: ASSET_BASE,
@@ -42,14 +51,25 @@ async function start(): Promise<void> {
   const intro = await startIntro({
     search: window.location.search,
     assetBaseUrl: ASSET_BASE,
-    quality,
+    quality: plan.intro,
     theme,
   }).catch(() => null);
   if (intro) overlay.classList.add('hidden');
+  // The world loads from the start key on, behind the 21 s riddle card (the loading screen in
+  // disguise: the film after it waits until loading is quiet), or at once on a skip.
+  const due = intro ? await intro.worldDue : { skipped: true };
   try {
     const data = await loadWorld(worldBaseUrl(window.location.search, ASSET_BASE, APP_BASE));
     // Name tags and place labels are drawn once onto canvases: give the fonts a moment first.
     await within(fonts, 1500);
+    // While the intro plays, the world it borrows renders on the intro's tier at full scale. A
+    // skip before the build starts (Esc on the riddle card while the world downloads, the
+    // common case) builds it once, straight on the game's own tier: the tier is chosen here,
+    // not at the key. A skip during the build still rebuilds once for the game's tier.
+    const skipped = intro === null || due.skipped || intro.api.state().skipped;
+    const onIntroTier = !skipped;
+    const gamePlan = onIntroTier ? plan.game : planNow().game;
+    const quality = onIntroTier ? plan.intro : gamePlan.quality;
     const game = await createGame(
       requireElement<HTMLCanvasElement>('scene'),
       requireElement<HTMLDivElement>('hud'),
@@ -65,10 +85,13 @@ async function start(): Promise<void> {
         assetBaseUrl: ASSET_BASE,
         appBaseUrl: APP_BASE,
         onProgress: createLoadingProgress(overlay),
-        autoQuality: manual === null,
+        autoQuality: onIntroTier ? false : gamePlan.auto,
         renderScale: options.renderScale ?? undefined,
         onAutoTier: (tier) => storeAutoTier(`${gpu}:${tier}`),
         theme,
+        // calendar hook: ?step=<objective id> starts the story there; ?flags= is for QA, cheats only.
+        step: options.step,
+        flags: options.flags,
       },
     );
     if (data.roads.some(road => road.id === 'w1475010060')) {
@@ -78,7 +101,14 @@ async function start(): Promise<void> {
     }
     if (options.hideHud) game.hideHud(true);
     installDebugApi(game, intro?.api);
-    intro?.attachWorld(game.cinematicHost());
+    // The game takes its own tier in the tunnel's black before the bay, or when a skip is asked
+    // for; the intro holds on the black until it is built, so no stall reaches the player. It
+    // gets that tier ready ahead from the arrival on.
+    intro?.attachWorld({
+      ...game.cinematicHost(),
+      prepareTier: () => void game.prepareQuality(planNow().game.quality),
+      takeTier: () => void takeGameTier(game, planNow),
+    });
     overlay.classList.add('hidden');
   } catch (error) {
     intro?.dispose();

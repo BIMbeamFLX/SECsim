@@ -52,6 +52,8 @@ export interface PingPongView {
   ): void;
   showResult(result: ResultInfo): void;
   hideCards(): void;
+  /** on: a welcome match runs, so the board's rule line states its rule and promise. */
+  setWelcome(on: boolean): void;
   setSubtitle(line: Line | null): void;
   setSoundLabel(muted: boolean): void;
   /** Draw a frame; flash > 0 for a moment after a hit. */
@@ -132,6 +134,7 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
   // Hides the other HUD panels while the table is open (minigames.css).
   container.classList.add('pp-open');
   root.setAttribute('role', 'application');
+  // needs Pablo's release
   root.setAttribute('aria-label', 'Table tennis against Pablo');
   void withArt2d(COURTYARD_ART, (url) => {
     root.style.setProperty('--pp-courtyard-art', cssUrl(url));
@@ -408,10 +411,11 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
   }
 
   let lastBoard = '';
+  let welcoming = false;
   function setBoard(state: Readonly<MatchState>): void {
     const score = `${state.score.player}-${state.score.pablo}`;
     const server = state.phase === 'over' ? '' : state.server;
-    const key = `${score}/${server}/${state.pointsToWin}/${state.difficulty}`;
+    const key = `${score}/${server}/${state.pointsToWin}/${state.difficulty}/${welcoming}`;
     if (key === lastBoard) return;
     lastBoard = key;
     for (const [i, side] of (['player', 'pablo'] as const).entries()) {
@@ -426,7 +430,10 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
       }
       number.textContent = value;
     }
-    const sub = `${DIFFICULTY_LABEL[state.difficulty]} · first to ${state.pointsToWin}, win by ${RULES.winBy}`;
+    // The welcome match skips the lobby: its rule and promise stand here while it runs.
+    const sub = welcoming
+      ? lobbyRule(true)
+      : `${DIFFICULTY_LABEL[state.difficulty]} · first to ${state.pointsToWin}, win by ${RULES.winBy}`;
     if (rules.textContent !== sub) rules.textContent = sub;
     if (root.dataset.score !== score) root.dataset.score = score;
   }
@@ -473,6 +480,10 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
     hideCards(): void {
       card.hidden = true;
       root.dataset.phase = 'match';
+    },
+    setWelcome(on): void {
+      welcoming = on;
+      rules.classList.toggle('pp-rules-welcome', on);
     },
     setSubtitle(line): void {
       subtitle.hidden = line === null;

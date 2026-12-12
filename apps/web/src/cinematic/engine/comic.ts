@@ -518,6 +518,11 @@ export interface ComicPass {
   ): void;
   /** Link the programs of a scene for the targets of this pass. */
   compile(scene: Scene, camera: PerspectiveCamera): Promise<void>;
+  /**
+   * Draw the scene once into a small target: links what compile() leaves to the first frame
+   * (the shadow maps' depth programs), so a set's first page does not stall on it.
+   */
+  warm(scene: Scene, camera: PerspectiveCamera): void;
   /** Link the pass's own program by drawing it once into one pixel. */
   prewarm(): void;
   /** Milliseconds of CPU time the last frame's passes took (draw submission, not GPU). */
@@ -740,6 +745,15 @@ export function createComicPass(renderer: WebGLRenderer, options: ComicOptions):
         renderer.setRenderTarget(previous);
       }
       await pending;
+    },
+    warm(scene, camera): void {
+      const previous = renderer.getRenderTarget();
+      try {
+        renderer.setRenderTarget(target(0, 64, 64));
+        renderer.render(scene, camera);
+      } finally {
+        renderer.setRenderTarget(previous);
+      }
     },
     dispose(): void {
       for (const t of targets) {

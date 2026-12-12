@@ -5,7 +5,7 @@ import type { PhysicsWorld } from '../physics/world';
 import { restrictToLand } from '../player/shore';
 import { SUN_CASTER_LAYER } from '../render/shadows';
 import type { HeightGrid } from '../world/heightfield';
-import { SCOOTER } from './config';
+import { SCOOTER, type VehicleTuning } from './config';
 import { wrapAngle } from './trailer';
 import {
   createScooterState,
@@ -71,6 +71,8 @@ export interface ScooterContext {
   model: ScooterModel;
   /** Colliders the scooter passes through, e.g. the figure that rides it. */
   ignore: readonly RAPIER.Collider[];
+  /** The kind's numbers; default SCOOTER (KICK for the rental kick). */
+  tuning?: VehicleTuning;
 }
 
 /** Create a parked scooter at (x, z). */
@@ -81,9 +83,10 @@ export function createScooter(
   heading: number,
 ): Scooter {
   const { physics, grid, env, model } = context;
+  const tuning = context.tuning ?? SCOOTER;
   const { rapier, world } = physics;
-  const cfg = SCOOTER.collision;
-  const drive = SCOOTER.drive;
+  const cfg = tuning.collision;
+  const drive = tuning.drive;
   const centreOffset = cfg.radiusM + cfg.skinM;
 
   const object = model.instantiate(SUN_CASTER_LAYER);
@@ -170,9 +173,9 @@ export function createScooter(
    * the ground under it allows (up to 45 deg): off the edge of a quay cap or a deck.
    */
   function dropsOffEdge(from: ScooterState, next: ScooterState): boolean {
-    const before = wheelHeights(env, from.x, from.z, from.heading, from.y);
-    const after = wheelHeights(env, next.x, next.z, next.heading, from.y);
-    const turn = Math.abs(wrapAngle(next.heading - from.heading)) * (SCOOTER.wheelbaseM / 2);
+    const before = wheelHeights(env, from.x, from.z, from.heading, from.y, tuning);
+    const after = wheelHeights(env, next.x, next.z, next.heading, from.y, tuning);
+    const turn = Math.abs(wrapAngle(next.heading - from.heading)) * (tuning.wheelbaseM / 2);
     const allowed = cfg.stepDownM + Math.hypot(next.x - from.x, next.z - from.z) + turn;
     return before.front - after.front > allowed || before.rear - after.rear > allowed;
   }
@@ -195,8 +198,8 @@ export function createScooter(
   let stalledS = 0;
   let frontSpin = 0;
   let rearSpin = 0;
-  let shownLean: number = SCOOTER.park.leanRad;
-  let shownSteer: number = SCOOTER.park.steerRad;
+  let shownLean: number = tuning.park.leanRad;
+  let shownSteer: number = tuning.park.steerRad;
 
   const scooter: Scooter = {
     object,
@@ -213,7 +216,7 @@ export function createScooter(
     drive(dt: number, input: ScooterInput): void {
       if (!(dt > 0)) return;
       const from = scooter.state;
-      const next = stepScooter(from, input, dt, env);
+      const next = stepScooter(from, input, dt, env, tuning);
       const h = Math.min(dt, drive.maxDtS);
       const dx = next.x - from.x;
       const dz = next.z - from.z;
@@ -292,11 +295,11 @@ export function createScooter(
           next.speed = Math.sign(next.speed) * Math.min(Math.abs(next.speed), progress / dt);
           // A held scooter pivots on the spot under throttle, forwards or backwards, so
           // steering always turns it out of a corner.
-          const pivot = pivotYawRate(next.steer) * h;
+          const pivot = pivotYawRate(next.steer, tuning) * h;
           if (input.throttle > 0 && next.speed >= 0) next.heading = from.heading - pivot;
           else if (input.throttle < 0 && next.speed <= 0) next.heading = from.heading + pivot;
         }
-        const heights = wheelHeights(env, next.x, next.z, next.heading, from.y);
+        const heights = wheelHeights(env, next.x, next.z, next.heading, from.y, tuning);
         next.y = (heights.front + heights.rear) / 2;
       }
       if ([next.x, next.y, next.z].every((value) => Number.isFinite(value))) scooter.state = next;
@@ -310,9 +313,9 @@ export function createScooter(
       blockedS = 0;
       stalledS = 0;
       scooter.state = createScooterState(env, px, pz, newHeading ?? scooter.state.heading);
-      const heights = wheelHeights(env, px, pz, scooter.state.heading);
+      const heights = wheelHeights(env, px, pz, scooter.state.heading, undefined, tuning);
       scooter.state.y = (heights.front + heights.rear) / 2;
-      scooter.state.pitch = Math.atan((heights.front - heights.rear) / SCOOTER.wheelbaseM);
+      scooter.state.pitch = Math.atan((heights.front - heights.rear) / tuning.wheelbaseM);
       syncBody(true);
     },
     restore(state: ScooterState): void {
@@ -331,15 +334,15 @@ export function createScooter(
     animate(dt: number): void {
       const state = scooter.state;
       const blend = 1 - Math.exp(-6 * Math.max(dt, 0));
-      const turn = state.steer / maxSteerAngle(state.speed);
-      const steerTarget = scooter.mounted ? state.steer + turn * 0.12 : SCOOTER.park.steerRad;
-      const leanTarget = scooter.mounted ? state.lean : SCOOTER.park.leanRad;
+      const turn = state.steer / maxSteerAngle(state.speed, tuning);
+      const steerTarget = scooter.mounted ? state.steer + turn * 0.12 : tuning.park.steerRad;
+      const leanTarget = scooter.mounted ? state.lean : tuning.park.leanRad;
       shownSteer += (steerTarget - shownSteer) * blend;
       shownLean += (leanTarget - shownLean) * blend;
       frontSpin = (frontSpin + (state.speed * dt) / model.frontRadiusM) % (Math.PI * 2);
       rearSpin = (rearSpin + (state.speed * dt) / model.rearRadiusM) % (Math.PI * 2);
 
-      object.position.set(state.x, state.y + SCOOTER.groundClearanceM, state.z);
+      object.position.set(state.x, state.y + tuning.groundClearanceM, state.z);
       object.rotation.set(-state.pitch, state.heading, shownLean);
       steerNode?.quaternion.copy(steerRotation.setFromAxisAngle(model.steerAxis, -shownSteer));
       if (frontWheel) frontWheel.rotation.x = frontSpin;

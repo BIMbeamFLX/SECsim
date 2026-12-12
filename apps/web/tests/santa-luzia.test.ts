@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { BatchedMesh, BufferAttribute, BufferGeometry, Mesh, MeshStandardMaterial, PerspectiveCamera, Raycaster, Texture, Vector2, type Material } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { expect, it, vi } from 'vitest';
+import { SCOOTER } from '../src/vehicles/config';
 import { createPhysicsWorld, initRapier } from '../src/physics/world';
 import { bankCuts, cutChannel } from '../src/world/channel-cut';
 import type { Road } from '../src/world/format';
@@ -58,8 +59,19 @@ it.skipIf(!hasWorld)('keeps a walkable bridge and a separate streambed at both m
   try {
     const world = await loadWorld('real:/', dirFetch(REAL_WORLD_DIR, 'real:/'));
     const grid = gridFromWorld(world);
+    const market = world.roads.filter(r => ['w1429088046', 'w564839208', 'w700960933'].includes(String(r.id)));
+    expect(market).toHaveLength(3);
+    roads.push(...market);
+    const original = grid.heights.slice();
     const reach = await loadSantaLuzia({ roads }, grid, './');
     expect(reach).toBeTruthy();
+    // Santa Luzia and the Mercado crossings used to fold down by up to 4 m.
+    for (const i of [282148, 283911, 286262, 287438, 283940, 287460]) {
+      const grade = (original[i - 1] + original[i + 1]) / 2;
+      expect(Math.abs(grid.heights[i] - grade)).toBeLessThan(0.3);
+      expect(world.heights[i]).toBe(grid.heights[i]);
+    }
+    expect(grid.heights[283911 - 3]).toBe(original[283911 - 3]);
     for (const asset of [gltf, channels]) {
       for (const clip of asset.animations) {
         for (const track of clip.tracks) expect(track.name).toContain('.morphTargetInfluences');
@@ -164,6 +176,26 @@ it.skipIf(!hasWorld)('keeps a walkable bridge and a separate streambed at both m
     await initRapier();
     const physics = createPhysicsWorld(grid, [], [], roads, reach);
     try {
+      for (const road of market) {
+        const [x, z] = road.points[0];
+        const [endX, endZ] = road.points.at(-1)!;
+        const span = Math.hypot(endX - x, endZ - z);
+        const { radiusM, skinM } = SCOOTER.collision;
+        const profile = Array.from({ length: 31 }, (_, i) => {
+          const t = (i - 5) / 20;
+          return physics.groundBelow(x + (endX - x) * t, z + (endZ - z) * t);
+        });
+        for (let i = 1; i < profile.length; i++) {
+          // A downward ray alone misses a vertical wall across the entrance.
+          const t = (i - 6) / 20;
+          const hit = physics.castRay(
+            { x: x + (endX - x) * t, z: z + (endZ - z) * t, y: profile[i - 1] + radiusM + skinM },
+            { x: (endX - x) / span, z: (endZ - z) / span, y: 0 }, span / 20, undefined, radiusM,
+          );
+          expect(hit, String(road.id)).toBeNull();
+          expect(Math.abs(profile[i] - profile[i - 1]), String(road.id)).toBeLessThan(0.15);
+        }
+      }
       for (const [x,z] of [[718.535,800.914], [749.792,843.93]]) {
         const deck = physics.groundBelow(x,z);
         // Start the downward ray below the bridge, clear of its underside.

@@ -8,17 +8,19 @@
 import type { Scene } from 'three';
 import { nearestRoadPoint } from '../cinematic/scenes/arrival/handover';
 import type { Road } from '../world/format';
+import { installedStage } from '../world/stage';
 import { TAXI, TAXI_LINES, TAXI_UI } from './data';
 import {
   along,
+  approachPath,
   atLastDrop,
   createRide,
   type Destination,
   nearestPickup,
   parseTaxiSave,
-  pathEnd,
   pathStart,
   type PickupSpot,
+  pickupStop,
   poseOnPath,
   rankCallOffered,
   refusal,
@@ -26,6 +28,7 @@ import {
   type TaxiPlace,
   type TaxiPoint,
   type TaxiRefusal,
+  type TaxiStop,
   taxiDestinations,
   usablePath,
   visit,
@@ -184,11 +187,14 @@ export function createTaxi(options: TaxiOptions): Taxi {
     const road = place ? roadAt(options.roads, place.x, place.z, TAXI.destinationRoadM) : null;
     if (!place || !road) continue;
     // Kerb side: towards the place; the taxi parks there, the sign stands a step further.
+    // The car stands back along the kerb: a drop at the place looks from this road point, so a
+    // car on it would put the camera into its roof.
     const side = Math.sign((place.x - road.x) * -road.dz + (place.z - road.z) * road.dx) || 1;
     const nx = -road.dz * side;
     const nz = road.dx * side;
     const heading = Math.atan2(road.dx, road.dz);
-    const car = { x: road.x + nx * 1.6, z: road.z + nz * 1.6 };
+    const back = TAXI.rankCarBackM;
+    const car = { x: road.x + nx * 1.6 - road.dx * back, z: road.z + nz * 1.6 - road.dz * back };
     parked.push({ ...car, y: options.heightAt(car.x, car.z), heading });
     const sign = { x: road.x + nx * 3.6 + road.dx * 3, z: road.z + nz * 3.6 + road.dz * 3 };
     signs.push({ ...sign, y: options.heightAt(sign.x, sign.z), yaw: heading + Math.PI / 2 });
@@ -250,11 +256,19 @@ export function createTaxi(options: TaxiOptions): Taxi {
     });
   }
 
-  /** The road a taxi stops on for a pickup here: one nearby, else the last drop-off's. */
-  function pickupRoad(at: TaxiPoint): ReturnType<typeof roadAt> {
-    const near = roadAt(options.roads, at.x, at.z, TAXI.pickupRoadM);
-    if (near || !lastDrop || !atLastDrop(at, lastDrop, TAXI.dropPickupM)) return near;
-    return roadAt(options.roads, lastDrop.x, lastDrop.z, TAXI.destinationRoadM);
+  /**
+   * Where a taxi stops for a pickup here: the stage's lane on its deck (world/stage, off the
+   * streets), a road nearby, else the last drop-off's road.
+   */
+  function pickupRoad(at: TaxiPoint): TaxiStop | null {
+    return pickupStop({
+      at,
+      lane: installedStage()?.taxiStop(at.x, at.z) ?? null,
+      road: roadAt(options.roads, at.x, at.z, TAXI.pickupRoadM),
+      lastDrop,
+      dropM: TAXI.dropPickupM,
+      roadAt: (drop) => roadAt(options.roads, drop.x, drop.z, TAXI.destinationRoadM),
+    });
   }
 
   function refuse(reason: TaxiRefusal): TaxiRefusal {
@@ -352,17 +366,17 @@ export function createTaxi(options: TaxiOptions): Taxi {
     const destination = destinations[index];
     if (!destination || !ride.choose(destination)) return false;
     view.hidePicker();
-    const road = pickupRoad(player);
-    if (road) {
-      const stop = { x: road.x, z: road.z };
-      pickup = stop;
+    const stop = pickupRoad(player);
+    if (stop) {
+      // A staged lane has no streets: the taxi leaves the drop-off straight down its road.
+      pickup = stop.staged ? null : { x: stop.x, z: stop.z };
       // Pull up along the streets, coming from the destination's side; else from behind, in
-      // the direction of the segment.
-      const target = roadAt(options.roads, destination.x, destination.z, TAXI.destinationRoadM);
+      // the direction of the segment or the lane.
+      const target = stop.staged
+        ? null
+        : roadAt(options.roads, destination.x, destination.z, TAXI.destinationRoadM);
       const streets = target ? (options.route?.({ x: target.x, z: target.z }, stop) ?? null) : null;
-      drive = streets && usablePath(streets, TAXI.approachM)
-        ? pathEnd(streets, TAXI.approachM)
-        : [along(stop, { x: -road.dx, z: -road.dz }, TAXI.approachM), stop];
+      drive = approachPath(stop, streets, TAXI.approachM);
       rideTaxi.visible = true;
     }
     view.setCaption(TAXI_UI.waiting, ` · ${destination.name}`);

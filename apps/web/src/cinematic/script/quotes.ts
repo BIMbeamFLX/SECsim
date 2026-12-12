@@ -1,9 +1,11 @@
 /**
  * Quote slots of the intro (INTRO.md section 9.2), all in one place with their source. Felix
- * released quotes from Michael Ende's Momo (2026-11-21); the wording is only ever copied from a
- * verified source, at most two sentences, marked as our own translation. Until a slot is filled
- * it shows our own fallback line without a source. The reading "printed money is a grey habit"
- * is ours, never Ende's opinion.
+ * released quotes from Michael Ende's Momo (2026-11-21); their wording is only ever copied from
+ * a cited source and checked against it (each note says how far), at most two sentences, and
+ * shown as our own translation. Eric Hughes's manifesto is quoted verbatim in English from its
+ * primary source. Every filled slot shows its credit wherever its line shows. An empty slot
+ * shows our own words, which never carry an author's name. The reading "printed money is a grey
+ * habit" is ours, never Ende's opinion.
  */
 
 /** Ids of every quote slot. */
@@ -93,11 +95,20 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
     status: 'slot',
     where: 'c00, replaces the three riddle captions and their credit',
     copyFrom:
-      'Part II, ch. 6, first paragraph (the everyday mystery, answered: time); Thienemann ' +
-      'teaching material PDF p. 15 (worksheet A6), de.wikiquote',
+      'Part II, ch. 6, first paragraph, sentence 1 (the everyday mystery, answered: time); ' +
+      'de.wikiquote, and the Thienemann teaching material PDF p. 15 (worksheet A6)',
     fallback: null,
     quote: null,
-    note: 'Open question for Felix: our riddle (two readings) or this quote?',
+    note:
+      'Open: our riddle or this quote, Felix decides (DESIGN-QUESTIONS Q23). Checked candidate: ' +
+      '"Es gibt ein großes und doch ganz alltägliches Geheimnis." (Part II, ch. 6, first ' +
+      'sentence; Thienemann, Stuttgart 1973, ISBN 3-522-11940-1, p. 57, as for q1; ' +
+      'de.wikiquote dates its entry to the 1986 printing). Own translation: "There is a great ' +
+      'and yet quite ordinary secret." Credit: "Michael Ende, Momo (1973) · own translation". ' +
+      'The sentence agrees word for word in de.wikiquote, the Thienemann teaching material ' +
+      '(thienemann.de, p. 15), the Thienemann press kit (presseportal.de, p. 6) and the Bern ' +
+      'theatre and filmernst school packs (checked 2026-12-10). Filled, it keeps the card at ' +
+      '7 s, and the riddle gives way: s13 "Twenty-one million. Ever." loses its setup.',
   },
   'quote.momo.q3': {
     id: 'quote.momo.q3',
@@ -180,23 +191,55 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
   },
   'quote.manifesto.motto': {
     id: 'quote.manifesto.motto',
-    status: 'slot',
+    status: 'filled',
     where: 'zine page Z1, the orange stamp',
     copyFrom:
-      'The three-word motto in "A Cypherpunk\'s Manifesto", 9 March 1993, ' +
-      'activism.net/cypherpunk/manifesto.html',
+      'The three-word motto in "A Cypherpunk\'s Manifesto", 9 March 1993, paragraph 9, ' +
+      'sentence 1, activism.net/cypherpunk/manifesto.html',
     fallback: null,
-    quote: null,
-    note: 'Fallback is zine.z1.stamp in lines.ts.',
+    quote: {
+      en: 'Cypherpunks write code.',
+      original: 'Cypherpunks write code.',
+      originalLanguage: 'en',
+      ownTranslation: false,
+      author: 'Eric Hughes',
+      work: "A Cypherpunk's Manifesto",
+      year: 1993,
+      part: 'The whole essay (one part)',
+      chapter: 'Paragraph 9, sentence 1',
+      edition: 'Posted 9 March 1993; the web copy at activism.net',
+      page: 'web page, no page numbers',
+      sourceUrl: 'https://www.activism.net/cypherpunk/manifesto.html',
+      checkedOn: '2026-12-10',
+      credit: "Eric Hughes, A Cypherpunk's Manifesto (1993)",
+    },
+    note: 'Replaces our stamp zine.z1.stamp ("They don\'t ask. They write code.").',
   },
   'quote.manifesto.opening': {
     id: 'quote.manifesto.opening',
-    status: 'slot',
-    where: 'zine page Z2, replaces "Private isn\'t secret."',
-    copyFrom: 'First sentence of "A Cypherpunk\'s Manifesto", 9 March 1993',
+    status: 'filled',
+    where: 'zine page Z2, replaces "1993: a manifesto. Private isn\'t secret."',
+    copyFrom:
+      'Second sentence of "A Cypherpunk\'s Manifesto", 9 March 1993 (paragraph 1, sentence 2), ' +
+      'activism.net/cypherpunk/manifesto.html',
     fallback: null,
-    quote: null,
-    note: "Source line then 'A Cypherpunk's Manifesto, 1993'. Fallback is zine.z2.text.",
+    quote: {
+      en: 'Privacy is not secrecy.',
+      original: 'Privacy is not secrecy.',
+      originalLanguage: 'en',
+      ownTranslation: false,
+      author: 'Eric Hughes',
+      work: "A Cypherpunk's Manifesto",
+      year: 1993,
+      part: 'The whole essay (one part)',
+      chapter: 'Paragraph 1, sentence 2',
+      edition: 'Posted 9 March 1993; the web copy at activism.net',
+      page: 'web page, no page numbers',
+      sourceUrl: 'https://www.activism.net/cypherpunk/manifesto.html',
+      checkedOn: '2026-12-10',
+      credit: "Eric Hughes, A Cypherpunk's Manifesto (1993)",
+    },
+    note: 'The slot keeps its old id; it holds the second sentence, the one our page paraphrased.',
   },
 };
 

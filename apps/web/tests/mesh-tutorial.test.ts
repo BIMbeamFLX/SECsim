@@ -108,6 +108,25 @@ describe('guided first run', () => {
     expect(s.step).toBe('onair');
   });
 
+  it('after a dark plant and the pickup, the antenna in hand goes back to the roof step', () => {
+    let s = run(startTutor(), [tick({ nearCrate: true }), tick({ carrying: true })]);
+    s = reduceTutor(s, { type: 'plant', onAir: false });
+    s = run(s, [tick(), tick({}, 0.5)]);
+    expect([s.step, s.note], 'the note waits for X').toEqual(['plant', 'notYet']);
+    s = reduceTutor(s, { type: 'pickup' });
+    s = reduceTutor(s, tick({ carrying: true }));
+    expect(s.step, 'not "let go of Q" while Q is up').toBe('roof');
+    expect(tutorNext(s, true)).toBe('roof');
+    s = reduceTutor(s, tick({ carrying: true, nearRoof: true }));
+    expect(s.step).toBe('aim');
+  });
+
+  it('holding Q on the plant step keeps it, however long', () => {
+    let s: TutorState = { ...startTutor(), step: 'plant' };
+    s = run(s, [tick({ carrying: true, aiming: true }, 2), tick({ carrying: true, aiming: true })]);
+    expect(s.step).toBe('plant');
+  });
+
   it('an on-air plant before the roof still counts: the loop is learnt', () => {
     const s = reduceTutor({ ...startTutor(), step: 'take' }, { type: 'plant', onAir: true });
     expect(s.step).toBe('onair');
@@ -181,7 +200,7 @@ describe('guided first run', () => {
       const line = MESH_GUIDE[step as keyof typeof MESH_GUIDE];
       expect(line, step).toBeDefined();
       expect(line.text.length, step).toBeLessThanOrEqual(110);
-      expect(['Gigi', 'BitBlitBoi']).toContain(line.who);
+      expect(line.who, step).toBe('BitBlitBoi');
     }
     expect(tutorNumber('crate')).toEqual({ n: 1, total: 9 });
     expect(tutorNumber('goal')).toEqual({ n: 9, total: 9 });

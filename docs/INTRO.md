@@ -109,9 +109,10 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
     antennas stay "for later" (week 4 mesh).
 16. **Momo and other quotes.** Felix released Momo quotes (2026-11-21). Wording only from a
     verified source, at most two sentences per quote, marked "own translation", all in
-    `quotes.ts`. Until a slot is filled it shows our own fallback line without a source. The
-    reading "printed money is a grey habit" is ours, never Ende's opinion; credit line
-    "after Michael Ende, Momo (1973)". Short manifesto quotes only with their source.
+    `quotes.ts`. Until a slot is filled it shows our own fallback line, which never names an
+    author: our riddle on `c00` is "inspired by Michael Ende, Momo (1973)", never "after". The
+    reading "printed money is a grey habit" is ours, never Ende's opinion. Manifesto quotes
+    are verbatim, credited "Eric Hughes, A Cypherpunk's Manifesto (1993)" (2026-12-10).
 17. **Accessibility.** Reduced motion: no shake, no tilted panels, no page curl (crossfades),
     slower pendulum, bigger catch ring, sound words without the pop. At most two flashes in any
     second, full screen (WCAG 2.3.1; v1 has four in 0.9 s in shot 1). Paper grain and halftone
@@ -169,7 +170,7 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
 | Antenna | — | "FOR LATER" goes in last, corner to corner (`s10`) | Gigi's crate "FOR LATER" (`s22`); "Antennas are for later." (`s23`); "That one was for much later." (`s25c`) |
 | Cables and laptops | "Bring a laptop and an opinion." (`s08`) | One laptop, then 14 cables and a second laptop (`s10`) | Cable tail on the suitcase (`s20`); "Fourteen cables? You'll fit right in." and "Friday is Demo Day. Ship something." (`s23`) |
 | gm | — | Learnt: "gm!" "It's 4 pm." "gm is a state of mind." (`s11b`); sealed and sent (`mg4`); "Cockpit says gm, row four." (`mg4r`) | Received by Gigi (`s22`); "gm" from the same seal (`s26b`) |
-| Arguing | — | "1992: a mailing list. Codes, privacy, arguing." (Z1) | "Last one in. The others are already arguing." (`s25b`) |
+| Arguing | — | "1992: a mailing list. Mostly arguing." (Z1) | "Last one in. The others are already arguing." (`s25b`) |
 | Cold to warm | Scarf, cold draught, grey haze (`s03`, `s05b`) | Rain at the gate, sun above the clouds (`s11`, `s12`) | Heat shimmer and palms at the doors (`s21`) |
 | Doors | Lift doors close into black (`s09`) | — | Terminal doors tear the panel open into light (`s21`) |
 | Round shapes | The clock (`s03`) | The cabin window as a round panel (`s14`) | The round bay (`s26`) |
@@ -183,7 +184,7 @@ headless, ANGLE d3d11, 1280×720, preview build 9a62678 on :5231) is cited as fr
 | Pizza in 64 slices (`s05c`) | Thought balloon and "Printing money bakes no pizza." (`s13`) |
 | Voice switched off at the wall (`s05b`) | "Build things nobody can switch off." (`s08`); the napkin arrives anyway (`mg4r`) |
 | "BADGE 384 · DEACTIVATED" (`s09`) | "Nobody issued it." (`mg4`) |
-| Private ledger of the bank (`s05`), "They read your postcards." (`s09b`) | "Private isn't secret." (Z2) |
+| Private ledger of the bank (`s05`), "They read your postcards." (`s09b`) | "Privacy is not secrecy." (Z2, Eric Hughes, credited) |
 | Seal on note and zine (`s08`, `s09c`) | Gigi's sign, "Same seal. No name." (`s22`, `s26b`) |
 | "waiting for permission" (`s11c`) | "Good news: we have permission." "Cute." (`s12`) |
 | Bank brochure in seat 2C (`s11`) | Bank napkin "Lend us your stone?" flicked away (`mg4`) |
@@ -231,21 +232,23 @@ repeats the checks in Vitest (section 13).
 
 | Ch | Chapter | Act | Starts (max) | Max (as built) | Typical (planned) |
 | --- | --- | --- | --- | --- | --- |
-| 1 | FLOOR 4 | 1 | 0:00 | 107.7 s | about 100 s |
-| 2 | PACKING | 2 | 1:48 | 8.6 s | 8.6 s |
-| 3 | THE GATE | 2 | 1:56 | 93.4 s | about 75 s |
-| 4 | SEAT 4A | 2 | 3:30 | 77.8 s | about 70 s |
-| 5 | APPROACH | 2 | 4:47 | 18.5 s | 18.5 s |
-| 6 | TOUCHDOWN | 3 | 5:06 | 28.5 s | 28.5 s |
-| 7 | PICKUP | 3 | 5:34 | 76.0 s | about 74 s |
-| | **Total** | | | **6:50** (410.4 s) | **about 6:14** |
+| 1 | FLOOR 4 | 1 | 0:00 | 121.7 s | about 114 s |
+| 2 | PACKING | 2 | 2:02 | 8.6 s | 8.6 s |
+| 3 | THE GATE | 2 | 2:10 | 95.3 s | about 75 s |
+| 4 | SEAT 4A | 2 | 3:46 | 50.0 s | not re-planned (was about 70 s, before STACK! went) |
+| 5 | APPROACH | 2 | 4:36 | 18.5 s | 18.5 s |
+| 6 | TOUCHDOWN | 3 | 4:54 | 28.5 s | 28.5 s |
+| 7 | PICKUP | 3 | 5:23 | 77.5 s | about 74 s |
+| | **Total** | | | **6:40** (400.1 s) | **about 6:28** |
 
 The table is the built timeline (`buildTimeline(INTRO_SHOTS)`): a shot whose words need longer than
 planned grows (rule 10), so a few shots run a little longer than their entries below say (section
-13). First playable moment (mg1) starts at 0:46 on the maximal timeline. OG fast path (chapters 3
+13). First playable moment (mg1) starts at 1:00 on the maximal timeline. OG fast path (chapters 3
 and 4 skipped with N, other minigames played quickly): about 4:13 before PACK! became an
-animation, a few seconds less now. Handover at 6:46 (max). The table is the timeline of
-2026-11-27 (the bridge `t10` adds 3.6 s to chapter 2, PACK! as a 5 s animation in `s10` replaces
+animation, a few seconds less now. Handover at 6:36 (max). The table is the timeline of
+2026-12-11 (the riddle card `c00` runs 21 s, Felix's own words; the regenerated table also picks
+up earlier changes the old one missed: THE GATE 93.4 to 95.3 s, SEAT 4A 77.8 to 50.0 s without
+the STACK! game, PICKUP 76.0 to 77.5 s, total 410.4 to 400.1 s); before that, of 2026-11-27 (the bridge `t10` adds 3.6 s to chapter 2, PACK! as a 5 s animation in `s10` replaces
 the 18.7 s of `s10`, `mg2` and `mg2r`); the start times in the entries below are those of
 2026-11-22 up to chapter 2 and not updated after it. The entries are the
 script; section 13.1 lists the shots the juries changed, section 13.2 the look after the
@@ -253,22 +256,27 @@ office.
 
 ### Chapter 1 · FLOOR 4 (act 1)
 
-#### `c00` The riddle · 0:00 · 7 s · card (DOM page, no 3D)
+#### `c00` The riddle · 0:00 · 21 s · card (DOM page, no 3D), the loading screen in disguise
 
-- **Picture:** SPLASH page of black paper with grain. Three caption boxes appear one after another, a small TICK at the bottom right, a tiny source line. No 3D: the page stands the moment the key is pressed and stays frozen, not black, if the world load stalls the main thread (run 2: 7.9 s right after the start).
+- **Picture:** SPLASH page of black paper with grain. Three caption boxes appear one after another, a small TICK at the bottom right, a tiny source line, a small clock top right whose orange hand steps once a second. No 3D. The page stands the moment the key is pressed; the world loads behind it from that key on.
 - **Text** (key, kind, speaker: verbatim):
   - `card.c00.riddle.1` CAPTION: "Everyone has some."
   - `card.c00.riddle.2` CAPTION: "Nobody can make more."
   - `card.c00.riddle.3` CAPTION: "And someone is stealing it."
-  - `card.c00.credit` SOURCE (glance): "after Michael Ende, Momo (1973)"
+  - `card.c00.credit` SOURCE (glance): "inspired by Michael Ende, Momo (1973)"
+  - Slot `quote.momo.q2` is open until Felix decides (DESIGN-QUESTIONS Q23), so the riddle
+    shows. Its note holds a checked candidate, "There is a great and yet quite ordinary
+    secret." with "Michael Ende, Momo (1973) · own translation". Filled, it replaces the riddle
+    lines and their credit (still 21 s), and s13 loses its setup "Nobody can make more."
   - `card.c00.sfx` SFX (glance): "TICK."
-- **Timing:** text needs 6.6 s of 7 s.
-- **Sound:** A single clock tick per second in the dark.
+- **Timing:** 21 s in total (Felix, 2026-12-11, in chat: "und beim intro die uhr mit zeit am anfang mach das ingesamt 21 sekunden lang"; it was 7 s). The captions keep the beats of the 7 s card stretched by 3: at 0.6, 6.15 and 12.3 s (pauses of 3.7 s and 4.1 s between them), the last one stands from 14.5 s to the cut; credit and TICK from the first picture. Text needs 14.8 s of 21 s. The card runs on the wall clock (`realTime`, steps up to 5 s), so the world build's long tasks behind it do not stretch it.
+- **Loading (fixup, 2026-12-11):** the card is the loading screen in disguise (`loadingCard`). The world loads (and builds on the intro's high tier) from the start key on, in parallel with the card. `s01` waits (`waitQuiet`, latched for every later shot, also after `N` or a seek) until the world is attached, its sets are built, the warm-up views are drawn and 1.5 s of frames ran under 100 ms (at most 8 s: a GPU that never runs under 100 ms a frame always waits the full 8 s after the build), so the build's garbage and late links land under the card. The gate is one function (`stepHolds` in `readiness.ts`, unit-tested). If loading is not done at 21 s, the card stays up: its clock keeps stepping (a CSS animation on the compositor) and ticking (audio clock), with a quiet line at its foot ('Clocking in ...'); no frozen frame, no black. The world draws only its warm-up views behind the card, never the last one again every frame. `Esc` during the card holds on the card ('Loading the island ...') until the world is on the game's tier. The tier is chosen once the world's data is loaded, just before the build, so an `Esc` on the card (the common case) builds the world once, on the game's tier (iGPU, `Esc` 5.2 s in: control 29.6 s later, before 38.1 s with two builds); an `Esc` during the build still rebuilds once. A skip later in the film holds on the tunnel picture of `s26` ('Loading the island ...') while the game rebuilds, not on plain black. Measured cold on the laptop's Intel iGPU, stored low, no `?quality` (FIX.md): card 21.0 s, `s01` 32.8 s after the key (before: 25.3 s of black, then the 7 s card, 32.3 s), chapter 1 wall 38.16 s for 38.16 s of film, no frame over 77 ms, score drift 0.19 s.
+- **Sound:** A single clock tick per second in the dark: 21 ticks at 0.5 to 20.5 s, scheduled 6 s ahead on the audio clock (`ticking`), so a stall does not bunch them; they go on through the hold after the card and stop at the cut.
 - **Teaches:** Opens the question the intro answers in s26 (time). Second reading for later: 'Nobody can make more.' returns as 'Twenty-one million. Ever.' (s13).
 - **Bridge:** Riddle → Q1 over the bay (s26).
 - **Out:** BZZT: the black page switches on as the tubes of s01 flicker (reduced motion: 0.4 s crossfade).
-- **Build:** scenes/card.ts: a studio set without 3D that shows a DOM page. No waitAll here; s01 keeps it. Slot quote.momo.q2 replaces the three riddle lines and the credit once its wording is filled in (source line then 'Michael Ende, Momo (1973) · own translation').
-- **Accept:** Page visible <= 0.3 s after the key; frozen, not black, during a stall; every caption on screen for at least its reading time.
+- **Build:** scenes/card.ts: a studio set without 3D that shows a DOM page; its hand restarts on the shot's tick phase. `loadingCard`, `ticking`, `realTime` here; `waitQuiet`, waitAll and the hold 'Clocking in ...' on s01. Slot quote.momo.q2 replaces the three riddle lines and the credit once its wording is filled in (source line then 'Michael Ende, Momo (1973) · own translation').
+- **Accept:** The page visible <= 0.3 s after the key; at least 21.0 s on screen; the clock moves while the build blocks the main thread; every caption on screen for at least its reading time; chapter 1 after it with wall time equal to film time within 5 %, no frame over 250 ms, the score in step.
 
 #### `s01` Floor 4. Monday. · 0:07 · 3 s · office (studio)
 
@@ -277,7 +285,7 @@ office.
   - `office.s01.sfx.1` SFX (glance): "BZZT"
   - `office.s01.sfx.2` SFX (glance): "BZZZT"
   - `office.s01.cap` CAPTION: "Floor 4. Monday. Again."
-  - `hold.clockin` HOLD (glance): "Clocking in ..." — Shown only while s01 holds for the studio sets, over the frozen c00 page.
+  - `hold.clockin` HOLD (glance): "Clocking in ..." — Shown while c00 holds for the world load (on black) and while s01 holds for the studio sets (over the frozen c00 page).
   - `hold.clockin.sub` HOLD (glance): "The Time-Savings Bank thanks you for your patience." — Hold sub-line (D3). Slot quote.momo.q4 may replace it only where the hold is long enough for its reading time; never as a timed line.
 - **Timing:** text needs 2.9 s of 3 s.
 - **Sound:** Office hum bed (existing 'office').
@@ -724,11 +732,11 @@ verb card, no input, no how-to-play, and the line "Come to Madeira, it said. One
     - `zine.z0.title` ZINE: "PEOPLE WHO DIDN'T ASK"
     - `zine.z0.sub` ZINE (glance): "zine #0 · copy freely"
   - **Z1 1992** (5.8 s). People with paper bags on their heads (no faces) at clunky computers; a big orange rubber stamp; a margin note in the neighbour's hand.
-    - `zine.z1.text` ZINE: "1992: a mailing list. Codes, privacy, arguing."
-    - `zine.z1.stamp` ZINE: "THEY DON'T ASK. THEY WRITE CODE." — Slot quote.manifesto.motto can replace the stamp once its wording is filled in.
+    - `zine.z1.text` ZINE: "1992: a mailing list. Mostly arguing." (shortened 2026-12-10 so the motto's credit fits the page time)
+    - `zine.z1.stamp` ZINE: "THEY DON'T ASK. THEY WRITE CODE." — Slot quote.manifesto.motto is filled: the stamp shows "Cypherpunks write code." with "Eric Hughes, A Cypherpunk's Manifesto (1993)".
     - `zine.z1.margin` SIGN (glance): "still true"
   - **Z2 1993** (6.6 s). A typed sheet on a cork board; a closed bathroom door with a little heart.
-    - `zine.z2.text` ZINE: "1993: a manifesto. Private isn't secret." — Slot quote.manifesto.opening can replace the second sentence (source line 'A Cypherpunk's Manifesto, 1993').
+    - `zine.z2.text` ZINE: "1993: a manifesto. Private isn't secret." — Slot quote.manifesto.opening is filled: the page shows "Privacy is not secrecy." with "Eric Hughes, A Cypherpunk's Manifesto (1993)".
     - `zine.z2.door` ZINE: "You close the bathroom door. Not to hide a crime."
   - **Z3 Middlemen** (6.8 s). Three shop doors with CLOSED signs and only years: 1998, 2001, 2009. Below: an island with one bridge, barrier down, and a sea of small boats; one flies an orange flag without a skull.
     - `zine.z3.text` ZINE: "Old digital cash: one company in the middle."
@@ -1000,13 +1008,13 @@ verb card, no input, no how-to-play, and the line "Come to Madeira, it said. One
 
 #### `mg5` CATCH! (play) · 5:24 · max 8 s, typical 6.5 s · arrival (world) + DOM ring
 
-- **Picture:** Two tall panels; pre-roll with Gigi's line, then the key flies in slow motion (0.45×) across the gutter; the frame glows orange; an orange ring shrinks around the player's hand (reduced motion: bigger and slower). Click or Enter while the key is inside the ring: SNAP. Too early or too late: the key drops into Gigi's espresso cup. No input: the player catches anyway at the end of the window, as today.
+- **Picture:** Since arrival v3 CATCH! plays at the flat door (`docs/ARRIVAL-V3.md` B2, `flat/catch.ts`): Franchovy opens the door and tosses the flat fob ("New flatmate? Catch.", the `at-door` beat in `objectives/data.ts`); an orange ring shrinks around the player (reduced motion: bigger and slower). E or a click inside the ring: SNAP. Too early: PLINK, the fob splashes into Franchovy's espresso. No input: the fob lands in the hand anyway.
 - **Text** (key, kind, speaker: verbatim):
-  - `mg5.pre` BALLOON GIGI (pre-roll): "You drive. I navigate." — Existing line. 'Never hand your keys to anyone. Except now.' stays at the flat key in the game (objectives/data.ts, move-in), so it is not used twice.
+  - No `mg5.pre` key: Franchovy's "New flatmate? Catch." is the beat line before the throw. Gigi's pre-roll went with the airport pickup (arrival v3).
   - `mg5.verb` VERB (glance): "CATCH!"
   - `mg5.sfx.hit` SFX (glance): "SNAP!"
   - `mg5.sfx.miss` SFX (glance): "PLINK"
-  - `mg5.miss` BALLOON GIGI (during play): "Self-custody takes practice." — Only after a miss, while the key is fished out of the cup; the window closes >= 2.6 s before the shot ends.
+  - `mg5.miss` BALLOON FRANCHOVY (during play): "Self-custody takes practice." — Only after a miss, while the key is fished out of the cup; the window closes >= 2.6 s before the shot ends.
 - **Timing:** pre-roll 2.2 s, reading share during play 39% (target <= 45 %).
 - **Teaches:** Your own key, caught by yourself (light).
 - **Build:** The 3D throw stays (arrival.ts:596-646, always lands); mg5 adds only the DOM ring, the click window and the result. Needs the act 4 time rebuild first (section 13, part C).
@@ -1014,15 +1022,15 @@ verb card, no input, no how-to-play, and the line "Come to Madeira, it said. One
 
 #### `mg5r` CATCH! (result) · 5:32 · 5 s · arrival (world) + insert
 
-- **Picture:** INSERT of the key in the hand: the fob is a pocket watch without hands (the starting idea of Momo, unexplained). Then Gigi climbs into the trailer.
+- **Picture:** INSERT of the key in the hand: the fob is a pocket watch without hands (the starting idea of Momo, unexplained).
 - **Text** (key, kind, speaker: verbatim):
   - `mg5.result.fob` CAPTION: "No hands. Island time."
-  - `arrival.s24.navigator` BALLOON GIGI: "I'm a terrible navigator."
+  - (`arrival.s24.navigator`, Gigi's line, went with the airport pickup in arrival v3.)
 - **Timing:** text needs 4.8 s of 5 s.
 - **Teaches:** Momo bridge: no hands on the clock, nobody counts your minutes.
 - **Out:** PAGE TURN to a page of three wide panels (the coast road).
 - **Build:** One result for hit and miss (the miss line plays inside mg5); fixed duration.
-- **Accept:** Fob readable as a watch without hands; both lines readable.
+- **Accept:** Fob readable as a watch without hands; the caption readable.
 
 #### `s25a` The other left · 5:37 · 5.5 s · arrival (coast road)
 
@@ -1044,7 +1052,7 @@ verb card, no input, no how-to-play, and the line "Come to Madeira, it said. One
   - `arrival.s25b.arguing` BALLOON GIGI: "Last one in. The others are already arguing."
 - **Timing:** text needs 3.9 s of 4 s.
 - **Teaches:** Hook: the cohort is already there.
-- **Bridge:** Zine 1992 'Codes, privacy, arguing.' → here.
+- **Bridge:** Zine 1992 'Mostly arguing.' → here.
 - **Out:** Gutter to the bottom panel.
 - **Build:** Existing (arrival.ts:251-253).
 - **Accept:** Line readable.
@@ -1072,8 +1080,8 @@ verb card, no input, no how-to-play, and the line "Come to Madeira, it said. One
 - **Timing:** text needs 8.0 s of 8 s.
 - **Teaches:** Answers the riddle of c00.
 - **Out:** Two insets slide in over the splash.
-- **Build:** stageRider unchanged; the hold 'Long tunnel.' unchanged.
-- **Accept:** Quote and source readable; no hold in a warm run.
+- **Build:** stageRider unchanged. `gameTier`: the intro plays on high; at the cut into this shot the game rebuilds for its own tier (address, menu or GPU, read at the cut). The hold is the ride through the tunnel (`holdArt: 'tunnel'`, fixup 2026-12-11): tunnel lamps and road dashes rush past, a CSS picture on the compositor that keeps moving while the rebuild blocks the main thread, with 'Long tunnel.' over it; the rebuild starts two frames later, once that picture is painted. When it is built, the hold draws one view a frame along `s26` and `s26b` (one per film second, `tierPath`), so what comes into sight uploads under the tunnel, then waits for 0.5 s of calm frames (at most 3 s) and comes up from black. The hold ends at the latest 8 s after the rebuild, whether or not its views were drawn (a frozen hold draws none), so it can never stall. After a skip the rebuild happens at the handover. Measured cold on the Intel iGPU, stored low: tunnel 8.7 to 9.1 s, then one frame of 0.48 to 0.56 s in `s26` (before: 6.6 to 15.2 s on black, then one frame of 1.4 to 3.8 s). The layers are not built ahead: they need the shared physics world and the texture registry's tier, so a full build next to the high one stays open.
+- **Accept:** Quote and source readable; no hold in a warm run when the game's tier is high; otherwise one tunnel hold, never more than 0.5 s of plain black.
 
 #### `s26b` Same seal · 5:59 · 8.5 s · arrival (world, bay)
 
@@ -1390,13 +1398,13 @@ reading time.
 | Slot | Where | Copy the wording from | Status | Fallback |
 | --- | --- | --- | --- | --- |
 | `quote.momo.q1` | `s26` caption | Part II "Die grauen Herren", ch. 6, Thienemann 1973, p. 57, as cited on de.wikiquote "Michael Ende" (checked 2026-11-22) | filled, own translation | — |
-| `quote.momo.q2` | `c00`, replaces the riddle and its credit | Part II, ch. 6, first paragraph (the everyday mystery, answered: time); Thienemann teaching material PDF p. 15 (worksheet A6), de.wikiquote | slot (Felix: riddle or quote?) | the riddle |
+| `quote.momo.q2` | `c00`, replaces the riddle and its credit | Part II, ch. 6, first paragraph, sentence 1: "Es gibt ein großes und doch ganz alltägliches Geheimnis." (de.wikiquote; the same words in the Thienemann teaching material PDF p. 15 and press kit p. 6, checked 2026-12-10) | slot; checked candidate in its note: "There is a great and yet quite ordinary secret." (own translation); Felix decides (DESIGN-QUESTIONS Q23) | the riddle |
 | `quote.momo.q3` | `s02` poster | Fusi's shop sign, part II, first edition p. 69 (de.wikiquote): "Gesparte Zeit ist doppelt Zeit!" | filled: "Saved time is double time!" (own translation; source in the poster's fine print) | "SAVED TIME EARNS INTEREST.*" |
 | `quote.momo.q4` | `s05`, a quote box pointing at the Grey Gentleman's ledger | The agent's speech, part II, ch. 6, first edition p. 68 (de.wikiquote), sentences 3 and 4: "Uns genügt ihre Zusage. Sie ist unwiderruflich." | filled: "Your yes is enough for us. It cannot be taken back." (own translation) | none |
 | `quote.momo.q5` | optional, under the `mg1r` result | End of ch. 6 (saving more, having less); Thienemann 2005 p. 78, cited by Seinsche (mythos-magazin.de); check in print | optional slot | none |
 | `quote.momo.q13` | alternative to Q1 in `s26` | Last sentence before the epilogue, ch. 21; school edition 2013 p. 298; Thienemann teaching material PDF p. 6 | alternative | Q1 |
-| `quote.manifesto.motto` | Z1 stamp | The three-word motto in "A Cypherpunk's Manifesto", 9 March 1993, activism.net/cypherpunk/manifesto.html | slot | "THEY DON'T ASK. THEY WRITE CODE." |
-| `quote.manifesto.opening` | Z2, replaces "Private isn't secret." | First sentence of the same manifesto | slot | "Private isn't secret." |
+| `quote.manifesto.motto` | Z1 stamp | The three-word motto in "A Cypherpunk's Manifesto", 9 March 1993, paragraph 9, activism.net/cypherpunk/manifesto.html | filled: "Cypherpunks write code." (Eric Hughes, verbatim, credited; checked 2026-12-10) | "THEY DON'T ASK. THEY WRITE CODE." |
+| `quote.manifesto.opening` | Z2, replaces "1993: a manifesto. Private isn't secret." | Second sentence of the same manifesto | filled: "Privacy is not secrecy." (verbatim, credited) | "1993: a manifesto. Private isn't secret." |
 
 Not used: Q14 of the research (no location in the book found), Q9 (the IT-notice gag is
 stronger), the Genesis-block headline (names a real newspaper; rule 1.14).
@@ -1554,6 +1562,12 @@ still carry. Also noted: laughs, skips, the minigames played, perceived length.
     manifesto. Enough, or should the credits name the manifesto's author too?
 13. **The office as a bank branch.** Floor 4 is "Branch 384" of the Time-Savings Bank, and its
     manager cuts the pizza. Keep, or make the office a neutral company that merely uses the bank?
+14. **Length of the riddle card `c00`.** Answered by Felix (2026-12-11): 21 s in total; built,
+    and the card is now the loading screen in disguise.
+15. **The bay reveal on the game's tier.** The intro plays on high up to the tunnel in `s26`; the
+    game takes its own tier there, so `s26` and `s27` (the bay) render on it, after the ride
+    through the tunnel (8.7 s on the Intel iGPU, a moving CSS picture, not black). Keep it, or
+    keep high through `s27` and switch under the handover instead?
 
 ## 13 Build status
 

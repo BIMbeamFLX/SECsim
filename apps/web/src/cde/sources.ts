@@ -18,7 +18,7 @@ export interface Game {
   progress: typeof import('../missions/progress') | null;
   npcs: typeof import('../npc/data') | null;
   cast: typeof import('../npc/cast') | null;
-  talks: typeof import('../talks/mapsky.data') | null;
+  talks: typeof import('./talks') | null;
   collectibles: typeof import('../collectibles/data') | null;
   lines: typeof import('../cinematic/script/lines') | null;
 }
@@ -33,7 +33,7 @@ export const REPO_PATH: Readonly<Record<SourceName, string>> = {
   progress: 'apps/web/src/missions/progress.ts',
   npcs: 'apps/web/src/npc/data.ts',
   cast: 'apps/web/src/npc/cast.ts',
-  talks: 'apps/web/src/talks/mapsky.data.ts',
+  talks: 'apps/web/src/cde/talks.ts',
   collectibles: 'apps/web/src/collectibles/data.ts',
   lines: 'apps/web/src/cinematic/script/lines.ts',
 };
@@ -44,14 +44,13 @@ const MODULES = import.meta.glob([
   '../missions/progress.ts',
   '../npc/data.ts',
   '../npc/cast.ts',
-  '../talks/mapsky.data.ts',
   '../collectibles/data.ts',
   '../cinematic/script/lines.ts',
 ]);
 
 async function load<T>(name: SourceName, fresh: number): Promise<T | null> {
   const rel = REPO_PATH[name].slice('apps/web/src/'.length);
-  const loader = MODULES[`../${rel}`];
+  const loader = name === 'talks' ? () => import('./talks') : MODULES[`../${rel}`];
   if (!loader) return null;
   try {
     // A new URL is a new module instance; Vite drops the 13-digit `t` from the module id.

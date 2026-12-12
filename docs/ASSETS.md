@@ -416,7 +416,7 @@ named `<sha256>.glb`, as the roster folder does. 55 entries (2026-11-27):
 
 Details per figure in `apps/web/public/models/CREDITS.md`.
 
-### Music (`tools/assets/music.json`, 2026-11-26)
+### Music (`tools/assets/music.json`, 2026-11-26, catalogue 2026-12-09)
 
 The game's theme, "WEBFIVEFOURTHREETWOONE" by Zazawowow (album WEBFIVE), used with the
 artist's consent (SEC alumni), not under a public licence. The game streams it directly from
@@ -444,7 +444,90 @@ plays 2.6 dB lower so both sources sit at the same level.
 ```bash
 uv run python -m tools.assets.music --check --root G:/Github/SECsim   # verify the copies
 uv run python -m tools.assets.music --pin --root G:/Github/SECsim     # build and pin
+uv run python -m tools.assets.music --prune --root G:/Github/SECsim   # remove what no track names
+uv run python -m tools.assets.music --check --root G:/Github/SECsim --dist <build>   # and a build
 ```
+
+**The soundtrack (Felix, 2026-12-09: all of Zaza's songs).** The manifest holds every track of
+Zazawowow's 27 releases on Wavlake, read from the album feeds
+(`https://feeds.wavlake.com/v1/album/naddr1...`, `feed_url` and `feed_guid` per entry): 28
+tracks, the theme first. The feeds serve the audio from `stream.wavlake.com/v1/feed-audio/...`
+behind OP3 in a form without a scheme (`https://op3.dev/e,pg=<feed guid>/stream.wavlake.com/...`);
+the stream URL is kept exactly as the feed gives it. `tools.assets.music` checks every entry:
+https on exactly Wavlake's hosts, without user info or port (pages and feeds on `wavlake.com`
+and `feeds.wavlake.com`, media on CloudFront or `stream.wavlake.com`); the page belongs to the
+media URL's track (`/track/<track id>`, or `/track/naddr1...` of kind 36787 whose d tag is the
+track id: the feed's item guid is not always the track id, and for "The Path" and "Proof of
+Fear" `/track/<guid>` lands on Wavlake's not-found page); the feed's naddr (kind 34139) names
+the media URL's album and owner; tracks of one release agree on album, feed and `album_tracks`
+(the release's number of tracks: the credits call a one-track release a single, "The Antonym"
+is the one album of two); the stream URL is the OP3 prefix with `pg=` the entry's feed
+guid in front of the media URL (with or without its scheme); "consent" in the licence note,
+source size and sha256, the loudness measured, unique ids, the theme first and on air. The guid
+itself cannot be checked offline: it is the feed's `podcast:guid`, read when the entry is
+written. 25 of the 27 releases use uuid5 of their feed URL, "The Path" and "Proof of Fear" do
+not, so the tool checks only the guid's form, that one guid belongs to one release, and its
+place in the stream URL; re-read the feeds to confirm it.
+
+**Holds (2026-12-10).** A name in a title no longer holds a track: since 2026-12-09 real people may
+appear through their own material taken over 1:1 (`CLAUDE.md`, Caution). What holds a track is its
+audio, checked against machine transcripts (whisper, run locally, never committed) under three
+rules of `CLAUDE.md`: no violence, no hate taken over even from a 1:1 source, and never mock
+Bitcoin public figures directly. The stream plays a track whole, so a hateful part keeps the whole
+track off air, and so does a spot the machine reading leaves open (a slur, a call to harm, a wish
+to die) until Felix has listened. Eleven tracks are held (`"on_air": false`, the `"hold"` says
+why and where to listen): "Fuck the Fucking Fuckers (Inspired by Chiefmonkey)" wishes death on
+people near its end; "Gov cucks", "All The Leaves Are Brown", "EP", "Follow The Thread",
+"Suitcoiners" and "Michael Michael Saylor" are borderline (insults with a sexual or slur history, a
+named man's age mocked, Epstein smears and personal attacks on named living people, planned cameos
+among them); "110" takes one side in a live dispute and mocks one real man whose name is
+unresolved (listen at 1:23 to 1:43); "Caveat Emptor" mocks pandemic fear and mask wearers in its
+chorus, which also hits people who mask for their health (held 2026-12-10 after the lore screen;
+listen at 0:41 to 1:00); two wait for one listen: "GOD IS DECENTRALIZED" (every machine pass
+writes a slur at about 1:34, most likely the name of a phone-shielding bag, and four of
+five re-reads hear an order to shoot at about 2:05, most likely a call to release software; listen
+at 1:33 to 2:07) and "Death is a Gift" (death as a release, a first verse read as turning down a
+doctor, a farewell to listeners, psychedelics by name at 2:10 to 2:21; listen at 0:00 to 0:51 and
+at 1:54 to 1:59, the farewell). Felix decides each; he has ruled on none of the eleven yet
+(2026-12-10), and the soundtrack waits for his answers before it goes to `main`. A held track gets
+no copy, never reaches the game's data (`apps/web/src/audio/soundtrack.data.ts`), gets no credit
+and no DJ line; tests check all of that. To lift a hold: `"on_air": true`, `"hold": ""`, a screen
+with the verdict `on-air` and its date, the weeks and the night it plays in, one output
+(`apps/web/public/assets/audio/soundtrack/<id>.ogg`, `libopus`, 64 kbps, bytes and sha256 `null`),
+then `--pin`. The copy folders (`audio/theme/`, `audio/soundtrack/`) hold the copies of on-air
+tracks and nothing else, because the asset server hosts them as they are: `--check` and the plain
+build fail on any other file there (a copy built before its track was held, a leftover of a broken
+build), and `--prune` removes those files, as `--pin` does after pinning. A production build
+carries the same folders (Vite copies `public/` into `apps/web/dist/`), so `--check` also fails on
+such a file in `apps/web/dist/assets/audio/`, and `--check --dist <build>` checks any other build
+the same way (a review build of 2026-12-10 outside the checkout still carried nine held copies).
+In a build the check vets only these two music folders: a build that passes can still carry other
+stale files, such as Mapsky's pitch from before its cut in a build of a tip without 94fff8c
+(`docs/DESIGN-QUESTIONS.md`, question 20). The tool never changes a build: build the app again
+(Vite empties `dist/` first) or delete it. Run `--check` on a build before serving or uploading
+it. On 2026-12-10 `--prune` removed nine copies built on 2026-12-09 before their holds; a cleared
+track gets its copy again from its source in `assets-incoming/wavlake/`.
+
+**Screens and slots (2026-12-10).** Every entry carries the screen that cleared or held it:
+`"screen": {"date", "verdict", "themes", "by"}`, the verdict `on-air`, `hold` (decided) or
+`ask-felix` (his call), the themes in our own words (never a lyric), and the runs that screened it
+(the lore distil and check, the soundtrack review). `music.py` refuses an on-air track without a
+dated `on-air` screen and a held one without `hold` or `ask-felix` and a hold reason. Every entry
+also carries its slot on WEB5 FM from the radio plan (`docs/SOUNDTRACK-LORE.md` §5): `"weeks"`,
+the cohort weeks 1 to 6 whose playlist carries it, and `"night"`, true if it also plays after dark;
+a held track has neither, the theme has all six weeks and the night. `music.json` is the one source
+of the slots: `--data` writes them into the game's data, where the rotation reads them (no second
+plan file in the client). By day the week's playlist holds 11, 11, 9, 12, 8 and 17 tracks (W1 to
+W6, the theme included), at night 5, 7, 5, 7, 6 and 9.
+
+The 17 tracks on air run 64.0 minutes (all 28: 100.7), the 9 night tracks 34.4. Copies of the
+catalogue tracks are Opus only at 64 kbps (`audio/soundtrack/<id>.ogg`), loudness normalised like
+the theme; the theme keeps both copies, byte-identical (a copy that matches its pin is never
+rebuilt). The tool caps all copies at 64 MiB; pinned now: 37 610 607 bytes (35.9 MiB), the theme
+9 288 837, the 16 catalogue copies 28 321 770. On-air sources measure -14.5 to -7.6 LUFS, so the
+stream trim per track runs from -8.4 to -1.5 dB. Sources are the feeds' files, kept in
+`assets-incoming/wavlake/<release>/` (gitignored, only read). `--pin` also writes the game's
+data file, `--data` only that file, and `--check` fails when it is stale.
 
 Wavlake's terms (Terms of Service, docs.wavlake.com/terms-of-service, effective 2023-03-31,
 read 2026-11-26) say nothing about embedding, streaming in third-party apps or RSS. Section 7
@@ -455,8 +538,75 @@ public RSS feed, https://wavlake.com/feed/music/ed6c75e5-e469-4f52-b073-a18b237d
 6 041 903, the size of our source; the feed also carries a `podcast:value` Lightning split for
 "WEBFIVE via Wavlake"). Our reading: playing the feed's enclosure is the route Wavlake provides
 for podcast and music apps (value for value), so the stream fits; the local copy is
-distributed only with the artist's consent. Open: confirm with Wavlake or Zaza before a public
-release, and whether a zap button (the feed's value split) may go next to the link.
+distributed only with the artist's consent. The consent is recorded (`CLAUDE.md`, Fixed
+decisions): Zaza is an SEC alumni, and Felix relayed Zaza's yes for the theme on 2026-11-26 and
+for the whole catalogue on 2026-12-10 ("opensource everything zazawowow"). It covers every track
+of the manifest, the held ones included: the streams, the local fallback copies, the credits and
+the DJ mentions on WEB5 FM. It is the artist's yes for the game, not a public licence and not one
+we pass on, so the credits name no licence of our own for the songs; the licence note of every
+entry in `music.json` records this scope. Still open: whether a zap button (the feed's value
+split) may go next to the link.
+
+### Voice clips (`tools/assets/voice.json`, 2026-12-09)
+
+Felix (2026-12-09): Gigi said yes on the condition that the game stays with his original talk
+"Cryptography is Not Enough" (Baltic Honeybadger 2022, Riga). Claude's reading, confirmed by
+Felix on 2026-12-09 ("Reading fits"; CLAUDE.md, "Gigi's release"): in the kick-off Gigi says only
+words of his original talk, chosen and shortened by cutting, never rewritten or paraphrased, and
+each of these lines plays in his own recorded voice from his reading, with the line as its
+subtitle. These lines count as released.
+
+Filler lines (Felix, 2026-12-09, same bullet): Gigi agreed to filler lines that fit the context
+of his talk, and the flow needs them. A filler is connective tissue (a greeting, what comes next,
+a bridge back to his point, a thank-you, the way to the Walk), never content: nothing is
+invented, no claim, fact, number, opinion, story or joke that his talk does not make. His own
+connective sentences from the talk come first (they play in his voice); fillers only where none
+fits, at most 12 in the kick-off and 2 in a row. Fillers count as released by his word as long as
+they fit his talk, and he checks them in the beta. They stay text, without voice, until he
+records them himself; never cloned. In `apps/web/src/talks/gigi.data.ts` a cut line carries the
+tag `// cut: <clip id>` and the same id as its `voice`; a filler carries
+`// filler: Gigi checks it in the beta` and no voice (`apps/web/tests/gigi-voice.test.ts`).
+
+- **Source.** His own reading of the talk, on his page https://dergigi.com/cryptography
+  (redirects to https://dergigi.com/2022/09/10/cryptography-is-not-enough/; the file is
+  https://dergigi.com/assets/audio/cryptography-is-not-enough.ogg). Saved by hand to the
+  gitignored inbox as `assets-incoming/gigi-riga/cryptography-is-not-enough.ogg`; the manifest
+  pins its size (28 226 185 bytes), sha256 (`f8ea3804...88294`) and loudness (-18.2 LUFS). The
+  tool only reads it: never changed, committed or served.
+- **Licence.** CC BY-SA 4.0 (the site's licence for its content, checked on his page
+  2026-12-09); the clips cut from it are CC BY-SA 4.0 too. Their credit is on the credits page
+  (`apps/web/public/credits.json`, the entry "Cryptography is Not Enough"), the clips as an
+  adaptation under CC BY-SA 4.0.
+- **Release.** His voice is released for words of his original talk only: a filler never gets a
+  clip. The manifest records it per source (`release`), and the tool refuses a source without
+  one. Every other Gigi line (the Walk, Demo Day, chat, "GM.") stays text and still needs his
+  release. `VOICE_ON.gigi` in `apps/web/src/talks/voice.data.ts` turns all his clips off if the
+  release is withdrawn.
+- **No exception left (2026-12-09).** Mapsky's recorded pitch (`apps/web/src/talks/wepeace-pitch.ogg`,
+  week 2, R on its first slide) ended on Gigi's "Four hundred and one." in the synthetic Piper
+  voice "Alan", which Felix allowed on 2026-11-30 (CLAUDE.md, "Gigi's voice"). Under Gigi's release
+  of 2026-12-09 the line was cut out of the recording (94fff8c on feature/w1-demo), ahead of
+  Felix's answer to docs/DESIGN-QUESTIONS.md, question 16; the old recording is in git history.
+  Every Gigi voice in the game is now his own reading.
+  It is not a voice clip, so `?voice=0` and `VOICE_ON.gigi` leave it on; `?audio=0` and the
+  sound-effects switch silence it.
+- **No clone, no cloud.** Every clip is a cut of his own recording. No synthetic voice is made
+  from it, and his voice goes to no cloud service (no text-to-speech, voice-conversion or upload
+  API): ffmpeg cuts the clips locally.
+
+A clip is a verbatim span of the source (`start_s` to `end_s`, at most 12 s), mono 48 kHz, raised
+by the source's loudness step (-18.2 to -16 LUFS, +2.2 dB) or less where its true peak would pass
+-2 dBTP, faded in over 8 ms and out over 40 ms, tags removed, bit-exact (a rebuild gives the same
+sums). Each clip ships as Opus with an MP3 fallback below `apps/web/public/assets/audio/voice/`
+and loads from the asset base. `VOICE_CLIPS` in `voice.data.ts` repeats each manifest clip for
+the game (same id, speaker, words and files; `durationS` is `end_s` minus `start_s`); the tool
+writes it (`--pin` with the pins, `--table` alone) and `tests/test_assets_voice.py` fails a table
+edited by hand; `apps/web/tests/talks-voice-data.test.ts` ties the two together and to the talk
+lines that name a clip. The manifest pins the source and 38 clips, one per line the kick-off
+cuts from his talk (the locked Riga deck of 2026-12-09; three of the lines stand twice, so 41
+beats play them; gains +1.3 to +2.2 dB). Build and checks:
+docs/DEVELOPMENT.md, step 7 (`--root DIR` works on another checkout, e.g. a worktree whose inbox
+is in the main checkout).
 
 ### UI fonts (`tools/assets/fonts.json`, 2026-11-27)
 
@@ -604,7 +754,7 @@ licence; those columns stay open until the author fills them. Not yet in Menu > 
 | `cinematic/art/keyring.webp` | intro prop (SEAL! tray) | open |
 | `cinematic/art/window-speakers.webp` | unused, kept for a later shot: no shot has an approach `window` panel (s12 and s15 have none; s11c is real 3D) | open |
 | `lockin/sprites/{bitblitboi,brainorb,franchovy}.webp` | annex characters of the lock-in | open; roster figures (opt-in by registration) |
-| `talks/wepeace-pitch.ogg` | Mapsky's 30 s pitch, Opus mono 48 kHz | Piper TTS: `ru_RU-denis-medium` (Mapsky; dataset CC0 per its model card) and `en_GB-alan-medium` (Gigi; model card says "See URL", dataset `mimic3-voices` `apope_low`, licence not checked); script not in the repo |
+| `talks/wepeace-pitch.ogg` | Mapsky's pitch, 28.3 s, Opus mono 48 kHz | Piper TTS `ru_RU-denis-medium` (Mapsky), from https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU/denis/medium. Licence of the voice model (read 2026-12-11): MIT, the licence of the repository `rhasspy/piper-voices` (its README's front matter); its `MODEL_CARD` gives the dataset (https://github.com/OHF-Voice/voice-datasets) as CC0 and says the voice was fine-tuned from the rdh base model, also CC0. The model file the takes used (`%LOCALAPPDATA%/SECsim/voice-audition/ru_RU-denis-medium.onnx`, 63,221,984 B, sha256 `879bc365cb14d1380e3f5ed6044162ccf54c99f6161871569b7f830aec3ce841`) is byte-equal to the published Git LFS object, and its config to the published `ru_RU-denis-medium.onnx.json`. Piper version: that config records `piper_version` 1.5.0; the render command was not logged, and the only Piper on the machine that rendered the takes (2026-11-27) is piper-tts 1.8.0, GPL-3.0-or-later (uv cache). Script and captions: docs/MAPSKY.md, "Recorded pitch"; credited in Menu > Credits (2026-12-11). Gigi's closing line in `en_GB-alan-medium` was cut out on 2026-12-09 (stream copy, no re-encode, cut at 28.30 s in the silence before it): Gigi's lines outside his own talk stay text |
 
 Replaced on 2026-11-30 by the batch-1 2D art below and removed from `src`: `sacred-stone.webp`
 (now `seal-stone-outside` and `seal-stone-face`), `ink-pad.webp` (`seal-ink-pad-purple`),
@@ -628,7 +778,13 @@ into the gitignored `apps/web/public/assets/art2d/` (later the asset server). Al
 lossless, so alpha 255 inside stays 255; the colour is lossy (full screen 82, panels 85, the rest
 88). Masters are only read. Detail gate: a full-screen row (1920 px wide or more) is shrunk to
 half and enlarged back; an RMS difference below 1.5 means the master was resampled up from a
-small render, and the row is rejected unless it names a `detail_waiver`.
+small render, and the row is rejected unless it names a `detail_waiver`. A row with `cutout`
+true cuts a figure drawn on white from its ground (`tools/assets/concept_cutouts.py`) before
+encoding: the Market Hall coffee vendor's world cutout (`art2d/cutouts/coffee-vendor`, 288x480)
+comes from his approved `b8-mv-apose` this way, the same file as the delivered
+`b8-mv-cutout.webp`. Where an actor has no bundled cutout, `npc/castIllustration.ts` loads its
+`cutouts-<npc id>` row from the asset base; the vendor, who has no model yet (`model: ''` in
+`npc/data.ts`), stands in the world as this cutout alone.
 
 ```bash
 uv run python -m tools.assets.art2d                    # convert and verify every row

@@ -3,6 +3,7 @@
  * button, then a question, then the store moves the save into a backup and reloads) and the
  * Cheats section (cheats.ts is its pure model), closed until a tester opens it.
  */
+import { cheatsEnabled } from '../buildFlags';
 import type { BayOuting } from '../missions/bayOutings';
 import { icon } from '../ui/icons';
 import { CHEAT_ICON, MENU_ROW_ICONS } from '../ui/iconSlots';
@@ -96,12 +97,15 @@ type Item = { label: string; disabled: boolean };
 
 /**
  * The Cheats section over the quest log; refresh() redraws labels and locks from the log (the
- * page is shown again, or a cheat has changed it).
+ * page is shown again, or a cheat has changed it). Null when the build has no cheats
+ * (buildFlags.ts: a dev build or VITE_CHEATS=1 only).
  */
 export function cheatsSection(
   store: Pick<QuestStore, 'state' | 'cheatFinishQuest' | 'cheatJumpToWeek'>,
   host: CheatsHost,
-): { section: HTMLElement; refresh: () => void } {
+  enabled: boolean = cheatsEnabled(),
+): { section: HTMLElement; refresh: () => void } | null {
+  if (!enabled) return null;
   const texts = LOGBOOK.cheats;
   const section = document.createElement('details');
   section.className = 'cheats';

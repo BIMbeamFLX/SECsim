@@ -76,7 +76,8 @@ export const LINES = [
   { key: 'card.c00.riddle.1', type: 'caption', speaker: null,
     slot: 'quote.momo.q2',
     text: 'Everyone has some.',
-    note: 'c00 The riddle: narrator box.' },
+    note: 'c00 The riddle: narrator box. Slot quote.momo.q2 is open (Felix decides, Q23), so the '
+          + 'riddle shows. Filled, one sentence by Ende shows here with its credit instead.' },
   { key: 'card.c00.riddle.2', type: 'caption', speaker: null,
     yieldsTo: 'quote.momo.q2',
     text: 'Nobody can make more.',
@@ -87,8 +88,9 @@ export const LINES = [
     note: 'c00 The riddle: narrator box.' },
   { key: 'card.c00.credit', type: 'source', speaker: null, mode: 'glance',
     yieldsTo: 'quote.momo.q2',
-    text: 'after Michael Ende, Momo (1973)',
-    note: 'c00 The riddle: small source line (the quote brings its own once Q2 is filled).' },
+    text: 'inspired by Michael Ende, Momo (1973)',
+    note: 'c00 The riddle: small source line. The riddle is ours, so it never says "after" Ende; '
+          + 'it gives way once Q2 is filled (the quote brings its own credit).' },
   { key: 'card.c00.sfx', type: 'sfx', speaker: null, mode: 'glance',
     text: 'TICK.',
     note: 'c00 The riddle: sound word drawn in the picture.' },
@@ -105,8 +107,8 @@ export const LINES = [
     note: 's01 Floor 4. Monday.: narrator box.' },
   { key: 'hold.clockin', type: 'hold', speaker: null, mode: 'glance',
     text: 'Clocking in ...',
-    note: 's01 Floor 4. Monday.: loading hold line over the frozen page. Shown only while s01 '
-          + 'holds for the studio sets, over the frozen c00 page.' },
+    note: 's01: loading hold line, a quiet line at the foot of the riddle card c00. Shown while '
+          + 's01 waits for the world load and the studio sets; the card stays up, ticking.' },
   { key: 'hold.clockin.sub', type: 'hold', speaker: null, mode: 'glance',
     text: 'The Time-Savings Bank thanks you for your patience.',
     note: 's01 Floor 4. Monday.: loading hold line over the frozen page. Hold sub-line (D3).' },
@@ -146,7 +148,7 @@ export const LINES = [
     text: 'POP POP POP',
     note: "s03 Nine o'clock: sound word drawn in the picture." },
   { key: 'office.s03.cap', type: 'caption', speaker: null,
-    text: 'The Grey Gentlemen. Nobody ever notices them.',
+    text: 'Save ten minutes. The Grey Gentlemen keep them.',
     note: "s03 Nine o'clock: narrator box." },
 
   // s05 · Circle back
@@ -154,10 +156,10 @@ export const LINES = [
     text: 'TIME SAVED THIS QUARTER',
     note: 's05 Circle back: text on a prop, read at a glance.' },
   { key: 'office.s05.manager', type: 'muffled', speaker: 'MANAGER',
-    text: "Great energy. Let's circle back on circling back.",
+    text: 'We finished ten minutes early!',
     note: 's05 Circle back: speech balloon behind glass, dashed.' },
   { key: 'office.s05.colleague', type: 'muffled', speaker: 'COLLEAGUE',
-    text: 'Can we make that recurring?',
+    text: 'Great. Move the next meeting up ten minutes.',
     note: 's05 Circle back: speech balloon behind glass, dashed.' },
 
   // s05b · The switch
@@ -440,13 +442,13 @@ export const LINES = [
 
   // zine Z1 · 1992
   { key: 'zine.z1.text', type: 'zine', speaker: null,
-    text: '1992: a mailing list. Codes, privacy, arguing.',
-    note: 'zine page Z1 1992: zine page text.' },
+    text: '1992: a mailing list. Mostly arguing.',
+    note: 'zine page Z1 1992: zine page text. Short, so the motto and its credit fit the page time.' },
   { key: 'zine.z1.stamp', type: 'zine', speaker: null, mode: 'with-previous',
     slot: 'quote.manifesto.motto',
     text: "THEY DON'T ASK. THEY WRITE CODE.",
-    note: 'zine page Z1 1992: zine page text. Slot quote.manifesto.motto can replace the stamp '
-          + 'once its wording is filled in.' },
+    note: 'zine page Z1 1992: zine page text. Slot quote.manifesto.motto is filled: the stamp '
+          + 'shows the motto verbatim with its credit (Eric Hughes, 1993); this is the fallback.' },
   { key: 'zine.z1.margin', type: 'sign', speaker: null, mode: 'glance',
     text: 'still true',
     note: 'zine page Z1 1992: text on a prop, read at a glance.' },
@@ -455,8 +457,8 @@ export const LINES = [
   { key: 'zine.z2.text', type: 'zine', speaker: null,
     slot: 'quote.manifesto.opening',
     text: "1993: a manifesto. Private isn't secret.",
-    note: 'zine page Z2 1993: zine page text. Slot quote.manifesto.opening can replace the '
-          + "second sentence (source line 'A Cypherpunk's Manifesto, 1993')." },
+    note: 'zine page Z2 1993: zine page text. Slot quote.manifesto.opening is filled: the '
+          + 'second sentence of the manifesto shows verbatim with its credit; this is the fallback.' },
   { key: 'zine.z2.door', type: 'zine', speaker: null, mode: 'with-previous',
     text: 'You close the bathroom door. Not to hide a crime.',
     note: 'zine page Z2 1993: zine page text.' },
@@ -696,7 +698,7 @@ export const LINES = [
     text: 'Where did they go?',
     note: 's19b See you on deck: speech balloon.' },
   { key: 'cabin.s19b.deck', type: 'balloon', speaker: 'NEIGHBOUR',
-    text: 'Good question. See you on deck.',
+    text: 'Six new meetings. See you on deck.',
     note: 's19b See you on deck: speech balloon.' },
   { key: 'cabin.s19b.think', type: 'thought', speaker: 'PLAYER', mode: 'with-previous',
     text: 'Deck?',
@@ -922,7 +924,7 @@ export const LINES = [
     text: 'Press any key to start',
     note: 'Start screen prompt.' },
   { key: 'ui.keys', type: 'ui', speaker: null, mode: 'glance',
-    text: 'Esc or hold Space · N next chapter',
+    text: 'Esc or hold Space',
     note: 'Small key hint next to the skip button.' },
   { key: 'ui.sound.on', type: 'ui', speaker: null, mode: 'glance',
     text: 'Sound: on',
@@ -934,7 +936,7 @@ export const LINES = [
     text: 'Skip intro',
     note: 'Skip button, bottom right; skips everything and lands in the end state.' },
   { key: 'ui.next', type: 'ui', speaker: null, mode: 'glance',
-    text: 'next chapter ▸',
+    text: 'N · Next chapter ▸',
     note: 'Small tab in the control row under the page (or N): jumps to the start of the next '
           + 'chapter.' },
   { key: 'ui.next.label', type: 'ui', speaker: null, mode: 'glance',

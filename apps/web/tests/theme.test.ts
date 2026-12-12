@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { djLine, gameClaims, readRadioOn, stepQuiet } from '../src/audio/radio';
+import { gameClaims, readRadioOn, stepQuiet } from '../src/audio/radio';
+import { RADIO } from '../src/audio/radio.data';
 import {
   type Claim,
   type ClaimOwner,
@@ -12,7 +13,7 @@ import {
   winningClaim,
   writeMusicSettings,
 } from '../src/audio/theme';
-import { MUSIC_KEYS, MUSIC_LEVELS, RADIO, THEME } from '../src/audio/theme.data';
+import { MUSIC_KEYS, MUSIC_LEVELS, THEME } from '../src/audio/theme.data';
 import { INTRO_SCORE } from '../src/cinematic/score';
 import {
   cueIndexAt,
@@ -27,6 +28,7 @@ import { buildTimeline } from '../src/cinematic/engine/timeline';
 import { musicAt } from '../src/cinematic/engine/director';
 import { INTRO_SHOTS } from '../src/cinematic/shots';
 import { controlGroups, keyHints } from '../src/ui/controls';
+import { HOWTO, HOWTO_IDS } from '../src/ui/howto.data';
 import { creditSections, parseCredits } from '../src/ui/credits';
 
 const timeline = buildTimeline(INTRO_SHOTS);
@@ -238,6 +240,8 @@ describe('radio', () => {
 
   it('WEB5 FM plays while riding, not on foot, off air or in the quiet after the intro', () => {
     expect(gameClaims(frame, true, false).radio?.level).toBe(MUSIC_LEVELS.radio);
+    expect(gameClaims(frame, true, false).radio?.deck).toBe('theme');
+    expect(gameClaims(frame, true, false, false, 'station').radio?.deck).toBe('station');
     expect(gameClaims({ ...frame, riding: false }, true, false).radio).toBeNull();
     expect(gameClaims(frame, false, false).radio).toBeNull();
     expect(gameClaims(frame, true, true).radio).toBeNull();
@@ -247,6 +251,8 @@ describe('radio', () => {
   it('the menu plays it quietly, and a cinematic owns the music', () => {
     const open = gameClaims({ ...frame, riding: false, menuOpen: true }, true, false);
     expect(open.menu?.level).toBe(MUSIC_LEVELS.menu);
+    const riding = gameClaims({ ...frame, menuOpen: true }, true, false, false, 'station');
+    expect(riding.menu?.deck).toBe('theme');
     expect(gameClaims({ ...frame, menuOpen: true, cinematic: true }, true, false)).toEqual({
       menu: null,
       radio: null,
@@ -265,9 +271,7 @@ describe('radio', () => {
     expect(remount).toEqual({ quietS: 0, mounted: true, ended: true });
   });
 
-  it('DJ lines come in turn and the switch is remembered', () => {
-    expect(djLine(0)).toBe(RADIO.djLines[0]);
-    expect(djLine(RADIO.djLines.length + 1)).toBe(RADIO.djLines[1]);
+  it('the switch is remembered', () => {
     expect(readRadioOn(null)).toBe(true);
     expect(readRadioOn(memory({ [MUSIC_KEYS.radio]: '0' }))).toBe(false);
   });
@@ -281,6 +285,24 @@ describe('radio', () => {
     expect(keyHints(false).some((hint) => hint.keys.includes(RADIO.keyLabel))).toBe(false);
     const scooter = controlGroups().find((group) => group.heading === 'On the scooter');
     expect(scooter?.hints.some((hint) => hint.label.includes(RADIO.station))).toBe(true);
+  });
+
+  it('the next-track key is free, in no how-to card, and shown on the chip and in Controls', () => {
+    expect(RADIO.nextKey).toBe(`Key${RADIO.nextKeyLabel}`);
+    const taken = controlGroups()
+      .filter((group) => group.heading !== 'On the scooter')
+      .flatMap((group) => group.hints.flatMap((hint) => hint.keys));
+    expect(taken).not.toContain(RADIO.nextKeyLabel);
+    const cards = HOWTO_IDS.flatMap((id) =>
+      [...HOWTO[id].steps, ...HOWTO[id].controls].flatMap((item) => item.keys),
+    );
+    expect(cards).not.toContain(RADIO.nextKeyLabel);
+    // The hint bar is full while riding, so the key shows on the station chip instead.
+    expect(keyHints(true)).toHaveLength(5);
+    expect(keyHints(true).some((hint) => hint.keys.includes(RADIO.nextKeyLabel))).toBe(false);
+    const scooter = controlGroups().find((group) => group.heading === 'On the scooter');
+    const next = scooter?.hints.find((hint) => hint.keys.includes(RADIO.nextKeyLabel));
+    expect(next?.label).toBe(`Next track on ${RADIO.station}`);
   });
 });
 

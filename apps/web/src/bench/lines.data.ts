@@ -107,7 +107,9 @@ export const LINES = {
   L15: say('Franchovy', 'You typed uptime and it answered. People cry at weddings for less.'),
   'L15.auto': say('Franchovy', 'Uptime typed itself and it answered. You did not even have to be here.'),
   L16: say('BrainOrb', 'Load average {agents}. Those are my agents. They are all very busy saying hello.'),
+  // needs Gigi's release
   L17: say('Gigi', 'If it works slowly on stage, it works. If it is fast on a slide, it is a slide.'),
+  // needs Gigi's release
   L18: say('Gigi', "Write 'not yet' on the card. 'Not yet' is a promise you can keep."),
   L19: say('Avó Lurdes', '{agents} robots said hello on my lunch channel. Nobody said hello to me.'),
   L20: say('Avó Lurdes', 'My letters to Venezuela took three weeks. You are crying about minutes?'),
@@ -124,13 +126,14 @@ export const LINES = {
   'cap.racoodni': cap('Racoodni sits on the window ledge with your spare antenna. No raccoons on Madeira.'),
   'cap.cat': cap('The cat lies on the router. A packet says hello to the cat.'),
   'cap.walk': cap('Racoodni takes the {band24} box for a walk. Gate result: unchanged.'),
-  'cap.pablo': cap('Next door Pablo counts the pings out loud. Nobody asked him to.'),
+  'cap.pong': cap('Next door a ping-pong ball answers every ping. Pong. Pong. Nobody asked it to.'),
 
   // Room gags while the files crawl (feel.data.ts banter says when).
   'wait.menu.1': say('BitBlitBoi', 'Every byte arrives, in order, on time. Just very far apart. Like trams at night.'),
   'wait.menu.2': say('BrainOrb', 'LGTM wants to speed it up with more agents. I said no. He spawned one to argue.'),
   'wait.menu.3': say('Shadrach', 'My first modem screamed while it worked. This one suffers in silence. Respect.'),
   'wait.menu.4': say('Franchovy', 'The bread is in the oven. The menu is still in the air. The bread is winning.'),
+  // needs Gigi's release
   'wait.deck.0': say('Gigi', 'Slow and true beats fast and made up. Somebody put that on a mug.'),
   'wait.deck.1': say('LGTM', 'Proposal: we compress the deck. BitBlitBoi says it is already compressed. And sad.'),
   'wait.deck.2': say('BitBlitBoi', 'Past the rekey, past the standup, still crawling. Nobody breathe on the antenna.'),

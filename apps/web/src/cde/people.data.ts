@@ -19,7 +19,7 @@ export const UNKNOWN_CONSENT = 'not recorded in CLAUDE.md';
 /** Known characters by id (roster ids equal the file names in assets/models/roster/). */
 export const PEOPLE: Readonly<Record<string, PersonFact>> = {
   secrab: { name: 'SECrab', consent: ROSTER },
-  gigi: { name: 'Gigi', consent: ROSTER },
+  gigi: { name: 'Gigi', consent: 'Original Riga excerpts only. No cloned voice or new lines.' },
   flx600: { name: 'FLX600', consent: ROSTER },
   franchovy: { name: 'Franchovy', consent: ROSTER },
   brainorb: { name: 'BrainOrb', consent: ROSTER },

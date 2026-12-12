@@ -47,6 +47,8 @@ export const LOGBOOK = {
   demoDay: 'P calls the taxi there. E at the spot.',
   /** The world has no place for the current Demo Day. */
   noVenue: 'No venue in this world. Settings · Cheats.',
+  /** The same in a build without Cheats (buildFlags.ts): no pointer at a missing section. */
+  noVenueNoCheats: 'No venue in this world.',
   /** "New game": the save is moved into a backup (BACKUPS_KEPT in saves.data.ts), not deleted. */
   newGame: {
     name: 'New game',

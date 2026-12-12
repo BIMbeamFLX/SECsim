@@ -17,9 +17,11 @@
  */
 import { readStored, type StorageLike, writeStored } from '../collectibles/store';
 import { STORY } from '../objectives/data';
+import { readW1 } from '../week1/flags';
 import {
   cheatFinishQuest,
   cheatJumpToWeek,
+  cheatTo,
   cursor,
   EMPTY_LOG,
   finishStep,
@@ -27,7 +29,7 @@ import {
   week,
   weeksDone,
 } from './log';
-import { migrate, parseCounter } from './migrate';
+import { migrate, parseCounter, upgradeChain } from './migrate';
 import { BACKUP_KEY, BACKUPS_KEPT, COUNTER_KEY, PROGRESS_KEYS, QUESTS_KEY } from './saves.data';
 import type { Cursor, Ending, QuestState } from './types';
 
@@ -169,8 +171,12 @@ export interface QuestStore {
   cheatFinishQuest(): void;
   /** Cheat: end every open main step of the weeks before `n` as heard. */
   cheatJumpToWeek(n: number): void;
+  /** Cheat: end every main step before `stepId` as heard; false if nothing changed. */
+  cheatTo(stepId: string): boolean;
   /** Objective id the director resumes from, 'done' past its steps, null without a save. */
   resumeId(): string | null;
+  /** Bring a log of the Monday-only chain to the week 1 calendar; true if it changed. */
+  upgradeChain(): boolean;
   /** Move the save into a backup, start over and reload; false if the backup failed. */
   newGame(): boolean;
 }
@@ -262,9 +268,13 @@ export function createQuestStore(
     if (ahead) commit(merge(state, ahead));
     else mirror();
   } else {
+    // A chain 2 save at the table was still on Monday. Never mark the heist as played.
+    const chain = readW1(storage).chain;
+    const id = readStored(STORY.storageKey, storage)?.trim() ?? null;
     const migrated = migrate(
-      readStored(STORY.storageKey, storage),
+      chain === 2 && id === 'play-match' ? 'to-lido' : id,
       parseCounter(readStored(COUNTER_KEY, storage)),
+      chain < 2,
     );
     pristine = migrated === null;
     // Junk is replaced even when nothing migrates, so it is backed up only once.
@@ -299,11 +309,13 @@ export function createQuestStore(
     cheatJumpToWeek(n: number): void {
       apply(cheatJumpToWeek(state, n));
     },
+    cheatTo: (stepId) => apply(cheatTo(state, stepId)),
     resumeId(): string | null {
       if (pristine && state.finished.length === 0) return null;
       const at = cursor(state);
       return at?.director ? at.step : RESUME_DONE;
     },
+    upgradeChain: () => apply(upgradeChain(state)),
     newGame(): boolean {
       const keys: Record<string, string> = {};
       for (const key of PROGRESS_KEYS) {

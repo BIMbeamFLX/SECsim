@@ -8,7 +8,7 @@
  *   current view then, so views rarely need it themselves.
  * - Local (`pnpm cde`, index.writable true): `submit` POSTs the change, the server writes the
  *   working tree, the index is reloaded. A refused change throws with the server's message.
- * - Hosted (dist/cde, writable false): `submit` queues the change in localStorage and applies
+ * - Hosted (.cde-preview/cde, writable false): `submit` queues the change in localStorage and applies
  *   it to the in-memory index (board items, lore strings; doc texts via `fileText`). The
  *   header offers Export (cde-changes.json for `node scripts/cde.ts apply`) and Clear.
  * - A string change carries `base`, the LoreFile.hash of the index it was made on; `submit`
@@ -30,8 +30,11 @@ export type {
 /** URL prefix of the game's files: the dev server serves them at '/', the build sits in cde/. */
 export const GAME: string = import.meta.env.DEV ? '/' : '../';
 
+// Keep the original hosted editor keys. Some preview builds wrote a separate namespace.
 const PENDING_KEY = 'secsim.cde.pending.v1';
 const AUTHOR_KEY = 'secsim.cde.author.v1';
+const PREVIEW_PENDING = 'cde.secsim-editor.pending.v1';
+const PREVIEW_AUTHOR = 'cde.secsim-editor.author.v1';
 
 let index: CdeIndex | null = null;
 const listeners = new Set<() => void>();
@@ -57,7 +60,7 @@ function writeStore(key: string, value: string | null): void {
 
 function readQueue(): Change[] {
   try {
-    const parsed: unknown = JSON.parse(readStore(PENDING_KEY) ?? '[]');
+    const parsed: unknown = JSON.parse(readStore(PENDING_KEY) ?? readStore(PREVIEW_PENDING) ?? '[]');
     return Array.isArray(parsed) ? (parsed as Change[]) : [];
   } catch {
     return [];
@@ -200,6 +203,7 @@ export function exportPending(): void {
 /** Drop the queue and reload the index without it. */
 export function clearPending(): void {
   queue = [];
+  writeStore(PREVIEW_PENDING, null);
   writeStore(PENDING_KEY, null);
   loadIndex().catch((error: unknown) => console.error('cde: reload failed', error));
 }
@@ -224,7 +228,7 @@ export async function textHash(text: string): Promise<string> {
 /** 'user:<name>' for board items; asks once per browser, 'user:anon' when refused. */
 export function author(): string {
   const clean = (name: string) => name.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
-  const stored = clean(readStore(AUTHOR_KEY) ?? '');
+  const stored = clean(readStore(AUTHOR_KEY) ?? readStore(PREVIEW_AUTHOR) ?? '');
   if (stored) return `user:${stored}`;
   if (sessionAuthor) return sessionAuthor;
   const asked = clean(window.prompt('Your name for board items (a-z, 0-9, -), e.g. felix') ?? '');

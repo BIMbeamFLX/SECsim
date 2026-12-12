@@ -224,3 +224,25 @@ describe('buildStory', () => {
     expect(story.voice.stale).toEqual([]);
   });
 });
+
+it('follows the live demo from Sunday to Friday and resolves the original kick-off recordings', async () => {
+  const { game, index } = fixture([], []);
+  const objectives = await import('../src/objectives/data');
+  const talks = await import('../src/cde/talks');
+  const { VOICE_CLIPS } = await import('../src/talks/voice.data');
+  const { WEEK1_QUESTS } = await import('../src/quests/week1.data');
+  const voice = Object.values(VOICE_CLIPS).flatMap(clip => clip.files.map(({ path }) => ({
+    path, hash: path.split('/').at(-1)!.split('.')[0], speaker: clip.speaker, bytes: 1,
+  })));
+  const story = await buildStory({ ...game, objectives, talks },
+    { ...index, media: { ...index.media, voice } }, PEOPLE);
+  const expected = WEEK1_QUESTS.flatMap(q => q.steps.map(id => [q.day, 'obj:' + id]));
+  expect(story.units.filter(u => u.ref.startsWith('obj:') && u.ref !== 'obj:free-time')
+    .map(u => [u.group, u.ref])).toEqual(expected);
+  const kickoff = story.byRef.get('talk:kickoff')!;
+  expect(kickoff.file).toMatch(/gigi\.data\.ts$/);
+  expect(new Set(kickoff.lines.flatMap(l => l.voice ? [l.voice.path] : [])).size)
+    .toBe(Object.keys(VOICE_CLIPS).length);
+  expect(story.voice.stale).toHaveLength(0);
+  expect(story.byRef.get('obj:demo-w1')!.lines.some(l => l.text.includes('Demo 4 of 21'))).toBe(true);
+});

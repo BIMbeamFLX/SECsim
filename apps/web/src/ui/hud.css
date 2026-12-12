@@ -75,13 +75,32 @@
   transform: translateX(-50%);
 }
 
+/* Keep the world centre clear. The task stays put while dialogue grows above it. */
 .hud-bottom {
-  bottom: 84px;
-  left: 50%;
-  align-items: center;
-  /* Leaves the tech stack card (bottom left) free on a wide screen. */
-  width: clamp(300px, calc(100vw - 780px), 720px);
-  transform: translateX(-50%);
+  right: var(--ui-edge);
+  bottom: var(--ui-edge);
+  align-items: stretch;
+  width: clamp(330px, 34vw, 460px);
+  z-index: 2;
+}
+
+.hud-bottom > .hud-goal {
+  order: 3;
+  min-height: 62px;
+  border-left: 3px solid var(--ui-orange);
+  background: rgb(15 19 25 / 94%);
+}
+
+.hud-bottom > .hud-say {
+  position: relative;
+  text-align: left;
+  background: rgb(15 19 25 / 94%);
+}
+
+.hud-bottom > .hud-prompt {
+  order: 2;
+  justify-content: flex-start;
+  background: rgb(15 19 25 / 94%);
 }
 
 .hud-goal[hidden],
@@ -296,37 +315,43 @@
   font-size: var(--ui-fs-s);
 }
 
-/* Map attribution: small, always on the play screen (ODbL); opens the full credits. */
+/* The info button opens map attribution and all credits in one click. */
 .hud-attrib {
-  position: absolute;
-  right: 6px;
-  bottom: 2px;
-  padding: 10px;
-  border: 0;
-  border-radius: var(--ui-radius-s);
-  background: none;
-  color: var(--ui-text);
-  font: inherit;
-  font-size: var(--ui-fs-xs);
-  text-shadow:
-    0 0 3px var(--ui-ink),
-    0 1px 2px var(--ui-ink),
-    0 0 8px var(--ui-ink);
-  opacity: 0.9;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--ui-touch);
+  height: var(--ui-touch);
+  padding: 0;
+  font-size: 21px;
   cursor: pointer;
   pointer-events: auto;
 }
 
 .hud-attrib:hover,
 .hud-attrib:focus-visible {
-  text-decoration: underline;
-  opacity: 1;
-  outline: none;
+  border-color: var(--ui-orange);
+  color: var(--ui-orange);
 }
 
-@media (width <= 1080px) {
+/*
+ * Below about 1390 px the centred top slot would cover the feed column of the top left slot
+ * (First Light's Bay channel). While the coach shows, the slot starts right of that column
+ * and below its two chips (goal and channel), which may run wider than the column.
+ */
+@media (720px < width < 1400px) {
+  .hud-top:has(> .howto-coach:not([hidden])) {
+    top: max(15%, 150px);
+    left: calc(var(--ui-edge) + min(420px, 42vw) + var(--ui-gap));
+    width: min(520px, calc(100vw - 2 * var(--ui-edge) - min(420px, 42vw) - var(--ui-gap)));
+    transform: none;
+  }
+}
+
+@media (width <= 720px) {
   .hud-bottom {
-    width: min(720px, 92vw);
+    width: min(360px, calc(100vw - 2 * var(--ui-edge)));
+    bottom: 76px;
   }
 }
 
@@ -336,6 +361,6 @@
   }
 
   .hud-top-left {
-    max-width: calc(100vw - 2 * var(--ui-edge) - var(--ui-touch) - var(--ui-gap));
+    max-width: calc(100vw - 2 * var(--ui-edge) - 2 * var(--ui-touch) - 2 * var(--ui-gap));
   }
 }

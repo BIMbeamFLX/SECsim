@@ -28,6 +28,9 @@ function isPending(file: string, s: LoreString): boolean {
 
 /** Lore text that turns into a textarea on click; Ctrl+Enter or blur saves, Esc cancels. */
 export function editable(file: string, s: LoreString): HTMLElement {
+  if (/\/talks\/(gigi|voice)\.data\.ts$/.test(file)) {
+    return h('span', { text: s.text, title: 'Locked recording or generated voice data' });
+  }
   const root = h('span', { class: 'cde-edit-wrap' });
   let failedText: string | null = null;
 

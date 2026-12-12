@@ -72,6 +72,8 @@ export interface ViewModel {
   panel: PanelId | null;
   confirm: ConfirmModel | null;
   lines: Line[];
+  /** The last line is the opening's instruction, pinned while the opening drips in. */
+  pinned?: boolean;
   toast: Line | null;
   clock: string;
   reveal: boolean;
@@ -147,9 +149,21 @@ function act(action: Action): string {
 }
 
 function bubble(line: Line): string {
+  return bubbleWith(line, '');
+}
+
+/** A line's bubble, `attrs` added to its element. */
+function bubbleWith(line: Line, attrs: string): string {
   const who = line.speaker ? `<b class="li-who">${esc(line.speaker)}</b>` : '';
   const kind = line.speaker ? 'li-bubble' : 'li-caption';
-  return `<div class="${kind}">${who}<span>${esc(line.text)}</span></div>`;
+  return `<div class="${kind}"${attrs}>${who}<span>${esc(line.text)}</span></div>`;
+}
+
+/** The room's lines; above a pinned instruction the newest line stays on a one-line window. */
+export function roomLines(m: Pick<ViewModel, 'lines' | 'pinned' | 'confirm'>): string {
+  if (m.confirm) return '';
+  const keep = m.pinned ? m.lines.length - 2 : -1;
+  return m.lines.map((line, i) => bubbleWith(line, i === keep ? ' data-keep="1"' : '')).join('');
 }
 
 function button(label: string, attrs: string, extra = ''): string {
@@ -289,6 +303,7 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
     const printed = KEYS[note.printed].print;
     return (
       `<div class="li-note"><b>${esc(note.label)}</b><p>"${esc(note.text)}"</p>` +
+      // needs Gigi's release
       '<p class="li-sign">Signed: Captain</p>' +
       row('Pattern printed on it:', printSvg(m.icons, printed, 24)) +
       (gone || s.solved.key
@@ -338,6 +353,7 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
           `<h3>Cork board</h3><div class="li-notes">${(['m', 'b', 'c', 'd'] as const)
             .map((id) => noteCard(id, m))
             .join('')}</div>` +
+          // needs Gigi's release
           `<div class="li-note li-running"><b>Running order</b><p>Demo Day Friday at two. ` +
           'Bring adapters.</p><div class="li-row"><span>The captain\'s card:</span>' +
           `${printSvg(m.icons, KEYS.captain.print, 24)}</div></div>`;
@@ -464,8 +480,7 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       `title="${esc(label)}">${wallSvg(m.wall, wallModel(m))}</div>` +
       iconButton('left', 'data-turn="-1" aria-label="Turn left"', 'li-turn li-left') +
       iconButton('right', 'data-turn="1" aria-label="Turn right"', 'li-turn li-right') +
-      `<div class="li-lines" data-room="1" ${LIVE}>` +
-      `${m.confirm ? '' : m.lines.map(bubble).join('')}</div>` +
+      `<div class="li-lines" data-room="1" ${LIVE}>${roomLines(m)}</div>` +
       (m.toast ? `<div class="li-toast">${bubble(m.toast)}</div>` : '') +
       `<div class="li-bottom">${inventory(m)}<div class="li-help">` +
       button('? Hint', 'data-help="hint"') +

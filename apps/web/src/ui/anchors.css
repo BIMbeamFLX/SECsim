@@ -1,0 +1,96 @@
+/* Screen anchors (ui/anchors.ts): 2D tags over world points, above the canvas, under menus. */
+.anchor-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.anchor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform, opacity;
+}
+
+.anchor[hidden] {
+  display: none;
+}
+
+/* Stands on its point: the body's bottom middle is the anchor. */
+.anchor-body {
+  transform: translate(-50%, -100%);
+  white-space: nowrap;
+}
+
+.anchor-arrow {
+  display: none;
+}
+
+/* Pinned to the screen edge: centred, with an arrow towards the point. */
+.anchor.is-edge .anchor-body {
+  transform: translate(-50%, -50%);
+}
+
+.anchor.is-edge .anchor-arrow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  width: 0;
+  height: 0;
+  border-top: 7px solid transparent;
+  border-bottom: 7px solid transparent;
+  border-left: 11px solid var(--ui-orange);
+  transform: rotate(var(--anchor-angle, 0rad)) translate(var(--anchor-reach, 64px), -50%);
+  transform-origin: 0 0;
+}
+
+/* The goal plate: the ship's wheel and the goal's name, an orange line under it. */
+.anchor-goal .anchor-body {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 6px;
+  padding: 4px 12px 3px 8px;
+  border-bottom: 3px solid var(--ui-orange);
+  border-radius: 9px;
+  background: rgb(8 14 24 / 82%);
+  color: #fff;
+  font-family: var(--ui-font);
+  font-size: var(--ui-fs-m);
+  font-weight: 600;
+}
+
+.anchor-goal .anchor-body .ui-icon {
+  color: var(--ui-orange);
+}
+
+/* The NPC speech bubble: white, dark words, a tail down to the speaker. */
+.anchor-say .anchor-body {
+  position: relative;
+  max-width: min(280px, 60vw);
+  margin-bottom: 12px;
+  padding: 6px 12px;
+  border-radius: 10px;
+  background: rgb(255 255 255 / 94%);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 35%);
+  color: #101820;
+  font-family: var(--ui-font);
+  font-size: var(--ui-fs-m);
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: normal;
+  text-align: center;
+}
+
+.anchor-say:not(.is-edge) .anchor-body::after {
+  position: absolute;
+  bottom: -8px;
+  left: 50%;
+  border-top: 8px solid rgb(255 255 255 / 94%);
+  border-right: 7px solid transparent;
+  border-left: 7px solid transparent;
+  content: '';
+  transform: translateX(-50%);
+}

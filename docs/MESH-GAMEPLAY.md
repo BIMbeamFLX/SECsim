@@ -1,5 +1,7 @@
 # Mesh gameplay
 
+![The First Light radio network spanning the bay in the development build](img/readme/mesh.jpg)
+
 Status: merged design, round 14, 2026-11-26. The first playable slice "First Light" is built in
 `apps/web/src/mesh/` on branch `r14/mesh` (from `feat/walkable-bay` at `b690179`). Sections 1
 to 14 are the design; section 15 says what was built and where it differs; section 16 is the
@@ -613,9 +615,9 @@ Played start to finish in headless Chrome; shots and numbers are in the round re
   `mesh-puzzles.test.ts` (the last one runs on `public/world` and is skipped without it).
 - Keys: `E` take at a crate, `Q` hold to aim and release to plant, `Esc` cancel, `R` mast
   section or turn, `X` hold 1 s pick up, `B` gm, `Tab` survey card. On foot only.
-- Debug: `window.__secsim.mesh`: `start()`, `plant(x, z, sections?, flipped?)`,
-  `plantAt(perchId)`, `pickUp(id)`, `turn(id)`, `send(from?)`, `why(x, z, sections?)`,
-  `card(open?)`, `numbers(on?)`, `state()`, `reset()`.
+- Debug (dev build or `VITE_CHEATS=1` only, `src/debug.ts`): `window.__secsim.mesh`: `start()`,
+  `plant(x, z, sections?, flipped?)`, `plantAt(perchId)`, `pickUp(id)`, `turn(id)`,
+  `send(from?)`, `why(x, z, sections?)`, `card(open?)`, `numbers(on?)`, `state()`, `reset()`.
 - `?mesh=0`: `createMesh` returns a constant no-op object before it creates anything: no
   scene object, no listener, no DOM node.
 
@@ -723,8 +725,9 @@ Felix (2026-11-26): "I don't understand the antenna game. We must explain all ga
   chip points there, the crate beacon glows), E, stand under the cowork roof, hold Q 1.2 s,
   release ("On air!"), a deliberate failure in the street behind the cowork
   (`FIRST_LIGHT.probes.tourFail`, 24 m north of the crate: with the roof node up a stake there
-  and 3 m around hears nothing), hold X to pick it up, then the goal. Gigi or BitBlitBoi says
-  one line per step in the coach panel (top centre). K skips at any step; the step survives a
+  and 3 m around hears nothing), hold X to pick it up, then the goal. BitBlitBoi says one line
+  per step in the coach panel (top centre); the guide was Gigi's until 2026-12-10, moved so no
+  invented coaching sits in his mouth. K skips at any step; the step survives a
   reload (`secsim.mesh.tour.v1`); the menu's Games tab starts it again.
 - **The chip's next line** (`nextStepText` in `mesh/hud.ts`) now says what to do at every
   moment: walk to the crate, press E, carry it under a roof and hold Q, orange / yellow / red

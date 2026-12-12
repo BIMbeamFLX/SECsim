@@ -28,7 +28,8 @@ import { HOWTO_UI } from '../src/ui/howto.data';
 
 /** The log of a save whose cursor stands at the Demo Day of this week. */
 function demoDay(n: number): QuestState {
-  const state = migrate('free-time', n - 1);
+  // Week 1's Demo Day is a step of the story; the others follow its end.
+  const state = n === 1 ? migrate('demo-w1', 0) : migrate('free-time', n - 1);
   if (!state) throw new Error(`no log for week ${n}`);
   return state;
 }
@@ -144,7 +145,8 @@ describe('the goal chip after the week 1 lock-in', () => {
       "meshHeld = firstLightHeld(story.passed('lock-in'), meshWeek, mesh.started);",
     );
     expect(game).toContain('const meshWeek = questStore.week();');
-    expect(game).toContain('objective: (meshHeld ? null : mesh.objective()) ??');
+    expect(game).toContain('objective: withDay(');
+    expect(game).toContain('(meshHeld ? null : mesh.objective()) ??');
     expect(game).toContain('(meshHeld ? null : mesh.prompt())');
     expect(game).toContain('antennas: !meshHeld');
     expect(game).toContain("!gameOpen('benchDay', questStore.week(), bench.started)");

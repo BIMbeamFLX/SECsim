@@ -91,6 +91,14 @@
   opacity: 0.75;
 }
 
+/* The welcome match's rule and promise: a few short lines under the score, clear of the sound
+   button top right on a phone (about 140 px wide). */
+.pp-rules-welcome {
+  max-width: min(24em, calc(100vw - 190px));
+  line-height: 1.35;
+  opacity: 0.9;
+}
+
 .pp-subtitle {
   position: absolute;
   left: 50%;
@@ -240,8 +248,11 @@
   }
 }
 
-/* A fresh reward card moves up so it does not cover the match subtitles. */
+/* A fresh reward card moves up and right, clear of the match subtitles and the scoreboard top
+   left; it sits under the sound button. */
 .pp-open > .cl-card {
-  top: 70px;
+  top: 64px;
+  right: var(--ui-edge);
   bottom: auto;
+  left: auto;
 }

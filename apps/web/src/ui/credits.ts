@@ -14,6 +14,10 @@ export interface CreditAsset {
   /** Where to listen to and support the artist (music). */
   support_url?: string;
   support_label?: string;
+  /** The release a track comes from (music). */
+  album?: string;
+  /** Number of tracks of that release (music): one track makes it a single. */
+  album_tracks?: number;
 }
 
 /** One map data source of credits.json. */
@@ -51,6 +55,8 @@ export interface CreditLine {
 /** A headed group of credit lines. */
 export interface CreditSection {
   heading: string;
+  /** A note under the heading that holds for every line. */
+  intro?: string;
   lines: CreditLine[];
 }
 
@@ -69,7 +75,9 @@ export interface TextPart {
 
 const HEADINGS = {
   music: 'Music',
+  soundtrack: 'Soundtrack: WEB5 FM',
   data: 'Map data',
+  texts: 'Texts',
   attribution: 'Models with attribution (CC BY 4.0), modified',
   icons: 'Icons',
   fonts: 'Fonts',
@@ -77,12 +85,35 @@ const HEADINGS = {
   other: 'Other',
 } as const;
 
+/** What holds for every soundtrack track on the scooter radio. */
+export const SOUNDTRACK_NOTE =
+  'Every track streams from Wavlake through its OP3 play counter, so each play counts for the ' +
+  'artist. A local copy plays only when the stream fails.';
+
 function httpUrl(value: unknown): string | null {
   return typeof value === 'string' && /^https?:\/\//.test(value) ? value : null;
 }
 
 function text(value: unknown): string {
   return typeof value === 'string' ? value : '';
+}
+
+/** A name without case, spaces and punctuation ("Who's Garden?" equals "Who's Garden"). */
+function plainName(value: string): string {
+  return value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+/**
+ * Where a soundtrack track comes from: a one-track release named like its track is "A single",
+ * another one-track release "the single", a longer one "the album". Without the release's
+ * number of tracks (an older credits.json) only the names decide.
+ */
+export function releaseNote(asset: Pick<CreditAsset, 'title' | 'album' | 'album_tracks'>): string {
+  const album = text(asset.album);
+  const alike = album === '' || plainName(album) === plainName(text(asset.title));
+  const tracks = typeof asset.album_tracks === 'number' ? asset.album_tracks : null;
+  if (alike && (tracks === null || tracks === 1)) return 'A single';
+  return tracks === 1 ? `From the single ${album}` : `From the album ${album}`;
 }
 
 /** Check the shape of credits.json; null if it is not a credits document. */
@@ -95,7 +126,10 @@ export function parseCredits(value: unknown): CreditsFile | null {
   return doc as unknown as CreditsFile;
 }
 
-/** Group the credits: map data, attribution-required assets, icons, fonts, the rest, CC0. */
+/**
+ * Group the credits: the theme, the soundtrack (the other music, one short line per track), map
+ * data, texts, assets with attribution, icons, fonts, the rest, CC0.
+ */
 export function creditSections(file: CreditsFile): CreditSection[] {
   const data = file.data.map(
     (entry): CreditLine => ({
@@ -109,7 +143,10 @@ export function creditSections(file: CreditsFile): CreditSection[] {
     }),
   );
   const music: CreditLine[] = [];
-  const groups: Record<'attribution' | 'icons' | 'fonts' | 'cc0' | 'other', CreditLine[]> = {
+  const soundtrack: CreditLine[] = [];
+  type Group = 'texts' | 'attribution' | 'icons' | 'fonts' | 'cc0' | 'other';
+  const groups: Record<Group, CreditLine[]> = {
+    texts: [],
     attribution: [],
     icons: [],
     fonts: [],
@@ -120,20 +157,27 @@ export function creditSections(file: CreditsFile): CreditSection[] {
     const license = text(asset.license);
     if (asset.kind === 'music') {
       const url = httpUrl(asset.support_url);
-      music.push({
+      const theme = music.length === 0;
+      const note = theme
+        ? [text(asset.used_as), text(asset.changes)].filter((part) => part !== '').join('. ')
+        : releaseNote(asset);
+      (theme ? music : soundtrack).push({
         title: text(asset.title),
         titleUrl: httpUrl(asset.source),
         author: text(asset.author),
         authorUrl: httpUrl(asset.author_url),
         license,
         licenseUrl: httpUrl(asset.license_url),
-        note: [text(asset.used_as), text(asset.changes)].filter((part) => part !== '').join('. '),
+        note,
         support: url ? { label: text(asset.support_label) || url, url } : null,
       });
       continue;
     }
-    const group =
-      asset.kind === 'icons'
+    // A text a talk adapts (CC BY-SA) is no model: it gets its own heading.
+    const group: Group =
+      asset.kind === 'text'
+        ? 'texts'
+        : asset.kind === 'icons'
         ? 'icons'
         : asset.kind === 'font'
           ? 'fonts'
@@ -154,7 +198,9 @@ export function creditSections(file: CreditsFile): CreditSection[] {
   }
   return [
     { heading: HEADINGS.music, lines: music },
+    { heading: HEADINGS.soundtrack, intro: SOUNDTRACK_NOTE, lines: soundtrack },
     { heading: HEADINGS.data, lines: data },
+    { heading: HEADINGS.texts, lines: groups.texts },
     { heading: HEADINGS.attribution, lines: groups.attribution },
     { heading: HEADINGS.icons, lines: groups.icons },
     { heading: HEADINGS.fonts, lines: groups.fonts },
@@ -200,6 +246,13 @@ function renderSections(sections: readonly CreditSection[]): HTMLElement[] {
   return sections.flatMap((section) => {
     const heading = document.createElement('h3');
     heading.textContent = section.heading;
+    const intro: HTMLElement[] = [];
+    if (section.intro) {
+      const note = document.createElement('p');
+      note.className = 'credits-note';
+      note.textContent = section.intro;
+      intro.push(note);
+    }
     const list = document.createElement('ul');
     list.className = 'credits-list';
     for (const line of section.lines) {
@@ -220,7 +273,7 @@ function renderSections(sections: readonly CreditSection[]): HTMLElement[] {
       }
       list.append(item);
     }
-    return [heading, list];
+    return [heading, ...intro, list];
   });
 }
 

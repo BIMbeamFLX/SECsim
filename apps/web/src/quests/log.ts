@@ -18,9 +18,11 @@ const LAST_WEEK = 6;
 /** Step ids the story director runs. */
 const DIRECTOR_STEPS: ReadonlySet<string> = new Set(OBJECTIVES.map((def) => def.id));
 
-/** True for the main quest that ends its week. */
+/** True for the main quest that ends its week: the show of week 1, a phone game after it. */
 export function isDemoDay(quest: QuestDef): boolean {
-  return quest.kind === 'main' && quest.day === 'friday';
+  return (
+    quest.kind === 'main' && (quest.endsOn.kind === 'show' || quest.endsOn.kind === 'phone-game')
+  );
 }
 
 /** True if every step of the quest has ended. */
@@ -96,14 +98,17 @@ function findCursor(state: QuestState, quests: readonly QuestDef[]): Cursor | nu
   return null;
 }
 
-/** Demo Days finished, counted from week 1 without a gap (doors, talks, the city's chapter). */
+/**
+ * Weeks done, counted from week 1 without a gap (doors, talks, the city's chapter): a week counts
+ * once every main quest of it is finished, so week 1 holds until Friday night's end card.
+ */
 export function weeksDone(state: QuestState, quests: readonly QuestDef[] = QUESTS): number {
   const kept = derived(state, quests);
   if (kept && kept.weeksDone !== undefined) return kept.weeksDone;
   let done = 0;
   while (done < LAST_WEEK) {
-    const demo = quests.find((quest) => isDemoDay(quest) && quest.week === done + 1);
-    if (!demo || !questFinished(state, demo)) break;
+    const main = quests.filter((quest) => quest.kind === 'main' && quest.week === done + 1);
+    if (main.length === 0 || !main.every((quest) => questFinished(state, quest))) break;
     done += 1;
   }
   if (kept) kept.weeksDone = done;
@@ -167,6 +172,27 @@ export function cheatJumpToWeek(
     if (isDemoDay(quest)) weeks.push(quest.week);
   }
   return append(state, steps, 'heard', weeks);
+}
+
+/**
+ * Cheat (?step=, story.jump): every main step before `stepId` in cursor order becomes heard, and
+ * a Demo Day it passes marks its week, as cheatFinishQuest does. Only forward: a step that is
+ * finished, unknown or never the cursor on the way changes nothing.
+ */
+export function cheatTo(
+  state: QuestState,
+  stepId: string,
+  quests: readonly QuestDef[] = QUESTS,
+): QuestState {
+  if (state.finished.includes(stepId)) return state;
+  let next = state;
+  for (;;) {
+    const at = cursor(next, quests);
+    if (!at) return state;
+    if (at.step === stepId) return next;
+    const last = openSteps(next, at.quest).length === 1;
+    next = append(next, [at.step], 'heard', last && isDemoDay(at.quest) ? [at.quest.week] : []);
+  }
 }
 
 /** True if the quest that gives this reward ended heard (a cheat, a skip), not played. */

@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import type { StorageLike } from '../src/collectibles/store';
 import { NPCS } from '../src/npc/data';
 import { createFlx, FLX_MUTED_KEY, FLX_SAVE_KEY, flxMutedBySearch } from '../src/npc/flx';
-import { FLX, FLX_COHORT } from '../src/npc/flx.data';
+import { FLX, FLX_COHORT, FLX_PLAYER } from '../src/npc/flx.data';
 import { createRng } from '../src/util/random';
+import { RELEASES_MD, releasedLines } from './releases';
+
+/** Pablo's replies to FLX600, word for word as he released them (docs/RELEASES.md). */
+const PABLO_REPLIES = releasedLines(RELEASES_MD, 'YOUR REPLIES TO FLX600');
 
 function memoryStorage(seed: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
   const data: Record<string, string> = { ...seed };
@@ -51,12 +55,27 @@ describe('FLX600 data', () => {
     expect(now.length).toBeGreaterThanOrEqual(6);
   });
 
-  it("keeps Gigi's denial a single gag: only the fallback says it, capped per session", () => {
+  it('gives Gigi no fallback line and no denial (his release; the airport premise is gone)', () => {
     const denial = /never seen this man|don't know him|not together/i;
     for (const quip of ALL) {
       expect(denial.test(quip.reaction?.text ?? ''), quip.id).toBe(false);
     }
-    expect(FLX.reactions.filter((item) => denial.test(item.text))).toHaveLength(1);
+    expect(FLX.reactions.filter((item) => denial.test(item.text))).toEqual([]);
+    expect(FLX.reactions.map((item) => item.by)).not.toContain('Gigi');
+  });
+
+  it('never makes Pablo the joke; he answers only with his released lines', () => {
+    // His six replies to FLX600 as the list he released has them (Pablo, 2026-12-10).
+    expect(PABLO_REPLIES).toHaveLength(6);
+    const his: string[] = [];
+    for (const quip of ALL) {
+      expect(/pablo/i.test(text(quip)), quip.id).toBe(false);
+      if (quip.reaction?.by !== 'Pablo') continue;
+      expect(PABLO_REPLIES, quip.id).toContain(quip.reaction.text);
+      his.push(quip.reaction.text);
+    }
+    expect(his.sort()).toEqual([...PABLO_REPLIES].sort());
+    for (const item of FLX.reactions) expect(item.by, item.text).not.toBe('Pablo');
   });
 
   it('gives the courtyard lines answers from who stands there', () => {
@@ -77,11 +96,17 @@ describe('FLX600 data', () => {
     }
     for (const item of FLX.reactions) expect(item.text.length).toBeLessThanOrEqual(100);
     for (const line of Object.values(FLX.mute)) expect(line.length).toBeLessThanOrEqual(100);
+    // His radio lines: the filled line with the track also reads within the off air
+    // (radio.test.ts).
+    for (const item of FLX.radio) expect(item.text.length, item.text).toBeLessThanOrEqual(100);
   });
 
   it('follows the house terms', () => {
     for (const quip of ALL) {
       expect(/blockchain|crypto|NIP-?\d|BOLT ?\d|\[/i.test(text(quip)), quip.id).toBe(false);
+    }
+    for (const item of FLX.radio) {
+      expect(/blockchain|crypto|NIP-?\d|BOLT ?\d|\[/i.test(item.text), item.text).toBe(false);
     }
   });
 
@@ -89,6 +114,7 @@ describe('FLX600 data', () => {
     const secrets = /submarine|\brudi\b|ransom|balloon|china|chinese|parcel|firmware|key from/i;
     for (const quip of ALL) expect(secrets.test(text(quip)), quip.id).toBe(false);
     for (const item of FLX.reactions) expect(secrets.test(item.text)).toBe(false);
+    for (const item of FLX.radio) expect(secrets.test(item.text), item.text).toBe(false);
     // Spoiler quips stay out of the client bundle until their system exists.
     expect(ALL.some((q) => 'spoiler' in q && q.spoiler)).toBe(false);
   });
@@ -113,10 +139,17 @@ describe('FLX600 data', () => {
     expect(deny.test('a skill and a stack trace')).toBe(false);
     for (const quip of ALL) expect(deny.test(text(quip)), `${quip.id}: ${text(quip)}`).toBe(false);
     for (const item of FLX.reactions) expect(deny.test(item.text), item.text).toBe(false);
+    for (const item of FLX.radio) expect(deny.test(item.text), item.text).toBe(false);
   });
 
   it('names only known reactors, and every Gigi reaction waits for his release', () => {
-    const known = new Set([...NPCS.map((npc) => npc.name), 'LGTM', 'Jin', 'Avó Lurdes']);
+    const known = new Set([
+      ...NPCS.map((npc) => npc.name),
+      'LGTM',
+      'Jin',
+      'Avó Lurdes',
+      FLX_PLAYER,
+    ]);
     for (const quip of ALL) {
       if (!quip.reaction) continue;
       expect(known.has(quip.reaction.by), `${quip.id}: ${quip.reaction.by}`).toBe(true);
@@ -238,6 +271,23 @@ describe('FLX600 timing', () => {
     flx.update(0.4);
     expect(log).toEqual(['a', 'b']);
   });
+
+  it('holds a waiting line while a story beat or the menu owns the screen', () => {
+    // The welcome match: his after-match line waits out Pablo's beat instead of covering it.
+    let free = true;
+    const flx = voice({ canSpeak: () => free });
+    const log: string[] = [];
+    flx.later(FLX.timing.delayS, () => log.push('line'));
+    free = false;
+    flx.update(30);
+    expect(log, 'a 30 s beat: still waiting').toEqual([]);
+    expect(flx.debug.state().clockS, 'cooldowns still count').toBe(FLX.timing.quietStartS + 30);
+    free = true;
+    flx.update(FLX.timing.delayS / 2);
+    expect(log, 'the delay starts after the beat').toEqual([]);
+    flx.update(FLX.timing.delayS);
+    expect(log).toEqual(['line']);
+  });
 });
 
 describe('FLX600 reactions', () => {
@@ -252,33 +302,101 @@ describe('FLX600 reactions', () => {
     expect(flx.moment('mesh-perch-lurdes', { channel: 'feed' })?.reaction?.by).toBe('Avó Lurdes');
   });
 
+  it('lets the player answer even when nobody stands near', () => {
+    const flx = voice();
+    flx.debug.eager(true);
+    expect(flx.moment('walk-flipflops', { near: [] })?.reaction?.by).toBe(FLX_PLAYER);
+  });
+
   it('falls back when the reactor is absent, never the same fallback twice in a row', () => {
     const flx = voice();
     flx.debug.eager(true);
     // Jin is at the cowork for the lock-in, and can deliver the written reaction.
     const shot = flx.moment('lockin-ledger', { channel: 'lockin' });
     expect(shot?.reaction?.by).toBe('Jin');
-    // In the courtyard nobody named stands near: only "FLX, no." from the nearest is possible.
-    const lines: string[] = [];
-    for (const id of ['tt-win', 'tt-loss'] as const) {
-      flx.update(1);
-      const near = ['Gigi'];
-      const s = flx.moment(id, { near });
-      if (s?.reaction && s.reaction.by !== 'Pablo') lines.push(s.reaction.text);
-    }
-    for (let i = 1; i < lines.length; i += 1) expect(lines[i]).not.toBe(lines[i - 1]);
+    // Gigi and Pablo are away: their answers fall back to whoever stands near, round after round.
+    const said: string[] = [];
+    const dialog = flx.dialog(
+      (s) => {
+        const own = ALL.find((q) => q.id === s.id)?.reaction;
+        if (s.reaction && s.reaction.text !== own?.text) {
+          said.push(`${s.reaction.by}: ${s.reaction.text}`);
+        }
+      },
+      () => ['BitBlitBoi', 'Franchovy', 'BrainOrb'],
+    );
+    for (let i = 0; i < 18; i += 1) dialog.next();
+    expect(said.length).toBeGreaterThanOrEqual(3);
+    for (const line of said) expect(/^(Gigi|Pablo):/.test(line), line).toBe(false);
+    for (let i = 1; i < said.length; i += 1) expect(said[i]).not.toBe(said[i - 1]);
   });
 
-  it("uses Gigi's denial at most once per session", () => {
-    const flx = voice({ rng: createRng('deny') });
+  it('lets Gigi say only his own marked answers, even when he stands nearest', () => {
+    const flx = voice({ rng: createRng('gigi-near') });
+    const said: string[] = [];
+    const dialog = flx.dialog(
+      (s) => {
+        if (s.reaction?.by === 'Gigi') said.push(s.reaction.text);
+      },
+      () => ['Gigi', 'Pablo'],
+    );
+    for (let i = 0; i < 18; i += 1) dialog.next();
+    // Only his own marked answer to the border lecture, never "FLX, no." or another fallback.
+    const own = ALL.find((q) => q.id === 'c-border')?.reaction?.text;
+    expect(said.length).toBeGreaterThan(0);
+    for (const line of said) expect(line).toBe(own);
+  });
+
+  it('after a match away from his table, "FLX, no." comes once from Jin, then nobody', () => {
+    // Pablo more than 20 m away: Gigi stands nearest to FLX600 in the courtyard (5.6 m), Jin
+    // next (8.3 m). Pablo's answer falls back; the second match finds no other fallback there.
+    const flx = voice();
     flx.debug.eager(true);
-    let denies = 0;
-    for (let round = 0; round < 12; round += 1) {
-      flx.debug.reset();
-      const s = flx.moment('lockin-ledger', { channel: 'lockin' });
-      if (s?.reaction?.text.startsWith("I don't know him")) denies += 1;
+    const said: (string | null)[] = [];
+    for (const id of ['tt-win', 'tt-loss'] as const) {
+      flx.update(1);
+      const s = flx.moment(id, { near: ['Gigi', 'Jin'] });
+      expect(s?.id).toBe(id);
+      said.push(s?.reaction ? `${s.reaction.by}: ${s.reaction.text}` : null);
     }
-    expect(denies).toBeLessThanOrEqual(1);
+    expect(said).toEqual(['Jin: FLX, no.', null]);
+  });
+
+  it('never gives "FLX, no." to Gigi or Pablo: the nearest other figure says it, or nobody', () => {
+    // Pablo more than 20 m away: Gigi stands nearest (5.6 m), Jin next (8.3 m). A fallback's
+    // words are invented: they go to Jin, and with Gigi alone near to nobody. Gigi has no
+    // fallback of his own.
+    const no = FLX.reactions.find((item) => item.id === 'no')?.text;
+    const answers = (near: readonly string[]) =>
+      Array.from({ length: 24 }, (_, i) => {
+        const flx = voice({ rng: createRng(`near-${i}`) });
+        flx.debug.eager(true);
+        return flx.moment('tt-loss', { near })?.reaction ?? null;
+      });
+    const withJin = answers(['Gigi', 'Jin']);
+    expect(withJin.filter((reaction) => reaction?.text === no).length).toBeGreaterThan(0);
+    for (const reaction of withJin) {
+      if (reaction && reaction.text === no) expect(reaction.by).toBe('Jin');
+    }
+    for (const reaction of answers(['Gigi'])) expect(reaction).toBeNull();
+    // At his table Pablo stands nearest (3.2 m) and says only his released replies. Where
+    // Gigi's answer to the border lecture is missing, "FLX, no." goes past Pablo to Jin.
+    const fallbacks = (near: readonly string[]) => {
+      const out: string[] = [];
+      const dialog = voice({ rng: createRng('pablo-near') }).dialog(
+        (s) => {
+          const own = ALL.find((q) => q.id === s.id)?.reaction;
+          if (s.reaction && s.reaction.text !== own?.text) {
+            out.push(`${s.reaction.by}: ${s.reaction.text}`);
+          }
+        },
+        () => near,
+      );
+      for (let i = 0; i < 5; i += 1) dialog.next();
+      return out;
+    };
+    expect(fallbacks(['Pablo', 'Jin'])).toEqual([`Jin: ${no}`]);
+    expect(fallbacks(['Pablo'])).toEqual([]);
   });
 
   it('names the cohort for a "FLX, no." in the feed', () => {

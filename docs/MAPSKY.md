@@ -1,9 +1,11 @@
 # Mapsky
 
 Felix's decision (2026-11-26): Mapsky is an invented cohort member, not based on a real person.
-He wants world peace through one central map app, "wepeace". In week 1 he gives a business
-pitch, in week 2 a funny talk, "X Marks the Money · Maps and Money". Weeks 1 and 2 are "Maps"
-in the game; the name is never explained.
+He wants world peace through one central map app, "wepeace". In week 2 he gives a business
+pitch and then a funny talk, "X Marks the Money · Maps and Money". Weeks 1 and 2 are "Maps"
+in the game; the name is never explained. Week 1 has no Mapsky talk: Gigi opens it with his
+kick-off (Felix, 2026-12-09, CLAUDE.md "Week 1 demo and Gigi's kick-off"); the pitch waits in the
+data and is refused while `weeksDone` is 0.
 
 The game reads every string from `apps/web/src/talks/mapsky.data.ts`; this file is the readable
 copy of the same text and the place to rewrite it. Change both together; `tests/talks.test.ts`
@@ -50,19 +52,21 @@ board in the world), #19 orange discs (long, flat), #27 card game (not built, no
 "zoom three, one pixel" (Madeira is about 3.5 px at zoom 3; at zoom 1 it is under one pixel) and
 #22 "eleven churches" (unverified; now "dozens").
 
-## 2 Pitch, W1 Monday after the welcome match: "wepeace. One map." (8 slides)
+## 2 Pitch, W2 Tuesday before his talk: "wepeace. One map." (8 slides)
 
 The opening slide offers the approved 30-second English business pitch via **R** or
-**Play the 30s pitch**. The recording uses synthetic Piper voices (Denis for Mapsky and Alan
-for Gigi) and ends on Gigi's “Four hundred and one.” Its spoken script is not in the repo yet
-(open: add it here and to `mapsky.data.ts`); the opening line was noted as “wepeace. One app
-to bring peace to all.”, which differs from slide 1. While it plays, the subtitle box hides the
-slide's written beats. It stays silent and its button hidden under `?audio=0` or with the sound
-effects off. The interactive slide talk follows at the player's pace.
+**Play the 30s pitch**. The recording uses the synthetic Piper voice Denis for Mapsky and ends
+on Mapsky's last line. Gigi's “Four hundred and one.” (Piper voice Alan) was cut out of it on
+2026-12-09, because Gigi's lines outside his own talk stay text (`CLAUDE.md`, "Gigi's release");
+it stays his text line on slide 2, marked as needing his release. While it plays, the subtitle
+box shows its script as captions instead of the slide's written beats (see "Recorded pitch"
+after the copies below). It stays silent and its button hidden under `?audio=0` or with the
+sound effects off. The interactive slide talk follows at the player's pace.
 
-`id: 'pitch'`, title card "MAPS · THE PITCH · THE ANNEX" (quest `pitch`, week 1, Monday, after
-the welcome match). Each slide: screen text, beats in
-order (speaker: line), Builder note (optional fold, fact and confidence).
+`id: 'pitch'`, title card "MAPS · THE PITCH · THE ANNEX" (built for week 1, Monday after the
+welcome match; moved to week 2, before his talk, on 2026-12-09; no quest ends on it yet). Each
+slide: screen text, beats in order (speaker: line), Builder note (optional fold, fact and
+confidence).
 
 1. **wepeace. One map. For everyone. Forever.** *(Pre-seed. Deck v47.)*
    - Mapsky: "Good afternoon. I had 61 slides. I cut it to eight. It hurt."
@@ -148,6 +152,29 @@ at 0°, 0°)
 - Mapsky: "Deck v48 tonight. One bigger server, further from the kettle. Still pre-seed."
 - The copies keep the bay on screen; Mapsky ignores the lesson. Nobody saves him: in week 2 he
   is thrown out and Gigi roasts him.
+
+### Recorded pitch: script and captions
+
+`apps/web/src/talks/wepeace-pitch.ogg`, 28.3 s, Mapsky only: six takes, each one caption in the
+subtitle box from the time given until the next (`PITCH_CAPTIONS` in `mapsky.data.ts`, the same
+words in the same order; `tests/pitch-captions.test.ts` checks both against the file).
+
+| From (s) | Mapsky says |
+| --- | --- |
+| 0.0 | There are 400 map apps. That's why we can't agree on anything. |
+| 5.3 | With wepeace, there'll be one. |
+| 7.4 | wepeace. One app to bring peace to all. |
+| 10.7 | Our business model? Cafés pay for a pin. Boats pay to find the cafés. |
+| 17.0 | Today, Funchal. Tomorrow, the courtyard. We are raising 21 million euros. |
+| 22.4 | The backup server is in the same room. One kettle switch. Very efficient. |
+
+Where it comes from (checked 2026-12-11): the takes were rendered on 2026-11-27 from these lines,
+spelled in Cyrillic letters for the Russian voice, in the audition folder outside the repo
+(`%LOCALAPPDATA%/SECsim/voice-audition/`, `wepeace-business-0.txt` to `-5.txt`). The committed
+file equals that folder's `mapsky-wepeace-business-30s.wav` up to the cut before Gigi's line
+(correlation 0.998 at zero lag). The caption times sit in the pauses ffmpeg's silencedetect
+measured between the takes; a whisper transcript of each take agrees with the script. Voice and
+its licence, Piper version and what is not recorded: docs/ASSETS.md and the Credits.
 
 ## 3 Talk, W2 Tuesday talks: "X MARKS THE MONEY" (10 slides)
 
@@ -318,19 +345,27 @@ d18 changed "Frankfurt" to "one data centre" (W2 canon, no real city as his host
 - **Daily lines:** T cycles his pool, which follows the talk progress: `before` → `afterPitch` →
   `afterMoney`. The lines marked `later` wait for their systems (table tennis, scooter, mesh,
   outage, barbecue).
-- **Save:** `secsim.talks.v1` (seen, skipped, resume slide). Nothing else depends on a talk:
-  learning stays optional.
-- **QA:** `?talk=pitch|money` opens a talk on the first free frame; `window.__secsim.talks` has
+- **Save:** `secsim.talks.v1` (seen, skipped, a resume slide per talk). Nothing else depends
+  on a talk: learning stays optional.
+- **QA** (dev build or `VITE_CHEATS=1` only; see `talks/gates.ts` and `src/debug.ts`):
+  `?talk=pitch|money` opens a talk on the first free frame; `window.__secsim.talks` has
   `state()`, `start(id)`, `next()`, `slide(n)`, `choose(i)`, `skip()`, `builder(on?)`, `close()`,
-  `reset()`.
+  `reset()`. A build without cheats has neither.
 
 ## 6 Open for Felix
 
 - Confirm the suit look (fallback: `office_cardigan`, also unused in the bay).
-- Gigi's lines need his release, as all his lines.
+- Gigi's lines here need his release, as all his lines outside his kick-off (CLAUDE.md, "Gigi's
+  release": only cuts of his Riga talk count as released). The money talk's last stage direction,
+  his act in the group, has one source in the code (`GROUP_REMOVAL`, tagged once); the W2 phone
+  game's group chat shows the same words without the brackets.
 - Collision check for "Mapsky" and the invented app names.
 - Keep d10 (Mercator table)? Mercator size is common knowledge, but his talk has a Mercator beat.
 - Does Mapsky live in a flat or stay a cowork character; in which week the first world outage
   (d21 to d24) fires.
-- When the week clock exists, the W2 talk moves to Tuesday in the annex (the W1 pitch stays on
-  Monday after the welcome match).
+- Week 2 has no calendar yet: both talks open from week 2 at any hour (`talks/gates.ts`, once
+  the quest log counts a week done). When week 2 gets its days, the plan puts the pitch on
+  Tuesday morning and the talk on Tuesday afternoon (docs/WEEK-PLAN.md, 2.2); the pitch left
+  week 1 on 2026-12-09.
+- Where the pitch happens: WEEK-PLAN 2.2 and his place under the pergola say the courtyard, his
+  card and the shared skip card say the annex (docs/DESIGN-QUESTIONS.md, 31).

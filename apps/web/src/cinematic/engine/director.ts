@@ -53,7 +53,7 @@ import {
   subtitleLift,
 } from './page';
 import { createPlaceholderScene } from './placeholder';
-import { canRunShot, nextSetToLoad } from './readiness';
+import { canRunShot, HOLD_START, nextSetToLoad, stepHolds, tierHolds } from './readiness';
 import { DEFAULT_RESULTS, loadResults, saveResults } from './results';
 import {
   cuesCrossed,
@@ -73,16 +73,22 @@ import {
   cuesAt,
   drainProgress,
   fadeAt,
+  filmStepS,
   isComicShot,
   letterboxAt,
   letteredOnReal,
   locate,
+  MAX_DT_S,
+  SLOW_RUN,
   saturationAt,
   sceneIds,
   shotById,
+  slowRun,
   shotsOfScene,
   subtitleAt,
   type Timeline,
+  tickDelayS,
+  tierPath,
 } from './timeline';
 import type {
   CinematicContext,
@@ -114,8 +120,6 @@ const SCORE_LOG_MAX = 3000;
 export const SKIP_HOLD_S = 0.8;
 /** Seconds after the handover during which N is swallowed (in the game N moves the clock). */
 export const N_SWALLOW_S = 1;
-/** Longest frame step of the playhead, seconds. */
-const MAX_DT_S = 0.1;
 /** Studio camera range, metres. */
 const STUDIO_NEAR_M = 0.05;
 const STUDIO_FAR_M = 400;
@@ -124,6 +128,8 @@ const WORLD_NEAR_M = 0.3;
 const WORLD_FAR_M = 40000;
 /** Frames each warm-up view is rendered. */
 const WARM_FRAMES = 3;
+/** Frames between a gameTier cut and the tier take: two, so its hold picture is painted. */
+const TIER_PAINT_FRAMES = 2;
 /** Seconds between two warm-up frames drawn behind a playing studio shot. */
 const WARM_INTERVAL_S = 0.25;
 /** Most live panels drawn per frame (INTRO.md section 6.3). */
@@ -220,6 +226,12 @@ export interface Intro {
   readonly api: IntroDebugApi;
   /** Resolves once the player has control (natural end or skip). */
   readonly finished: Promise<{ skipped: boolean }>;
+  /**
+   * Resolves when the world may load: the player started the film (the first shot holds on
+   * its line until loading is quiet), or a skip was asked for (skipped true: build the world on
+   * the game's own tier, not the intro's).
+   */
+  readonly worldDue: Promise<{ skipped: boolean }>;
   /** Show the start screen, or start at once without one. */
   start(): void;
   /** The game is loaded: world sets build now and the handover becomes possible. */
@@ -313,6 +325,8 @@ export function createIntro(options: IntroOptions): Intro {
   let sfxShot = '';
   let sfxLocal = 0;
   let letteringKeys: string[] = [];
+  /** The last frame was a black hold (its page and lettering were taken off once). */
+  let blackShown = false;
   let handoverAt: number | null = null;
   /** ?comic=0 drew DOM pages this frame: the cinema bars must not cover them. */
   let domOnlyShown = false;
@@ -326,21 +340,76 @@ export function createIntro(options: IntroOptions): Intro {
   const finished = new Promise<{ skipped: boolean }>((resolve) => {
     resolveFinished = resolve;
   });
+  let resolveWorldDue: (value: { skipped: boolean }) => void = () => {};
+  const worldDue = new Promise<{ skipped: boolean }>((resolve) => {
+    resolveWorldDue = resolve;
+  });
+  /** The game should take its own tier (set before the host may be there), and has. */
+  let tierDue = false;
+  let tierTaken = false;
+  /**
+   * Frames left before a gameTier cut takes the tier: its hold picture (holdArt) is painted
+   * first, so the rebuild's long tasks run under a moving picture, not over the last frame.
+   */
+  let tierPaintFrames = 0;
+  /** First shot that waits until loading has been quiet (and every shot after it does too). */
+  const quietFrom =
+    timeline.shots.find((shot) => shot.waitQuiet)?.index ?? Number.POSITIVE_INFINITY;
+  /**
+   * Calm and settle counters (readiness.ts): `settled` once loading was quiet and the frames
+   * calm after it, so the shots from quietFrom on may run (a seek or a chapter jump past the
+   * card waits for it too, under the card); `tierSettled` once the game's rebuild for its tier
+   * is done and the frames calm after it. Both latch.
+   */
+  let holds = HOLD_START;
+  /**
+   * Views along the world shots from the gameTier cut to the handover, one per film second:
+   * drawn one a frame under the hold once the tier is built, so geometry and textures that come
+   * into sight on the way upload under the hold, not in the bay (a 1.4 to 3.8 s frame, iGPU).
+   */
+  const tierViews = tierPath(timeline);
+  let tierView = 0;
+  /** First shot from which the game gets its own tier ready ahead. */
+  const prepareFrom =
+    timeline.shots.find((shot) => shot.prepareTier)?.index ?? Number.POSITIVE_INFINITY;
+  /** World frames in a row that ran slower than SLOW_FRAME_S (the tier guard). */
+  let slowFrames = 0;
 
   const core = createCore(timeline, {
     isReady(shot: TimedShot): boolean {
       const world = setsReady('world') && warmFrame >= warmViews.length * WARM_FRAMES;
       if (!gamesReadyFor(shot, gamesLoaded)) return false;
-      return canRunShot(shot, {
+      // The game rebuilds for its tier: world shots hold (on holdArt or black) until it is built
+      // and its first frames on the new tier (uploads, late links) ran under the hold.
+      const tier = {
+        painting: tierPaintFrames > 0,
+        busy: host?.busy?.() === true,
+        taken: tierTaken,
+        settled: holds.tierSettled,
+        holding: core.phase === 'holding',
+      };
+      if (tierHolds(shot, tier)) return false;
+      // Every shot from the first waitQuiet one on waits for quiet loading (a seek past it too).
+      const waitQuiet = shot.waitQuiet === true || shot.index >= quietFrom;
+      return canRunShot({ ...shot, waitQuiet }, {
         host: host !== null,
         studio: setsReady('studio'),
         world,
         own: sets.get(shot.scene)?.status === 'ready',
-        quiet: world,
+        quiet: world && holds.settled,
       });
     },
-    worldReady: () => host !== null,
+    // A skip hands over only once the world is there and built on the game's tier (its hold
+    // picture is painted first, then the rebuild runs).
+    worldReady: () => host !== null && tierPaintFrames === 0 && !host.busy?.(),
     onShot(shot: TimedShot, previous: TimedShot | null): void {
+      // From the prepareTier shot on (a seek lands past it too), until the cut that takes it.
+      if (shot.index >= prepareFrom && !shot.gameTier && !tierTaken) host?.prepareTier?.();
+      if (shot.gameTier && !tierTaken) {
+        // Paint the hold's picture before the rebuild blocks the main thread.
+        if (shot.holdArt && host) tierPaintFrames = TIER_PAINT_FRAMES;
+        else takeTier();
+      }
       if (shot.ambience) ambience?.setBed(shot.ambience);
       ambience?.setMusic(
         placeholderMusic(theme?.available === true, musicAt(timeline, shot.index)),
@@ -495,7 +564,18 @@ export function createIntro(options: IntroOptions): Intro {
           ? world.compile(world.scene)
           : target.compileAsync(world.scene, camera, world.scene);
       } else if (comic && drawn) {
-        pending = comic.compile(drawn, camera);
+        const pass = comic;
+        // Then one draw, visible: the shadow programs link under the load's hold, not on the
+        // set's first page (313 ms on the office's first frame in s01, iGPU).
+        pending = pass.compile(drawn, camera).then(() => {
+          if (sets.get(entry.id) !== entry) return;
+          entry.root.visible = true;
+          try {
+            pass.warm(drawn, camera);
+          } finally {
+            entry.root.visible = false;
+          }
+        });
       } else if (grade && drawn) {
         pending = grade.compile(drawn, camera);
       } else {
@@ -579,8 +659,35 @@ export function createIntro(options: IntroOptions): Intro {
     host.setTime(spot.hours);
   }
 
+  /** The world may load now (once): at the start of the film, or at a skip. */
+  function worldMayLoad(): void {
+    resolveWorldDue({ skipped: core.skipped });
+  }
+
+  /** Advance the hold counters by one frame (readiness.ts, stepHolds). */
+  function settle(rawS: number): void {
+    holds = stepHolds(holds, {
+      rawS,
+      quiet: setsReady('world') && warmFrame >= warmViews.length * WARM_FRAMES,
+      tierTaken,
+      tierPainting: tierPaintFrames > 0,
+      busy: host === null || host.busy?.() === true,
+      viewsDone: tierView >= tierViews.length,
+    });
+  }
+
+  /** The game takes its own tier now, or as soon as it attaches (once). */
+  function takeTier(): void {
+    tierDue = true;
+    if (!host || tierTaken) return;
+    tierTaken = true;
+    host.takeTier?.();
+  }
+
   function handOver(): void {
     handoverAt = performance.now();
+    // Normally taken in the tunnel's black or at the skip; a seek past it lands here.
+    takeTier();
     if (minigames) saveResults(options.storage, minigames.results);
     minigames?.hide();
     window.addEventListener('keydown', swallowN, true);
@@ -1316,15 +1423,21 @@ export function createIntro(options: IntroOptions): Intro {
     const playHold =
       holding && ready && shot.kind === 'play' && entry?.stage === 'studio' && !core.handedOver;
     // A hold keeps the last studio page on screen, frozen, instead of going black.
+    // The riddle card (loadingCard) also stays up under a skip that waits for the world.
     const frozen =
       holding &&
       !playHold &&
       presented !== null &&
       presented.studio &&
-      presented.shot.id !== shot.id &&
+      (presented.shot.id !== shot.id || presented.shot.loadingCard === true) &&
       !core.handedOver;
     const running = !holding && !gate;
     const drawing = running || playHold;
+    // A black hold (a skip waiting for the game, a world shot waiting for its tier) shows only
+    // its hold line: the page and balloons of the shot before it go once.
+    const blackHold = holding && !frozen && !playHold && !core.handedOver;
+    if (blackHold && !blackShown) hidePage();
+    blackShown = blackHold;
     if (!shot.minigame || gate || core.handedOver) minigames?.hide();
     if (!core.handedOver && !frozen) {
       for (const item of sets.values()) item.root.visible = item === entry && ready;
@@ -1347,6 +1460,11 @@ export function createIntro(options: IntroOptions): Intro {
     if (frozen) {
       studioOnScreen = true;
       comicPage = presented?.comic === true;
+      // The world stays hidden under every frozen page (the riddle card and any other studio
+      // page a hold keeps up): it draws only its warm-up views (warmWorld), not the last of
+      // them again every frame behind the page.
+      control.render = false;
+      control.camera = null;
     } else if (entry && ready && !core.handedOver) {
       if (entry.stage === 'studio' || !host) {
         overlay.setStudioVisible(true);
@@ -1386,6 +1504,13 @@ export function createIntro(options: IntroOptions): Intro {
         overlay.setStudioVisible(false);
         control.render = true;
         control.camera = cameraFor(entry, shot, localS);
+        // Under the tier's hold, once it is built: one view of the way ahead a frame.
+        const view = holding && tierTaken && !holds.tierSettled && tierPaintFrames === 0 &&
+          !host?.busy?.() ? tierViews[tierView] : undefined;
+        if (view) {
+          control.camera = cameraFor(entry, view.shot, view.localS);
+          tierView += 1;
+        }
         setWorldSaturation(saturationNow);
         // The world is the game's own frame: no pass of the intro, only insets and words.
         const boxes = running ? drawWorldInsets(entry, shot, localS) : [];
@@ -1397,6 +1522,12 @@ export function createIntro(options: IntroOptions): Intro {
       }
     }
     if (running && ready) playSfx(shot, localS);
+    // The card's clock ticks on the audio clock while it plays and while a hold keeps it up.
+    const ticking = running && ready ? shot : frozen ? (presented?.shot ?? null) : null;
+    if (ticking?.ticking && !core.handedOver) {
+      const local = ticking === shot ? localS : ticking.durationS;
+      ambience?.setClock(tickDelayS(local));
+    } else ambience?.setClock(null);
     seeked = false;
     const warming = warmWorld(dt, studioOnScreen && running);
     if (warming && holding && !frozen && !playHold) overlay.setStudioVisible(false);
@@ -1418,7 +1549,12 @@ export function createIntro(options: IntroOptions): Intro {
       ? 'ui.hold.island'
       : (shot.hold ?? (waiting ? 'ui.hold.island' : 'ui.hold.loading'));
     const sub = shot.holdSub && !core.skipped ? lineWithCredit(shot.holdSub) : null;
-    overlay.setHold(holding ? lineWithCredit(holdKey) : null, holding ? sub : null, still);
+    // Over the riddle card the hold is a quiet line: the card itself is the loading screen.
+    const quiet = frozen && presented?.shot.loadingCard === true;
+    overlay.setHold(holding ? lineWithCredit(holdKey) : null, holding ? sub : null, still, quiet);
+    // A skip rides the tunnel too while the game rebuilds for its tier (not plain black).
+    const art = shot.holdArt ?? (core.skipped ? 'tunnel' : null);
+    overlay.setHoldArt(holding && !still && !core.handedOver ? art : null);
     overlay.setProgress(timeS / timeline.durationS);
     overlay.setPrompt(
       shot.prompt && !holding && !gate ? phoneScreen(shot, localS) : null,
@@ -1441,8 +1577,20 @@ export function createIntro(options: IntroOptions): Intro {
 
   function frame(now: number): void {
     if (!running) return;
-    const dt = Math.min(Math.max((now - last) / 1000, 0), MAX_DT_S);
+    // Animation and input steps stay capped; the playhead follows the wall clock in a card.
+    const raw = (now - last) / 1000;
+    const dt = Math.min(Math.max(raw, 0), MAX_DT_S);
+    const filmDt = core.phase === 'playing' ? filmStepS(raw, core.shot, core.timeS) : dt;
     last = now;
+    if (tierPaintFrames > 0) {
+      tierPaintFrames -= 1;
+      if (tierPaintFrames === 0) takeTier();
+    }
+    settle(raw);
+    if (core.phase === 'playing' && core.shot.stage === 'world' && host && !tierTaken) {
+      slowFrames = slowRun(slowFrames, raw);
+      if (slowFrames >= SLOW_RUN) takeTier();
+    }
     if (spaceHeldS !== null) {
       spaceHeldS += dt;
       overlay?.setSkipHold(spaceHeldS / SKIP_HOLD_S);
@@ -1454,7 +1602,7 @@ export function createIntro(options: IntroOptions): Intro {
     // A game's how-to card freezes the film clock while it is open (it opens at the start of
     // the play shot, before the first input), so the shot keeps its timing.
     const card = howtoOpen();
-    if (running) core.advance(card ? 0 : dt);
+    if (running) core.advance(card ? 0 : filmDt);
     if (!running) return;
     if (!card && core.phase === 'playing' && !core.handedOver && !core.skipped) {
       const shot = core.shot;
@@ -1492,6 +1640,7 @@ export function createIntro(options: IntroOptions): Intro {
     unlockAudio();
     overlay?.setGate(false);
     core.start();
+    worldMayLoad();
   }
 
   function nextChapter(): boolean {
@@ -1504,9 +1653,15 @@ export function createIntro(options: IntroOptions): Intro {
 
   /** Skip everything (Esc, the button, holding Space): running games keep their defaults. */
   function skipAll(): void {
+    if (core.phase === 'idle' || core.phase === 'done') return;
+    // The tier first, so the skip holds while the game rebuilds (worldReady). With the world
+    // there, the hold's tunnel is painted first (two frames), so the rebuild runs under it.
+    if (host && !tierTaken && !core.handedOver) tierPaintFrames = TIER_PAINT_FRAMES;
+    else takeTier();
     leaving = 'default';
     core.skip();
     leaving = null;
+    worldMayLoad();
   }
 
   /** A button of the overlay the keyboard put the focus on (Tab): Enter presses it. */
@@ -1710,6 +1865,7 @@ export function createIntro(options: IntroOptions): Intro {
 
   function teardown(): void {
     running = false;
+    worldMayLoad();
     spaceHeldS = null;
     window.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('keyup', onKeyUp, true);
@@ -1771,6 +1927,12 @@ export function createIntro(options: IntroOptions): Intro {
       handedOver: core.handedOver,
       skipped: core.skipped,
       worldReady: host !== null,
+      holds: {
+        settled: holds.settled,
+        tierTaken,
+        tierSettled: holds.tierSettled,
+        tierViews: tierView,
+      },
       waitingFor: [...sets.values()]
         .filter((entry) => entry.status !== 'ready')
         .map((entry) => entry.id),
@@ -1844,6 +2006,7 @@ export function createIntro(options: IntroOptions): Intro {
   return {
     api,
     finished,
+    worldDue,
     start(): void {
       if (running || core.phase !== 'idle') return;
       setup();
@@ -1856,6 +2019,8 @@ export function createIntro(options: IntroOptions): Intro {
     attachWorld(world: WorldHost): void {
       if (host) return;
       host = world;
+      // A skip asked for the game's tier before the world was there.
+      if (tierDue) takeTier();
       if (core.phase === 'done') return;
       world.setTime(options.handover.hours);
       // The game linked its own programs before it attached; the world sets link theirs.

@@ -1,20 +1,34 @@
 /**
  * The sleep card (docs/ARRIVAL-V3.md B6 and 4.5): the screen goes dark, the day card counts the
- * day in sats and card uses, then "Monday · 15:45". The story's sleep beat opens it and its
- * "wake" step (or Space) closes it.
+ * day in sats and card uses, then the next morning ("Monday · 08:30", calendar/days.ts WAKES).
+ * The story's sleep beat opens it and its "wake" step (or Space) closes it.
  */
 import './flat.css';
 import { ART2D, type Art2dKey, withArt2d } from '../art2d';
-import { SLEEP_TIMING, WAKE } from './lines.data';
+import { DAY_NAME, type Day, type Wake, WAKES, wakeAfter } from '../calendar/days';
+import { SLEEP_TIMING } from './lines.data';
 
 /**
- * Header pictures (`b3-day-card`, 840x280, shown 420x140): the Old Town flat at night over the
- * day card, afternoon light through green shutters over the wake card.
+ * Header pictures (840x280, shown 420x140) by day, one window of the flat: Sunday's is the Old
+ * Town flat at night and heads every day card; each other day's heads the wake card of its
+ * morning (b3-day-card, b6-dc-week1).
  */
-export const DAY_CARD_ART = {
+export const DAY_CARD_ART: Readonly<Record<Day, Art2dKey>> = {
   sunday: 'ui-day-card-sunday',
   monday: 'ui-day-card-monday',
-} as const satisfies Record<string, Art2dKey>;
+  tuesday: 'ui-day-card-tuesday',
+  wednesday: 'ui-day-card-wednesday',
+  thursday: 'ui-day-card-thursday',
+  friday: 'ui-day-card-friday',
+};
+
+/** The night picture over every day card. */
+const NIGHT_ART: Art2dKey = 'ui-day-card-sunday';
+
+/** The morning after a night of `day`; Monday's when the day has none. */
+export function morningAfter(day: string): Wake {
+  return wakeAfter(day) ?? WAKES.sunday;
+}
 
 /** The header picture of a card, at half its master size; CSS keeps it 3:1. */
 export function dayCardPicture(key: Art2dKey, url: string): HTMLImageElement {
@@ -33,7 +47,8 @@ export interface SleepCard {
   readonly open: boolean;
   /** Seconds since show(); NaN while closed. */
   readonly shownS: number;
-  show(day: { title: string; rows: readonly string[] }): void;
+  /** The day card of `day`'s evening, then the wake card of the morning after it. */
+  show(card: { title: string; rows: readonly string[] }, day: string): void;
   update(dt: number): void;
   hide(): void;
   dispose(): void;
@@ -57,14 +72,15 @@ export function createSleepCard(container: HTMLElement): SleepCard {
   container.append(root);
   let shownS = Number.NaN;
   let woke = false;
+  let morning: Wake = WAKES.sunday;
   /** Loaded header pictures; a card without its picture keeps its plain text. */
   const headers = new Map<Art2dKey, string>();
   const header = (key: Art2dKey): HTMLImageElement[] => {
     const url = headers.get(key);
     return url ? [dayCardPicture(key, url)] : [];
   };
-  const shownKey = (): Art2dKey => (woke ? DAY_CARD_ART.monday : DAY_CARD_ART.sunday);
-  for (const key of Object.values(DAY_CARD_ART)) {
+  const shownKey = (): Art2dKey => (woke ? DAY_CARD_ART[morning.day] : NIGHT_ART);
+  for (const key of new Set([NIGHT_ART, ...Object.values(DAY_CARD_ART)])) {
     void withArt2d(key, (url) => {
       headers.set(key, url);
       // A card that is already up gets its picture at once.
@@ -76,10 +92,11 @@ export function createSleepCard(container: HTMLElement): SleepCard {
 
   function wake(): void {
     woke = true;
+    const key = DAY_CARD_ART[morning.day];
     card.replaceChildren(
-      ...header(DAY_CARD_ART.monday),
-      line('flat-sleep-day', `${WAKE.title} · ${WAKE.clock}`),
-      line('flat-sleep-row', WAKE.line),
+      ...header(key),
+      line('flat-sleep-day', `${DAY_NAME[morning.day]} · ${morning.clock}`),
+      line('flat-sleep-row', morning.line),
     );
   }
 
@@ -90,13 +107,14 @@ export function createSleepCard(container: HTMLElement): SleepCard {
     get shownS(): number {
       return shownS;
     },
-    show(day): void {
+    show(dayCard, day): void {
       woke = false;
+      morning = morningAfter(day);
       shownS = 0;
       card.replaceChildren(
-        ...header(DAY_CARD_ART.sunday),
-        line('flat-sleep-day', day.title),
-        ...day.rows.map((row) => line('flat-sleep-row', row)),
+        ...header(NIGHT_ART),
+        line('flat-sleep-day', dayCard.title),
+        ...dayCard.rows.map((row) => line('flat-sleep-row', row)),
       );
       root.hidden = false;
       root.style.opacity = '0';
