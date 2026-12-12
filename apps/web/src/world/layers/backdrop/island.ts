@@ -178,10 +178,10 @@ export function terrainBudget(
   return layerTriangles - apronTriangles - houses * HOUSE_TRIANGLES;
 }
 
-/** Coordinates of the detailed terrain's vertices along one axis for a node stride. */
-export function terrainEdge(nodes: number, cell: number, size: number, stride: number): number[] {
+/** Coordinates of the detailed terrain's vertices along one axis (the full grid). */
+export function terrainEdge(nodes: number, cell: number, size: number): number[] {
   const edge: number[] = [];
-  for (let i = 0; i < nodes - 1; i += stride) edge.push(-size / 2 + i * cell);
+  for (let i = 0; i < nodes - 1; i += 1) edge.push(-size / 2 + i * cell);
   edge.push(size / 2);
   return edge;
 }
@@ -504,12 +504,12 @@ export function buildIsland(ctx: WorldContext, input: IslandInput): BackdropIsla
     meshes.push(object);
   };
 
-  const stride = ctx.settings.terrainStride;
+  // The bay terrain's edge is the full grid on every tier.
   const apron = buildApron(
     grid,
     bay,
-    terrainEdge(ctx.grid.cols, ctx.grid.cellX, ctx.grid.sizeX, stride),
-    terrainEdge(ctx.grid.rows, ctx.grid.cellZ, ctx.grid.sizeZ, stride),
+    terrainEdge(ctx.grid.cols, ctx.grid.cellX, ctx.grid.sizeX),
+    terrainEdge(ctx.grid.rows, ctx.grid.cellZ, ctx.grid.sizeZ),
   );
   const surface = prepareSurface(grid, bay);
   const rng = ctx.rng('backdrop:houses');

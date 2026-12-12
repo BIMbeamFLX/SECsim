@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { Mesh, Vector3 } from 'three';
+import { Box3, Mesh, Triangle, Vector3 } from 'three';
+import { RENTAL_ROW } from '../src/walk/walk.data';
+import { rentalCounter } from '../src/walk/rental';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { pointInRing } from '../src/world/footprints';
 import type { WorldData } from '../src/world/format';
@@ -13,7 +15,6 @@ import {
   hasCityStory,
 } from '../src/world/layers/props/cityStory';
 import { loadWorld } from '../src/world/load';
-import { terrainSurfaceSampler } from '../src/world/layers/terrain/sampling';
 import { CONFIG } from '../src/config';
 import { dirFetch, REAL_WORLD_DIR } from './helpers';
 
@@ -78,6 +79,7 @@ describe.skipIf(!existsSync(join(REAL_WORLD_DIR, 'meta.json')))('Funchal story f
     const grid = gridFromWorld(data);
     const ctx = {
       data,
+      focus: new Vector3(CITY_APPROACHES.bank.x, 0, CITY_APPROACHES.bank.z),
       time: { hours: 13, elapsed: 0 },
       heightAt: (x: number, z: number) => heightAt(grid, x, z),
     };
@@ -115,15 +117,40 @@ describe.skipIf(!existsSync(join(REAL_WORLD_DIR, 'meta.json')))('Funchal story f
         ).toBe(false);
       }
     }
+    const lido = scene.root.getObjectByName('lido-terrace-and-landing') as Mesh;
+    scene.update();
+    expect(lido.visible).toBe(false);
+    const { x, z } = RENTAL_ROW.stand;
+    const y = ctx.heightAt(x, z);
+    ctx.focus.set(x, y, z);
+    scene.update();
+    expect(lido.visible).toBe(true);
+    // The canopy may bridge the passage only above the price plate. Check entire faces.
+    const clearance = new Box3(
+      new Vector3(x - 1, y + 0.35, rentalCounter().z - 0.5),
+      new Vector3(x + 1, y + 2.92, z + 0.6),
+    );
+    const vertices = lido.geometry.attributes.position;
+    expect(vertices.count / 3).toBeLessThan(5500);
+    const face = new Triangle();
+    let blocked = false;
+    for (let i = 0; i < vertices.count && !blocked; i += 3) {
+      face.a.fromBufferAttribute(vertices, i);
+      face.b.fromBufferAttribute(vertices, i + 1);
+      face.c.fromBufferAttribute(vertices, i + 2);
+      blocked = clearance.intersectsTriangle(face);
+    }
+    expect(blocked).toBe(false);
     let triangles = 0;
     scene.root.traverse((o) => {
-      if (o instanceof Mesh) triangles += o.geometry.attributes.position.count / 3;
+      if (o instanceof Mesh && o !== lido) triangles += o.geometry.attributes.position.count / 3;
     });
     expect(triangles).toBeGreaterThan(500);
     expect(triangles).toBeLessThan(5000);
+    expect(triangles + vertices.count / 3).toBeLessThan(5000 + 4200);
     scene.dispose();
   });
-  it('stands the week-six manager on the ground the low tier draws', () => {
+  it('stands the week-six manager on the ground on every tier', () => {
     const grid = gridFromWorld(data);
     const ctx = {
       data,
@@ -136,10 +163,8 @@ describe.skipIf(!existsSync(join(REAL_WORLD_DIR, 'meta.json')))('Funchal story f
     const scene = createCityStory(ctx);
     scene.root.updateMatrixWorld(true);
     const feet = scene.root.getObjectByName('sicher')!.getWorldPosition(new Vector3());
-    const drawn = terrainSurfaceSampler(grid, CONFIG.quality.low.terrainStride)(feet.x, feet.z);
-    expect(feet.y).toBeCloseTo(drawn, 3);
-    // The coarse lattice lifts this steep street well above the true ground.
-    expect(feet.y - heightAt(grid, feet.x, feet.z)).toBeGreaterThan(0.5);
+    // The drawn ground is the full grid on every tier, the one the colliders use.
+    expect(feet.y).toBeCloseTo(heightAt(grid, feet.x, feet.z), 3);
     const sign = scene.root.getObjectByName('cardboard-job-sign')!.getWorldPosition(new Vector3());
     expect(sign.y).toBeCloseTo(feet.y, 3);
     scene.dispose();

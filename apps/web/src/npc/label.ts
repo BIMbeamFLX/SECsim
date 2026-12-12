@@ -39,7 +39,7 @@ export function wrapText(text: string, maxChars: number): string[] {
 
 /**
  * Create a text sprite; it is drawn unlit and without tone mapping so it stays legible.
- * Depth-tested: walls and buildings hide name tags and speech bubbles.
+ * Depth-tested: walls and buildings hide name tags (speech bubbles are 2D, ui/anchors.ts).
  */
 export function createTextSprite(text: string, style: TextStyle, portraitUrl?: string): TextSprite {
   const canvas = document.createElement('canvas');

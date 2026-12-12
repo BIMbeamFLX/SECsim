@@ -9,7 +9,7 @@ import type { IconName } from './icons';
 /** HUD menu button: it opens the phone (ui/hud.ts). */
 export const MENU_BUTTON_ICON: IconName = 'phone';
 
-/** Goal chip verbs of week 1 (objectives/data.ts). */
+/** Goal chip verbs of week 1 (objectives/week1/*.data.ts); new verbs reuse existing icons. */
 export const VERB_ICONS = {
   ride: 'scooter',
   catch: 'key',
@@ -21,6 +21,15 @@ export const VERB_ICONS = {
   pitch: 'pitch',
   lockIn: 'lock-in',
   freeTime: 'free-time',
+  pay: 'sats',
+  taxi: 'taxi',
+  coffee: 'coffee',
+  seal: 'seal',
+  crate: 'key',
+  bank: 'euro',
+  demo: 'pitch',
+  notes: 'note',
+  weekEnd: 'check',
 } as const satisfies Record<string, IconName>;
 
 /** A verb of the goal chip: which icon leads the goal line. */

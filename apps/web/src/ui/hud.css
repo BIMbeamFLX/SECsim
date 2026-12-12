@@ -75,13 +75,200 @@
   transform: translateX(-50%);
 }
 
+/* Keep dialogue on the screen centreline. The right-hand controls stay in
+ * the same flow so wrapped prompts and portrait screens cannot cover a line. */
 .hud-bottom {
-  bottom: 84px;
+  left: var(--ui-edge);
+  right: var(--ui-edge);
+  bottom: var(--ui-edge);
+  align-items: flex-end;
+  z-index: 2;
+}
+
+.hud-bottom > :is(.hud-goal, .hud-prompt) {
+  width: min(100%, clamp(330px, 34vw, 460px));
+}
+
+.hud-bottom > .hud-goal {
+  order: 3;
+  min-height: 62px;
+  border-left: 3px solid var(--ui-orange);
+  background: rgb(15 19 25 / 94%);
+}
+
+/* Scope this to world dialogue. The slide viewer has its own subtitle layout. */
+.hud-bottom > .hud-say {
+  position: relative;
+  align-self: center;
+  width: min(100%, clamp(640px, 42vw, 960px));
+  margin-block: .7em max(6px, calc(11vh - 84px));
+  padding: .78em 1em .56em;
+  background: rgb(13 17 23 / 94%);
+  border-color: rgb(244 236 219 / 32%);
+  border-radius: 12px;
+  color: var(--ui-text);
+  font-size: clamp(20px, min(1.55vw, 2.9vh), 36px);
+  font-weight: 600;
+  line-height: 1.32;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.hud-bottom > .hud-say > .hud-say-name {
   left: 50%;
+  top: 0;
+  transform: translate(-50%, -50%);
+  max-width: 90%;
+  padding-inline: .75em;
+  border-radius: 5px;
+  font-size: max(14px, .65em);
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.story-evidence:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 1fr;
+  width: min(100%, 31em);
+  margin: .35em auto .65em;
+  padding: .6em .8em;
+  text-align: left;
+  background: #fff3d6;
+  color: #182325;
+  font: bold clamp(12px, 1.8vh, 19px)/1.55 ui-monospace, Consolas, monospace;
+  border-block: 2px dashed #847963;
+  text-wrap: nowrap;
+}
+.story-evidence[data-proof=mugs]:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  background: none;
+  border: 0;
+  margin: 0 auto;
+  padding: 0;
+}
+.story-evidence[data-proof=mugs]::before,
+.story-evidence[data-proof=mugs]::after {
+  content: "";
+  width: clamp(32px, 6vh, 68px);
+  aspect-ratio: 1;
+  background: #fff3d6;
+  mask: var(--cup) center / contain no-repeat;
+}
+.story-evidence[data-proof=mugs]::after { background: var(--ui-orange); }
+@media (prefers-reduced-motion: no-preference) {
+  .story-evidence[data-proof=mugs]::before { animation: mug-knock .56s ease-in-out; }
+  .story-evidence[data-proof=mugs]::after { animation: mug-tumble .78s .16s ease-out both; }
+}
+@keyframes mug-knock {
+  0% { transform: translateX(-90%) rotate(-22deg); }
+  32%, 65% { transform: translateX(13%) rotate(18deg); }
+  48%, 100% { transform: translateX(-12%); }
+}
+@keyframes mug-tumble {
+  0%, 26% { transform: translateX(6%); }
+  13% { transform: translateX(18%) rotate(12deg); }
+  59% { transform: translate(75%, -38%) rotate(85deg); }
+  84% { transform: translateX(130%) rotate(115deg); }
+  100% { transform: translateX(138%) rotate(90deg); }
+}
+.story-evidence span:nth-child(-n+3) { border-bottom: 1px solid currentColor; }
+.story-evidence span:nth-child(3n) { color: #992910; text-align: right; }
+.story-evidence[data-proof=clocks] {
+  background: repeating-linear-gradient(#10251d 0 3px, #112c23 3px 4px);
+  color: #afffbd;
+  border: 1px solid #57866a;
+}
+.story-evidence[data-proof=clocks] span:nth-child(3n) { color: #ffbe65; }
+@media (prefers-reduced-motion: no-preference) {
+  .story-evidence:not([hidden]) { animation: story-reply .22s ease-out; }
+}
+@media (height <= 510px), (width <= 440px) {
+  .hud-bottom > .hud-say:has(.story-evidence:not([hidden])) {
+    font-size: 16px;
+    padding-inline: .6em;
+    margin-bottom: 0;
+  }
+  .story-evidence:not([hidden]) { padding: .4em; font-size: 11px; }
+}
+@media (height <= 400px) {
+  .hud-say .story-choices:not([hidden]) { grid-template-columns: 1fr 1fr; }
+  .hud-say .story-choices button { font-size: 14px; padding: .4em; }
+}
+
+.story-choices:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .5em;
+  margin-top: .7em;
+  pointer-events: auto;
+}
+
+.story-choices button {
+  display: flex;
   align-items: center;
-  /* Leaves the tech stack card (bottom left) free on a wide screen. */
-  width: clamp(300px, calc(100vw - 780px), 720px);
-  transform: translateX(-50%);
+  gap: .62em;
+  padding: .6em .7em;
+  font: inherit;
+  font-size: max(16px, .8em);
+  text-align: left;
+  color: var(--ui-text);
+  border: 1px solid rgb(255 167 61 / 55%);
+  border-radius: 8px;
+  background: rgb(255 167 61 / 7%);
+  cursor: pointer;
+}
+
+.story-choices button:is(:hover, :focus-visible) {
+  background: rgb(255 167 61 / 21%);
+  border-color: var(--ui-orange);
+}
+
+.story-choices kbd {
+  min-width: 1.55em;
+  border-radius: .25em;
+  background: var(--ui-orange);
+  color: #15181d;
+  text-align: center;
+  font: inherit;
+  line-height: 1.55;
+  font-weight: 800;
+}
+
+.story-keys:not([hidden]) {
+  display: block;
+  margin-top: .55em;
+  color: var(--ui-dim);
+  font-size: max(13px, .62em);
+  white-space: pre-wrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .story-choices:not([hidden]) button { animation: story-reply .24s ease-out backwards; }
+  .story-choices button + button { animation-delay: .06s; }
+}
+
+@keyframes story-reply {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@media (width <= 520px) {
+  .story-choices:not([hidden]) { grid-template-columns: 1fr; }
+}
+
+@media (height <= 570px), (width <= 720px) {
+  .hud-bottom:has(.story-choices:not([hidden])) > :is(.hud-prompt, .hud-goal) {
+    display: none;
+  }
+}
+
+.hud-bottom > .hud-prompt {
+  order: 2;
+  justify-content: flex-start;
+  background: rgb(15 19 25 / 94%);
 }
 
 .hud-goal[hidden],
@@ -296,46 +483,81 @@
   font-size: var(--ui-fs-s);
 }
 
-/* Map attribution: small, always on the play screen (ODbL); opens the full credits. */
+/* The info button opens map attribution and all credits in one click. */
 .hud-attrib {
-  position: absolute;
-  right: 6px;
-  bottom: 2px;
-  padding: 10px;
-  border: 0;
-  border-radius: var(--ui-radius-s);
-  background: none;
-  color: var(--ui-text);
-  font: inherit;
-  font-size: var(--ui-fs-xs);
-  text-shadow:
-    0 0 3px var(--ui-ink),
-    0 1px 2px var(--ui-ink),
-    0 0 8px var(--ui-ink);
-  opacity: 0.9;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--ui-touch);
+  height: var(--ui-touch);
+  padding: 0;
+  font-size: 21px;
   cursor: pointer;
   pointer-events: auto;
 }
 
 .hud-attrib:hover,
 .hud-attrib:focus-visible {
-  text-decoration: underline;
-  opacity: 1;
-  outline: none;
+  border-color: var(--ui-orange);
+  color: var(--ui-orange);
 }
 
-@media (width <= 1080px) {
-  .hud-bottom {
-    width: min(720px, 92vw);
+/*
+ * Below about 1390 px the centred top slot would cover the feed column of the top left slot
+ * (First Light's Bay channel). While the coach shows, the slot starts right of that column
+ * and below its two chips (goal and channel), which may run wider than the column.
+ */
+@media (720px < width < 1400px) {
+  .hud-top:has(> .howto-coach:not([hidden])) {
+    top: max(15%, 150px);
+    left: calc(var(--ui-edge) + min(420px, 42vw) + var(--ui-gap));
+    width: min(520px, calc(100vw - 2 * var(--ui-edge) - min(420px, 42vw) - var(--ui-gap)));
+    transform: none;
+  }
+}
+
+@media (width <= 720px), (height <= 520px) {
+  .hud-bottom > .hud-say {
+    margin-bottom: 2px;
+    padding: .85em .75em .5em;
+    font-size: clamp(17px, 2.5vh, 20px);
   }
 }
 
 @media (width <= 720px) {
+  .hud-bottom {
+    bottom: 76px;
+  }
+
+  .hud-bottom > :is(.hud-goal, .hud-prompt) {
+    width: min(100%, 360px);
+  }
+
   .hud-hints {
     display: none;
   }
 
   .hud-top-left {
-    max-width: calc(100vw - 2 * var(--ui-edge) - var(--ui-touch) - var(--ui-gap));
+    max-width: calc(100vw - 2 * var(--ui-edge) - 2 * var(--ui-touch) - 2 * var(--ui-gap));
   }
 }
+
+/* A single optional preview below the phone, out of the controls and the goal chip. */
+.hud-top-right > .hud-menu-button { position: relative; }
+.hud-unread {
+  position: absolute; right: -5px; top: -6px;
+  padding: 2px 5px; min-width: 1.45em; box-sizing: border-box;
+  border-radius: 1em; background: var(--ui-orange); color: var(--ui-ink);
+  font: 800 12px/1.2 var(--ui-font);
+}
+.hud-message {
+  top: calc(var(--ui-edge) + var(--ui-touch) + var(--ui-gap));
+  right: var(--ui-edge); width: min(320px, 85vw);
+  text-align: left; pointer-events: auto; cursor: pointer;
+  font-family: var(--ui-font); font-size: var(--ui-fs-s);
+}
+.hud-message strong { display: block; color: var(--ui-orange); margin-bottom: 2px; }
+.hud-message span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; }
+.hud-message:hover, .hud-message:focus-visible { border-color: var(--ui-orange); }
+.hud-unread[hidden], .hud-message[hidden] { display: none; }

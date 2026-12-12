@@ -4,16 +4,36 @@
   "title": "WEBFIVEFOURTHREETWOONE",
   "artist": "Zazawowow",
   "album": "WEBFIVE",
+  "album_tracks": 1,
   "page_url": "https://wavlake.com/track/3504d80b-b4bf-4196-923b-7ed8b60caec9",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjx2epkvvmn2ef494jngd3e956xvdfj943rqden94snzwrzxgenwerpv3sk2q3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kqdex4u",
+  "feed_guid": "12bef951-7018-5d12-a602-7479862541f6",
   "media_url": "https://d12wklypp119aj.cloudfront.net/track/3504d80b-b4bf-4196-923b-7ed8b60caec9.mp3",
   "stream_url": "https://op3.dev/e,pg=12bef951-7018-5d12-a602-7479862541f6/https://d12wklypp119aj.cloudfront.net/track/3504d80b-b4bf-4196-923b-7ed8b60caec9.mp3",
-  "license": "used with the artist's consent (SEC alumni), not a public licence",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
   "source_path": "assets-incoming/wavlake/webfive/WEBFIVEFOURTHREETWOONE.mp3",
   "source_bytes": 6041903,
   "source_sha256": "18e4657597454a9c2af35f5f1f9e291c95a082b94eb2450e7e40a9bbb72daf09",
   "duration_s": 249.68,
   "source_lufs": -13.4,
   "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "night": true,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "Web history as a countdown to web5, where people own their data, identity and money again.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
   "outputs": [
    {
     "path": "apps/web/public/assets/audio/theme/webfivefourthreetwoone.ogg",
@@ -28,6 +48,1022 @@
     "bitrate_kbps": 160,
     "bytes": 4994900,
     "sha256": "3b26c2a96eae05cf5ba1b3275c49da03b901c7dc51bc86c9023a854e5926305f"
+   }
+  ]
+ },
+ {
+  "asset": "death-is-a-gift",
+  "title": "Death is a Gift",
+  "artist": "Zazawowow",
+  "album": "The Antonym",
+  "album_tracks": 2,
+  "page_url": "https://wavlake.com/track/1d53443a-d53a-42c2-833e-f3045544c1c3",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjxvenyvyerxefj95mkyvfe956xxvt995uxzvrr94skgdtp893rjdmyxdjr2q3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kwxsehh",
+  "feed_guid": "162b6bc6-3441-5b45-bc82-9e6d8e4f77fc",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/ZmZkYTIzZTItN2IxOS00YzFlLThhMGMtYWQ1YTliOTdkM2Q1/MWQ1MzQ0M2EtZDUzYS00MmMyLTgzM2UtZjMwNDU1NDRjMWMz.mp3",
+  "stream_url": "https://op3.dev/e,pg=162b6bc6-3441-5b45-bc82-9e6d8e4f77fc/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/ZmZkYTIzZTItN2IxOS00YzFlLThhMGMtYWQ1YTliOTdkM2Q1/MWQ1MzQ0M2EtZDUzYS00MmMyLTgzM2UtZjMwNDU1NDRjMWMz.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/the-antonym/death-is-a-gift.mp3",
+  "source_bytes": 6030957,
+  "source_sha256": "7467cf0f38eb5421a1ef5a415a6632a83da7315bbfcb070692fce22be5f0c85a",
+  "duration_s": 253.96,
+  "source_lufs": -12.7,
+  "target_lufs": -16.0,
+  "on_air": false,
+  "hold": "Death as a gift and a release (about 0:30 to 0:51), a first verse that machine passes read as the singer turning down a doctor (about 0:00 to 0:30, not confirmed by ear), a farewell addressed to listeners (about 1:54 to 1:59), and psychedelics credited as insight, three spelled out by name (about 2:10 to 2:21): a listener can hear a wish to die in it. One listen at about 0:00 to 0:51 and 1:54 to 1:59 (the farewell). Held until Felix decides.",
+  "weeks": [],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "ask-felix",
+   "themes": "Death seen as a release rather than an end; inner experience valued over strict materialism.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": []
+ },
+ {
+  "asset": "gov-cucks",
+  "title": "Gov cucks",
+  "artist": "Zazawowow",
+  "album": "The Antonym",
+  "album_tracks": 2,
+  "page_url": "https://wavlake.com/track/45605702-c86c-405e-8566-33cc531ece6b",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjxvenyvyerxefj95mkyvfe956xxvt995uxzvrr94skgdtp893rjdmyxdjr2q3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kwxsehh",
+  "feed_guid": "162b6bc6-3441-5b45-bc82-9e6d8e4f77fc",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/ZmZkYTIzZTItN2IxOS00YzFlLThhMGMtYWQ1YTliOTdkM2Q1/NDU2MDU3MDItYzg2Yy00MDVlLTg1NjYtMzNjYzUzMWVjZTZi.mp3",
+  "stream_url": "https://op3.dev/e,pg=162b6bc6-3441-5b45-bc82-9e6d8e4f77fc/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/ZmZkYTIzZTItN2IxOS00YzFlLThhMGMtYWQ1YTliOTdkM2Q1/NDU2MDU3MDItYzg2Yy00MDVlLTg1NjYtMzNjYzUzMWVjZTZi.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/the-antonym/gov-cucks.mp3",
+  "source_bytes": 5039829,
+  "source_sha256": "265a9c5d3a31d47f6eb72816fbf35cbde1268c7ad74589d59b4062f70bacee87",
+  "duration_s": 213.76,
+  "source_lufs": -12.1,
+  "target_lufs": -16.0,
+  "on_air": false,
+  "hold": "No hate is taken over (CLAUDE.md): the title is an insult with a sexual history and would show on the radio chip, a sexuality word is a put-down (about 0:55), and a named man's age and frailty are mocked with a sexual insult (about 1:15 to 1:24). Held until Felix decides.",
+  "weeks": [],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "ask-felix",
+   "themes": "Bitcoin as defiance of power, not a price bet; scorn for party loyalty, leverage and idol worship.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": []
+ },
+ {
+  "asset": "decentrealise",
+  "title": "Decentrealise",
+  "artist": "Zazawowow",
+  "album": "Decentrealise",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/115cb03e-f81f-427b-8ab8-a9e97b85024c",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrjcfnxgmxgcty94jnzdmr956rqefs943rqcf395ersdfhvf3kvwp4xccnyq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kedklc0",
+  "feed_guid": "1cded1b3-293c-5974-8b0a-d7d47964aa1c",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/OWEzMjZkYWQtZTE3Yy00MGUwLWIwYTEtMjg1N2JjZjg1NjEy/MTE1Y2IwM2UtZjgxZi00MjdiLThhYjgtYTllOTdiODUwMjRj.mp3",
+  "stream_url": "https://op3.dev/e,pg=1cded1b3-293c-5974-8b0a-d7d47964aa1c/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/OWEzMjZkYWQtZTE3Yy00MGUwLWIwYTEtMjg1N2JjZjg1NjEy/MTE1Y2IwM2UtZjgxZi00MjdiLThhYjgtYTllOTdiODUwMjRj.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/decentrealise/decentrealise.mp3",
+  "source_bytes": 3644901,
+  "source_sha256": "2fe15c4c5672a16d0c964ba55fd82c3de9ee9363cd80b9d4f0f08f7f060cb53a",
+  "duration_s": 177.48,
+  "source_lufs": -14.5,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "night": true,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "A net without gatekeepers on a Bitcoin base: private lives, self-made names, data that moves freely.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/decentrealise.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 1332455,
+    "sha256": "37d512c02373a6cda488a39810d2d8f4aa920f20ee5a0bdefe478c4964406f24"
+   }
+  ]
+ },
+ {
+  "asset": "neo-morality",
+  "title": "Neo-Morality",
+  "artist": "Zazawowow",
+  "album": "Neo-morality",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/0cd4cbc8-e8ef-4964-a952-e1c82b99f124",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrzv3jxsunjvt995cxgcty956rwdfk95ungwp494nrqctpvcurqenxvyex2q3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kxgkfg8",
+  "feed_guid": "b0e1b883-d417-5c8d-9e70-f94c9042583b",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/MTIyNDk5MWUtMGRhZC00NzU2LTk0ODUtZjBhYWY4MGZmYTJl/MGNkNGNiYzgtZThlZi00OTY0LWE5NTItZTFjODJiOTlmMTI0.mp3",
+  "stream_url": "https://op3.dev/e,pg=b0e1b883-d417-5c8d-9e70-f94c9042583b/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/MTIyNDk5MWUtMGRhZC00NzU2LTk0ODUtZjBhYWY4MGZmYTJl/MGNkNGNiYzgtZThlZi00OTY0LWE5NTItZTFjODJiOTlmMTI0.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/neo-morality/neo-morality.mp3",
+  "source_bytes": 4270557,
+  "source_sha256": "3a2bfe4599b0b63545158b1a56f7a983ec2ea6d9400c31bc4b1a0398487efaed",
+  "duration_s": 183.96,
+  "source_lufs": -12.1,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   1,
+   4,
+   6
+  ],
+  "night": true,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "Running your own node as a duty of conscience; mining as honest work; money no state commands.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/neo-morality.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 1558629,
+    "sha256": "bf26ad723f2493175e6030f01f06d99ede098272b1011e5cbf9b0e7ef5d91f3c"
+   }
+  ]
+ },
+ {
+  "asset": "hootcoiner",
+  "title": "Hootcoiner",
+  "artist": "Zazawowow",
+  "album": "Hootcoiner",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/a38d8ab2-0922-43a9-a2c1-5bdaad5a293e",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjr2enpx4snywt9956kge3c956xxvtx95unvcmr94jr2dtyvfjxzdp5xq6kzq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4k72cmda",
+  "feed_guid": "47a032bf-51c9-5075-b5c0-a5b697c6c4da",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/NWZhNWEyOWUtNWRmOC00YzFmLTk2Y2MtZDU1ZGJkYTQ0MDVh/YTM4ZDhhYjItMDkyMi00M2E5LWEyYzEtNWJkYWFkNWEyOTNl.mp3",
+  "stream_url": "https://op3.dev/e,pg=47a032bf-51c9-5075-b5c0-a5b697c6c4da/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/NWZhNWEyOWUtNWRmOC00YzFmLTk2Y2MtZDU1ZGJkYTQ0MDVh/YTM4ZDhhYjItMDkyMi00M2E5LWEyYzEtNWJkYWFkNWEyOTNl.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/hootcoiner/hootcoiner.mp3",
+  "source_bytes": 3788627,
+  "source_sha256": "cdc453d79be77ddbd01a10d674149ff7dccd8913130ff00a6caa373aa919df33",
+  "duration_s": 185.38,
+  "source_lufs": -8.8,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "Buying coins makes nobody better; building together and running a node count, price does not.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/hootcoiner.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 1642256,
+    "sha256": "cbeaff382be3dddf85e9bb034b600f3390aa592d054408a0cc8e2f742482b520"
+   }
+  ]
+ },
+ {
+  "asset": "fuck-the-fucking-fuckers-inspired-by-chiefmonkey",
+  "title": "Fuck the Fucking Fuckers (Inspired by Chiefmonkey)",
+  "artist": "Zazawowow",
+  "album": "Fuck the Fucking Fuckers (Inspired by Chiefmonkey)",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/9e4e05e0-de37-48e2-a895-e930c4c40643",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjx2dt9v3nrvvmz95ckyvrp956xxepe943xgvfh943x2cesxumngenx8yunqq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kfqqta3",
+  "feed_guid": "729a1215-d367-5e8e-88d0-d705d35fb82c",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/ZTVlZGY2M2ItMWIwYS00Y2Q5LWJkMTctYmVjMDc3NGZmOTkw/OWU0ZTA1ZTAtZGUzNy00OGUyLWE4OTUtZTkzMGM0YzQwNjQz.mp3",
+  "stream_url": "https://op3.dev/e,pg=729a1215-d367-5e8e-88d0-d705d35fb82c/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/ZTVlZGY2M2ItMWIwYS00Y2Q5LWJkMTctYmVjMDc3NGZmOTkw/OWU0ZTA1ZTAtZGUzNy00OGUyLWE4OTUtZTkzMGM0YzQwNjQz.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/fuck-the-fucking-fuckers-inspired-by-chiefmonkey/fuck-the-fucking-fuckers-inspired-by-chiefmonkey.mp3",
+  "source_bytes": 3239607,
+  "source_sha256": "e64c612f6c69feb0704af93191060f6709a4d9c9aeef7ef6c71c1ccef7a2f26c",
+  "duration_s": 165.0,
+  "source_lufs": -7.5,
+  "target_lufs": -16.0,
+  "on_air": false,
+  "hold": "Near the end (about 2:16 to 2:32) the song wishes death on the money system's rulers. CLAUDE.md: no violence, and no hate is taken over, even from a 1:1 source. The stream cannot skip the passage; only an edit by Zaza could change that.",
+  "weeks": [],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "hold",
+   "themes": "Rage at bailouts and finance-run politics, with Bitcoin as the way out for the people who pay.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": []
+ },
+ {
+  "asset": "architects-of-tomorrow",
+  "title": "Architects of Tomorrow",
+  "artist": "Zazawowow",
+  "album": "Architects of Tomorrow",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/4ffc50b9-fdfc-4f09-b9a8-aa33732ad9ed",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrzdtpvcen2wpj95cnxde4956xgctx95ungcfn956kzcfev9snxvecvsurqq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kf3z9ls",
+  "feed_guid": "3faf056e-c5b0-5db2-81ba-385482ffc51c",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/MTVhZjM1ODItMTM3NS00ZGFmLTk0YTMtNWFhOWFhMzM4ZDgw/NGZmYzUwYjktZmRmYy00ZjA5LWI5YTgtYWEzMzczMmFkOWVk.mp3",
+  "stream_url": "https://op3.dev/e,pg=3faf056e-c5b0-5db2-81ba-385482ffc51c/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/MTVhZjM1ODItMTM3NS00ZGFmLTk0YTMtNWFhOWFhMzM4ZDgw/NGZmYzUwYjktZmRmYy00ZjA5LWI5YTgtYWEzMzczMmFkOWVk.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/architects-of-tomorrow/architects-of-tomorrow.mp3",
+  "source_bytes": 3440261,
+  "source_sha256": "3aa01147108a6e6f54f4801d88527233644fdf62e3619a2b7c9b968bfd10e068",
+  "duration_s": 180.65,
+  "source_lufs": -8.2,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "A builders' vow: privacy first, power spread out, web5 built in the open around the Timechain.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/architects-of-tomorrow.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 1342603,
+    "sha256": "d6bc26ee56a2f42c9c29d389656160fc3e1f721b18ff4eefe64e1f116df6e83a"
+   }
+  ]
+ },
+ {
+  "asset": "stacks-or-shackles",
+  "title": "Stacks or Shackles",
+  "artist": "Zazawowow",
+  "album": "Stacks or Shackles",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/d8360cd2-c871-453f-96b5-a833f4d718be",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrwvtrvfjrwcfn94jxgcfe956rjvmx94skvery95en2e3jxd3x2dtp8yursq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4k5rmst4",
+  "feed_guid": "b8508a4d-872f-5329-bdd9-1fb568a96f54",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/NzFjYmQ3YTMtZGRhOS00OTNmLWFmZGQtMzVmMjNiZTVhOTg4/ZDgzNjBjZDItYzg3MS00NTNmLTk2YjUtYTgzM2Y0ZDcxOGJl.mp3",
+  "stream_url": "https://op3.dev/e,pg=b8508a4d-872f-5329-bdd9-1fb568a96f54/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/NzFjYmQ3YTMtZGRhOS00OTNmLWFmZGQtMzVmMjNiZTVhOTg4/ZDgzNjBjZDItYzg3MS00NTNmLTk2YjUtYTgzM2Y0ZDcxOGJl.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/stacks-or-shackles/stacks-or-shackles.mp3",
+  "source_bytes": 5834935,
+  "source_sha256": "5d9d956f35f68842461f3cbdd84f0ec07b1db3edef0f1c7f9534a6a676472eed",
+  "duration_s": 305.96,
+  "source_lufs": -9.8,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   1,
+   2,
+   4,
+   6
+  ],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "Both sides of the Core-or-Knots data dispute, teasing each tribe and leaving the choice to each node runner.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/stacks-or-shackles.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 2391637,
+    "sha256": "3e4f8bec35bc6a11e5e9b06d6939ba243da77e1e0071fecaaa94cb80301f0b26"
+   }
+  ]
+ },
+ {
+  "asset": "its-the-only-way-through",
+  "title": "It's the only way through",
+  "artist": "Zazawowow",
+  "album": "It's the only way through",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/db339104-c7ac-4f89-9cd4-b4eab7151c0d",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrzwr98q6rscec95crycmp956xvc3e95uxxer995eryv3hxvmrsdfex5crwq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kmwjt6u",
+  "feed_guid": "a2338f64-b0a8-59d0-99cc-f7f6f7431fab",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/MThlODQ4YzgtMDJjYS00ZmI5LThjZGUtMjIyNzM2ODU5NTA3/ZGIzMzkxMDQtYzdhYy00Zjg5LTljZDQtYjRlYWI3MTUxYzBk.mp3",
+  "stream_url": "https://op3.dev/e,pg=a2338f64-b0a8-59d0-99cc-f7f6f7431fab/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/MThlODQ4YzgtMDJjYS00ZmI5LThjZGUtMjIyNzM2ODU5NTA3/ZGIzMzkxMDQtYzdhYy00Zjg5LTljZDQtYjRlYWI3MTUxYzBk.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/it-s-the-only-way-through/it-s-the-only-way-through.mp3",
+  "source_bytes": 5025329,
+  "source_sha256": "89e5e6d0801ad282970b30d3c0c4db2f06e1733ecb33dda5090f8202fb19551b",
+  "duration_s": 252.04,
+  "source_lufs": -9.8,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   1,
+   6
+  ],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "An A-to-Z tour of the Bitcoin world in which everyone has a part, from node runners to coders.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/its-the-only-way-through.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 2014458,
+    "sha256": "23c34fd0640b605a993629a55fb187c3a43ef5f18d1bc8ea7d163707ab104359"
+   }
+  ]
+ },
+ {
+  "asset": "all-the-leaves-are-brown",
+  "title": "All The Leaves Are Brown",
+  "artist": "Zazawowow",
+  "album": "All The Leaves Are Brown",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/ff07e9e5-b0ec-48b0-9e08-290d2880ba7e",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrqerx89jkgwtz95mrwery956xvdty95ungcf3956n2vfnv5ckvd35xqukyq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kfpeht8",
+  "feed_guid": "94e31dc4-0919-5726-9001-d9758f944fcd",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/MGRmOWVkOWItNjdkZC00ZjVkLTk0YTEtNTUxM2UxZjY0MDli/ZmYwN2U5ZTUtYjBlYy00OGIwLTllMDgtMjkwZDI4ODBiYTdl.mp3",
+  "stream_url": "https://op3.dev/e,pg=94e31dc4-0919-5726-9001-d9758f944fcd/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/MGRmOWVkOWItNjdkZC00ZjVkLTk0YTEtNTUxM2UxZjY0MDli/ZmYwN2U5ZTUtYjBlYy00OGIwLTllMDgtMjkwZDI4ODBiYTdl.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/all-the-leaves-are-brown/all-the-leaves-are-brown.mp3",
+  "source_bytes": 2917221,
+  "source_sha256": "7dc8d17aefa1590f2e968628cab45519c854fbffffe713f9c5ea32db768e7b7e",
+  "duration_s": 132.12,
+  "source_lufs": -14.0,
+  "target_lufs": -16.0,
+  "on_air": false,
+  "hold": "No hate is taken over (CLAUDE.md): the hook uses a word for gay people as an insult (about 0:43, 1:23 and 2:03), and a verse makes a sexual joke about a preacher (about 0:47 to 1:15). Held until Felix decides.",
+  "weeks": [],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "ask-felix",
+   "themes": "A parody daydream about Bitcoin on a grey fiat day, with regret at coming late.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": []
+ },
+ {
+  "asset": "sound-money",
+  "title": "Sound Money",
+  "artist": "Zazawowow",
+  "album": "Sound Money",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/91bfa259-c340-4ca8-9861-ed7089ae35d7",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjr2vpsxgckgep494nxgcnr956xgcf495urvdty956nwwrpxajrxv3jxscryq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4k0g5pz4",
+  "feed_guid": "02a81cad-f208-519b-a236-480a6a8ec05f",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/NTAwMjFkZDUtZmRiYy00ZGE1LTg2NWQtNTc4YTdkMzIyNDAy/OTFiZmEyNTktYzM0MC00Y2E4LTk4NjEtZWQ3MDg5YWUzNWQ3.mp3",
+  "stream_url": "https://op3.dev/e,pg=02a81cad-f208-519b-a236-480a6a8ec05f/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/NTAwMjFkZDUtZmRiYy00ZGE1LTg2NWQtNTc4YTdkMzIyNDAy/OTFiZmEyNTktYzM0MC00Y2E4LTk4NjEtZWQ3MDg5YWUzNWQ3.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/sound-money/sound-money.mp3",
+  "source_bytes": 4802848,
+  "source_sha256": "b66e33193dda0bce64f5363fa244872ac2007d22fbf087fae4d7d65e2b8db1bb",
+  "duration_s": 254.84,
+  "source_lufs": -9.1,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   2,
+   3,
+   6
+  ],
+  "night": true,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "Self-irony about preaching sound money while living on big platforms; habits must match convictions.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/sound-money.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 1899614,
+    "sha256": "07a7eff9bd89ece813acd6cdabdf0ecf276cb39a242a268c75461b3978dd013a"
+   }
+  ]
+ },
+ {
+  "asset": "smri",
+  "title": "SMRI",
+  "artist": "Zazawowow",
+  "album": "SMRI",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/a31cfab9-476b-4002-9650-943acd7d7d28",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrxcesxqursetr94snge3n956rzvtp95ur2dny94jrjvrxxqek2cf5xvenqq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kf7qdn2",
+  "feed_guid": "8285e292-d5fc-548e-826d-24c6ee309b56",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/M2MwMDg4ZWMtYTRmMy00MTFhLTg1NmQtZDkwZjAzZWE0MzMw/YTMxY2ZhYjktNDc2Yi00MDAyLTk2NTAtOTQzYWNkN2Q3ZDI4.mp3",
+  "stream_url": "https://op3.dev/e,pg=8285e292-d5fc-548e-826d-24c6ee309b56/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/M2MwMDg4ZWMtYTRmMy00MTFhLTg1NmQtZDkwZjAzZWE0MzMw/YTMxY2ZhYjktNDc2Yi00MDAyLTk2NTAtOTQzYWNkN2Q3ZDI4.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/smri/smri.mp3",
+  "source_bytes": 4092813,
+  "source_sha256": "d93e57636d13d07702d522806d54f6f31296719d0193d443ae0d04e99e6a07de",
+  "duration_s": 200.06,
+  "source_lufs": -13.8,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   1,
+   2,
+   6
+  ],
+  "night": true,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "Pay for the legal defence of privacy-tool builders instead of only praising privacy on air.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/smri.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 1509924,
+    "sha256": "abed6a18d1c0645cf79a7e38bbda27485e0b38e208cbfeb979bdeb56235ad48c"
+   }
+  ]
+ },
+ {
+  "asset": "max-says-build",
+  "title": "Max Says Build",
+  "artist": "Zazawowow",
+  "album": "Max Says Build",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/4d744796-36b2-429f-a40d-8069a2b0a55a",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrwe3cvd3n2dph95mkyepj956rsvnr95urjv3e95uxzwrxvs6njet9vcerjq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kdjutp6",
+  "feed_guid": "0d12eab3-32ca-54cc-a4e9-b3fb091c832c",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/N2Y4Y2M1NDctN2JkMi00ODJjLTg5MjktOGE4ZmQ1OWVlZjI5/NGQ3NDQ3OTYtMzZiMi00MjlmLWE0MGQtODA2OWEyYjBhNTVh.mp3",
+  "stream_url": "https://op3.dev/e,pg=0d12eab3-32ca-54cc-a4e9-b3fb091c832c/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/N2Y4Y2M1NDctN2JkMi00ODJjLTg5MjktOGE4ZmQ1OWVlZjI5/NGQ3NDQ3OTYtMzZiMi00MjlmLWE0MGQtODA2OWEyYjBhNTVh.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/max-says-build/max-says-build.mp3",
+  "source_bytes": 3725123,
+  "source_sha256": "2a6030f3da63426d8e5b2fc804330238be3809e101d6486a128b0a2ddb1376b3",
+  "duration_s": 186.87,
+  "source_lufs": -8.4,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   1,
+   3,
+   6
+  ],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "Stop talking and build: parallel systems without asking, real meeting places, makers backing makers.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/max-says-build.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 1401959,
+    "sha256": "99266d1fd913549d97ddc2b89dafecf87ef625a0362edb9303d0f9d7807f324c"
+   }
+  ]
+ },
+ {
+  "asset": "winning-is-invisible-shadrap",
+  "title": "Winning is Invisible (Shadrap)",
+  "artist": "Zazawowow",
+  "album": "Winning is Invisible (Shadrap)",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/a111458b-f8a4-4cb2-b38e-bf474bd121ac",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrxwp5v5cxvef495crvdnp956xywfk95urzcen94jnwdm9vdjnxvnpv5crvq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kddw3e3",
+  "feed_guid": "f92a9c43-a62e-57d0-8244-5c8158177360",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/Mzg0ZTBmZTUtMDY2YS00Yjk2LTgxYzMtZTc3ZWNlMzJhZTA2/YTExMTQ1OGItZjhhNC00Y2IyLWIzOGUtYmY0NzRiZDEyMWFj.mp3",
+  "stream_url": "https://op3.dev/e,pg=f92a9c43-a62e-57d0-8244-5c8158177360/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/Mzg0ZTBmZTUtMDY2YS00Yjk2LTgxYzMtZTc3ZWNlMzJhZTA2/YTExMTQ1OGItZjhhNC00Y2IyLWIzOGUtYmY0NzRiZDEyMWFj.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/winning-is-invisible-shadrap/winning-is-invisible-shadrap.mp3",
+  "source_bytes": 3757558,
+  "source_sha256": "ae6003b88ec5dc19b339f7272723a9e65636abbc0ed69d1cc45e27471406940f",
+  "duration_s": 200.43,
+  "source_lufs": -7.9,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   4,
+   5,
+   6
+  ],
+  "night": true,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "Many small self-reliant communities win by staying unseen; success is daily self-rule, not price.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/winning-is-invisible-shadrap.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 1498972,
+    "sha256": "c0c2cbf18379e9f66165b31b32b0227febf1aef490b363a6f1f459b6c41f4d5e"
+   }
+  ]
+ },
+ {
+  "asset": "chaos-reigns",
+  "title": "Chaos Reigns",
+  "artist": "Zazawowow",
+  "album": "Chaos Reigns",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/9d9d3cac-aeb8-4e74-9512-a8335dd93834",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrvdrrxvmnzcec94nxyvry956xzdpe95urqv3h95ukycfnxyekxc3n89nxvq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kecs6zl",
+  "feed_guid": "7a7e509b-0b69-514e-b3c3-cc717987030c",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/NjRjMzcxYzgtZmIwZC00YTQ5LTgwMjctOWJhMzEzY2IzOWZm/OWQ5ZDNjYWMtYWViOC00ZTc0LTk1MTItYTgzMzVkZDkzODM0.mp3",
+  "stream_url": "https://op3.dev/e,pg=7a7e509b-0b69-514e-b3c3-cc717987030c/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/NjRjMzcxYzgtZmIwZC00YTQ5LTgwMjctOWJhMzEzY2IzOWZm/OWQ5ZDNjYWMtYWViOC00ZTc0LTk1MTItYTgzMzVkZDkzODM0.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/chaos-reigns/chaos-reigns.mp3",
+  "source_bytes": 3848946,
+  "source_sha256": "8c3c91d9235b102a190412548f7f7fbd27090a03279a7d2af3ed3245e8ac7349",
+  "duration_s": 206.17,
+  "source_lufs": -7.6,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   1,
+   6
+  ],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "On an internet built to steer people, Bitcoin is the fixed, leaderless record; against extraction and red tape.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/chaos-reigns.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 1511679,
+    "sha256": "f45e065c28e722cf8a55af1c45e63ae324b52743e20a4997267ff948c2ff7251"
+   }
+  ]
+ },
+ {
+  "asset": "caveat-emptor",
+  "title": "Caveat Emptor",
+  "artist": "Zazawowow",
+  "album": "Caveat Emptor",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/670592dd-f3fa-4a15-84f1-94ef072512db",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjx2ce5vsuxgeph95cxvdnz956rqwph943rsce495erxenxxgukycmy89jnjq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kyc9kn9",
+  "feed_guid": "1695d5e1-7efc-5745-8335-32e3a6f2300e",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/ZWM0ZDhkZDctMGY2Yi00MDg3LWI4YzUtMjNmZjI5YmNkOWU5/NjcwNTkyZGQtZjNmYS00YTE1LTg0ZjEtOTRlZjA3MjUxMmRi.mp3",
+  "stream_url": "https://op3.dev/e,pg=1695d5e1-7efc-5745-8335-32e3a6f2300e/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/ZWM0ZDhkZDctMGY2Yi00MDg3LWI4YzUtMjNmZjI5YmNkOWU5/NjcwNTkyZGQtZjNmYS00YTE1LTg0ZjEtOTRlZjA3MjUxMmRi.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/caveat-emptor/caveat-emptor.mp3",
+  "source_bytes": 3687854,
+  "source_sha256": "691ba8c93ba9acd0afc4f71d32ed7465dd63ec5b88a852d5005f61919bc52881",
+  "duration_s": 183.65,
+  "source_lufs": -8.2,
+  "target_lufs": -16.0,
+  "on_air": false,
+  "hold": "The chorus (about 0:41 to 1:00, again near 1:24 and 2:07) mocks pandemic fear and people who wear masks, and with them those who mask for their health, a topic outside the game's red thread; it also puts a doubtful religious word beside a crude insult. The token satire alone would suit the station. One listen at about 0:41 to 1:00. Held until Felix decides.",
+  "weeks": [],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "ask-felix",
+   "themes": "A street-preacher satire on hype and token gambling with Bitcoin as the way out: buyer beware.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": []
+ },
+ {
+  "asset": "110",
+  "title": "110",
+  "artist": "Zazawowow",
+  "album": "110",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/7d67bc9f-2cd0-45c3-80ef-7e7487dfd9b2",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrjvn9xyerjepe95mnsdpc956xgdt995urjdmy95ur2vpjxa3nzwfsxajxgq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kyx4zfp",
+  "feed_guid": "62d0fa8e-ca64-56a9-8b5b-83ad7dbfbf39",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/OTJlMTI5ZDktNzg0OC00ZDVlLTg5N2QtODUwMjdjMTkwN2Rk/N2Q2N2JjOWYtMmNkMC00NWMzLTgwZWYtN2U3NDg3ZGZkOWIy.mp3",
+  "stream_url": "https://op3.dev/e,pg=62d0fa8e-ca64-56a9-8b5b-83ad7dbfbf39/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/OTJlMTI5ZDktNzg0OC00ZDVlLTg5N2QtODUwMjdjMTkwN2Rk/N2Q2N2JjOWYtMmNkMC00NWMzLTgwZWYtN2U3NDg3ZGZkOWIy.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/110/110.mp3",
+  "source_bytes": 3580442,
+  "source_sha256": "719e405e07278e82b33255dcd10a14654e5100ca29d7ec35f5a3e45658b8f2a8",
+  "duration_s": 182.82,
+  "source_lufs": -8.3,
+  "target_lufs": -16.0,
+  "on_air": false,
+  "hold": "A one-sided anthem in a live dispute (the filter side of the Core-or-Knots data fight), and a diss verse that mocks one real man as a poser (about 1:23 to 1:43; his name is unresolved). The game never mocks Bitcoin public figures directly (CLAUDE.md); the soundtrack review keeps the radio out of the dispute (Stacks or Shackles, on air, shows both sides). One listen at about 1:23 to 1:43. Held until Felix decides.",
+  "weeks": [],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "ask-felix",
+   "themes": "A combative anthem for spam filters and node runners in the fight over what the chain should carry.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": []
+ },
+ {
+  "asset": "suitcoiners",
+  "title": "Suitcoiners",
+  "artist": "Zazawowow",
+  "album": "Suitcoiners",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/417703a9-7662-4ce6-aacb-e17d0543dd69",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjr2vtrv9jnswpe95uxvwfe956xydtr95ukgdes94jrjcm9vy6xxcen8pjx2q3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4k7da8tu",
+  "feed_guid": "a79f3e58-a12c-5424-852b-b5c74ead3761",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/NTFjYWU4ODktOGY5OS00YjVjLTlkNzAtZDljZWE0Y2MzOGRl/NDE3NzAzYTktNzY2Mi00Y2U2LWFhY2ItZTE3ZDA1NDNkZDY5.mp3",
+  "stream_url": "https://op3.dev/e,pg=a79f3e58-a12c-5424-852b-b5c74ead3761/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/NTFjYWU4ODktOGY5OS00YjVjLTlkNzAtZDljZWE0Y2MzOGRl/NDE3NzAzYTktNzY2Mi00Y2U2LWFhY2ItZTE3ZDA1NDNkZDY5.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/suitcoiners/suitcoiners.mp3",
+  "source_bytes": 3729895,
+  "source_sha256": "f893f8bc5a07508f197fb24cfa88a74cdc6ca0d52955a689b318a195f9960e9b",
+  "duration_s": 191.83,
+  "source_lufs": -8.3,
+  "target_lufs": -16.0,
+  "on_air": false,
+  "hold": "An Epstein insinuation against a named living person (about 0:15 to 0:48), a planned W1 cameo. No hate is taken over, and the game never mocks Bitcoin public figures directly (CLAUDE.md). Held until Felix decides.",
+  "weeks": [],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "ask-felix",
+   "themes": "A call for daylight on suits and hidden ties in Bitcoin culture, aimed at one named person.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": []
+ },
+ {
+  "asset": "follow-the-thread",
+  "title": "Follow The Thread",
+  "artist": "Zazawowow",
+  "album": "Same Hands",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/9ac63dbc-cf97-4fbd-a66b-da34d43b4681",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrxd3kvsckgvp595en2dph956rvwfc94sk2d3594snzvfhxgexgetzvvexgq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4k8r9w3e",
+  "feed_guid": "4b1ebf81-3d8e-5e09-8de3-d76801359de1",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/MzY2ZDFkMDQtMzU0Ny00Njk4LWFlNjQtYTExNzIyZGViYzJk/OWFjNjNkYmMtY2Y5Ny00ZmJkLWE2NmItZGEzNGQ0M2I0Njgx.mp3",
+  "stream_url": "https://op3.dev/e,pg=4b1ebf81-3d8e-5e09-8de3-d76801359de1/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/MzY2ZDFkMDQtMzU0Ny00Njk4LWFlNjQtYTExNzIyZGViYzJk/OWFjNjNkYmMtY2Y5Ny00ZmJkLWE2NmItZGEzNGQ0M2I0Njgx.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/same-hands/follow-the-thread.mp3",
+  "source_bytes": 6561693,
+  "source_sha256": "4367c839ff66b0f684e4438f22188fd8021d6a8eaf86ecab98d4c55fb8a139e4",
+  "duration_s": 276.92,
+  "source_lufs": -17.9,
+  "target_lufs": -16.0,
+  "on_air": false,
+  "hold": "Personal attacks on named living Bitcoin developers in a live dispute, with a sneer at diversity fellowships (about 0:30 to 0:40 and 2:01 to 3:29). No hate is taken over (CLAUDE.md), and the game takes no side in that dispute. Held until Felix decides.",
+  "weeks": [],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "ask-felix",
+   "themes": "Traces who steers Bitcoin Core development through funding, hiring and moderation, naming developers.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": []
+ },
+ {
+  "asset": "ep",
+  "title": "EP",
+  "artist": "Zazawowow",
+  "album": "EP",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/1b7a7bdf-9527-4ad3-901a-fbd94979b67a",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjxydt9xp3r2d3e956nvcfc956xget995urqep3943n2c3sxgenwc3exy6rxq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4ke9zh09",
+  "feed_guid": "00a9158e-099d-5694-95ff-a5c538c61eef",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/YjVlMGI1NjktNTZhOC00ZGVlLTgwZDEtYzViMDIzN2I5MTQz/MWI3YTdiZGYtOTUyNy00YWQzLTkwMWEtZmJkOTQ5NzliNjdh.mp3",
+  "stream_url": "https://op3.dev/e,pg=00a9158e-099d-5694-95ff-a5c538c61eef/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/YjVlMGI1NjktNTZhOC00ZGVlLTgwZDEtYzViMDIzN2I5MTQz/MWI3YTdiZGYtOTUyNy00YWQzLTkwMWEtZmJkOTQ5NzliNjdh.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/ep/ep.mp3",
+  "source_bytes": 4641837,
+  "source_sha256": "1c54a2ec61103fed0a12ced577d5e940d5e785b1db767d74ee8abc975860505d",
+  "duration_s": 214.72,
+  "source_lufs": -13.7,
+  "target_lufs": -16.0,
+  "on_air": false,
+  "hold": "Smears named living Bitcoiners with Epstein ties and a sexual insinuation (about 0:42 to 2:14); one of them is a planned W1 cameo. No hate is taken over, and the game never mocks Bitcoin public figures directly (CLAUDE.md). Held until Felix decides.",
+  "weeks": [],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "ask-felix",
+   "themes": "Campaigns for a soft fork against data spam and pins money motives on named opponents.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": []
+ },
+ {
+  "asset": "plug-in-mesh-up",
+  "title": "Plug In Mesh UP",
+  "artist": "Zazawowow",
+  "album": "Plug In Mesh UP",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/aec584bd-0e83-4234-9b5c-f721aba5c37f",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjxzdrxxv6rvdnx95ersdej956r2enr94skzcmy95exvd3kvdsnwvecxqunzq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4ks47nhg",
+  "feed_guid": "0c905144-6228-5d25-b7ca-949d01ac1b25",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/YTRmMzQ2NmYtMjg3Mi00NWZjLWFhY2QtMmY2NmNhNzM4MDkx/YWVjNTg0YmQtMGU4My00MjM0LTliNWMtZjcyMWFiYTVjMzdm.mp3",
+  "stream_url": "https://op3.dev/e,pg=0c905144-6228-5d25-b7ca-949d01ac1b25/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/YTRmMzQ2NmYtMjg3Mi00NWZjLWFhY2QtMmY2NmNhNzM4MDkx/YWVjNTg0YmQtMGU4My00MjM0LTliNWMtZjcyMWFiYTVjMzdm.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/plug-in-mesh-up/plug-in-mesh-up.mp3",
+  "source_bytes": 5751405,
+  "source_sha256": "80949b5587551e57d0ca63fc07319122862a01c92d1c79335bdc67ff90a56cd7",
+  "duration_s": 221.88,
+  "source_lufs": -13.5,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   4,
+   6
+  ],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "A net people own: their own keys, a server at home, and a mesh that pays its relays with no company between.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/plug-in-mesh-up.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 1872644,
+    "sha256": "6291da7e9e9f53cd2b3cffc87c7808ef8225024956f1bc923e468c76b2135cf8"
+   }
+  ]
+ },
+ {
+  "asset": "whos-garden",
+  "title": "Who's Garden?",
+  "artist": "Zazawowow",
+  "album": "Who's Garden",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/0e368883-0899-46cb-9b81-8b364a3c427e",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrqenrv9jrzdfn95en2wrz956r2dt995uxvdt995mrgvesxqux2dpe8qunsq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kwye0ka",
+  "feed_guid": "b95c134b-4cf0-5add-b689-988bbe243d11",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/MGZjYWQxNTMtMzU4Yi00NTVlLThmNWUtNjQzMDA4ZTQ5ODk4/MGUzNjg4ODMtMDg5OS00NmNiLTliODEtOGIzNjRhM2M0Mjdl.mp3",
+  "stream_url": "https://op3.dev/e,pg=b95c134b-4cf0-5add-b689-988bbe243d11/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/MGZjYWQxNTMtMzU4Yi00NTVlLThmNWUtNjQzMDA4ZTQ5ODk4/MGUzNjg4ODMtMDg5OS00NmNiLTliODEtOGIzNjRhM2M0Mjdl.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/who-s-garden/who-s-garden.mp3",
+  "source_bytes": 5550621,
+  "source_sha256": "21c3e8a0e0308574b12dd71c20f9675899d6501c8d2c24a61782f81e41c85507",
+  "duration_s": 242.16,
+  "source_lufs": -12.9,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   2,
+   3,
+   4,
+   6
+  ],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "Leave walled gardens and tend your own: self-hosting, identity you carry, money you hold.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/whos-garden.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 1981833,
+    "sha256": "219e1d262fec92122fe747cda9031f0603d7dbdae380bda912848f1552224521"
+   }
+  ]
+ },
+ {
+  "asset": "god-is-decentralized",
+  "title": "GOD IS DECENTRALIZED",
+  "artist": "Zazawowow",
+  "album": "GOD IS DECENTRALIZED",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/b94070d7-275f-44ec-85ec-fedb6bf8dc0b",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjxvd3nvvmnvveh94jrje3s956xxet995unqv3k95ux2ef5vcuxvetpv43kgq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4k6z6pw7",
+  "feed_guid": "94ed141d-6381-52e7-b046-e1702b72975a",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/ZjYzYzc2MzctZDlmMC00Y2VlLTkwMjYtOGVlNGY4ZmVhZWNk/Yjk0MDcwZDctMjc1Zi00NGVjLTg1ZWMtZmVkYjZiZjhkYzBi.mp3",
+  "stream_url": "https://op3.dev/e,pg=94ed141d-6381-52e7-b046-e1702b72975a/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/ZjYzYzc2MzctZDlmMC00Y2VlLTkwMjYtOGVlNGY4ZmVhZWNk/Yjk0MDcwZDctMjc1Zi00NGVjLTg1ZWMtZmVkYjZiZjhkYzBi.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/god-is-decentralized/god-is-decentralized.mp3",
+  "source_bytes": 4469877,
+  "source_sha256": "26d8d5e15c9fef8b0a7a8a384a96fadc3d15fa94527d52ad9b0194eafb13c0aa",
+  "duration_s": 198.72,
+  "source_lufs": -14.3,
+  "target_lufs": -16.0,
+  "on_air": false,
+  "hold": "Every machine pass writes a homophobic slur at about 1:34 to 1:36 (most likely the name of a bag that blocks a phone's signal), and four of five re-reads hear an order to shoot in an ad-lib at about 2:05 (most likely a call to release software). CLAUDE.md: no violence, and no hate is taken over, even from a 1:1 source. One listen at about 1:33 to 2:07 settles both and a sound tagged as gunfire at about 1:41. Held until Felix decides.",
+  "weeks": [],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "ask-felix",
+   "themes": "Self-custody as a creed: nobody between a person and their keys, money or faith; against everyday surveillance.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": []
+ },
+ {
+  "asset": "the-new-tower",
+  "title": "The New Tower",
+  "artist": "Zazawowow",
+  "album": "The New Tower",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/00281e9b-b6d4-48ef-b589-8b283849c26d",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrjenzxgmxgwfc95mnqd35956xzdt9943xycfn95uxvvm9xvuxxd3cx5cnwq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4ka9vjdy",
+  "feed_guid": "94083d1d-94af-5d48-bcc6-aa8822923978",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/OWZiMjZkOTgtNzA2NC00YTVlLWJiYTMtOGYzZTM4YzY4NTE3/MDAyODFlOWItYjZkNC00OGVmLWI1ODktOGIyODM4NDljMjZk.mp3",
+  "stream_url": "https://op3.dev/e,pg=94083d1d-94af-5d48-bcc6-aa8822923978/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/OWZiMjZkOTgtNzA2NC00YTVlLWJiYTMtOGYzZTM4YzY4NTE3/MDAyODFlOWItYjZkNC00OGVmLWI1ODktOGIyODM4NDljMjZk.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/the-new-tower/the-new-tower.mp3",
+  "source_bytes": 5894829,
+  "source_sha256": "f81419cc595d301b3a2d70f9b3505403e3110b99835ffed86adee10ccb280c99",
+  "duration_s": 254.2,
+  "source_lufs": -14.4,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   2,
+   4,
+   5,
+   6
+  ],
+  "night": true,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "Babel retold: a central tower falls when its one channel breaks; many small nodes with their own keys last.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/the-new-tower.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 2028715,
+    "sha256": "e175c946eb331974bd6b1a134bd722f12114d3db211bc6857143699342496e9d"
+   }
+  ]
+ },
+ {
+  "asset": "michael-michael-saylor",
+  "title": "Michael Michael Saylor",
+  "artist": "Zazawowow",
+  "album": "Michael Michael Saylor",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/ba80e385-62a5-4309-ac1e-bb0493b8539f",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrjcn9xd3kgcm995crzdt9956x2dm995uxven9943nqvfh8y6r2dpkx43ngq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kahm8s4",
+  "feed_guid": "01ca909d-fe33-5275-b2b6-0f2267fd4092",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/OWJlM2NkY2UtMDE1ZS00ZTdlLThmZmUtYzAxNzk0NTQ2NWM0/YmE4MGUzODUtNjJhNS00MzA5LWFjMWUtYmIwNDkzYjg1Mzlm.mp3",
+  "stream_url": "https://op3.dev/e,pg=01ca909d-fe33-5275-b2b6-0f2267fd4092/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/OWJlM2NkY2UtMDE1ZS00ZTdlLThmZmUtYzAxNzk0NTQ2NWM0/YmE4MGUzODUtNjJhNS00MzA5LWFjMWUtYmIwNDkzYjg1Mzlm.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/michael-michael-saylor/michael-michael-saylor.mp3",
+  "source_bytes": 4297581,
+  "source_sha256": "b17ac91e315e7c973eb6df4c68a910a77081f81c6fb35d7779aa65d8e38fc366",
+  "duration_s": 182.99,
+  "source_lufs": -13.8,
+  "target_lufs": -16.0,
+  "on_air": false,
+  "hold": "A diss of Michael Saylor, a planned W2 cameo, and the game never mocks Bitcoin public figures directly (CLAUDE.md). One listen at about 0:40 to 1:05 settles two spots (a word that reads either as a death wish or as a finance term, an ad-lib read as a swear or a slur). Held until Felix decides.",
+  "weeks": [],
+  "night": false,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "ask-felix",
+   "themes": "Self-custody against paper Bitcoin held by companies and custodians, as a diss of one public figure.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": []
+ },
+ {
+  "asset": "the-path",
+  "title": "The Path",
+  "artist": "Zazawowow",
+  "album": "The Path",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/naddr1qvzqqqy0kvpzql92nkxewak9qkaq3hunw6agreu252c7fvuphk7r5j94v79mlxzaqqjrse3hxuexydmz94nrqe3n956xyvnz943rgdr994snyvtpxanrsvf4vvcrvqmy5rj",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjrgwrpxsmxxwpn95ckxcfc956rjvtx94sn2v3k94snyefkvd3ryvekvscnqq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4k33t3j9",
+  "feed_guid": "85fa09aa-6f64-5b5f-b941-053a897ce648",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/NDhhNDZjODMtMWNhOC00OTFmLWE1MjYtYTJlNmNiMjM2ZDEw/OGY3NzJiN2ItZjBmMy00YjJiLWI0NGUtYTIxYTdmODE1YzA2.mp3",
+  "stream_url": "https://op3.dev/e,pg=85fa09aa-6f64-5b5f-b941-053a897ce648/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/NDhhNDZjODMtMWNhOC00OTFmLWE1MjYtYTJlNmNiMjM2ZDEw/OGY3NzJiN2ItZjBmMy00YjJiLWI0NGUtYTIxYTdmODE1YzA2.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/the-path/the-path.mp3",
+  "source_bytes": 4482338,
+  "source_sha256": "4290dd5dcbeb93966d71bc6c4689c9b1ea69f4c60150a561b161507d67fb595c",
+  "duration_s": 292.8,
+  "source_lufs": -10.5,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "night": true,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "Freedom as a habit kept together, not bought: from schooling for obedience to keys, mesh and verification.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/the-path.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 2338544,
+    "sha256": "a0ecefe91d111f2adf8b8cd85e27b15b403b692d2b4a29ac92609cc04be5dbab"
+   }
+  ]
+ },
+ {
+  "asset": "proof-of-fear",
+  "title": "Proof of Fear",
+  "artist": "Zazawowow",
+  "album": "Proof of Fear",
+  "album_tracks": 1,
+  "page_url": "https://wavlake.com/track/naddr1qvzqqqy0kvpzql92nkxewak9qkaq3hunw6agreu252c7fvuphk7r5j94v79mlxzaqqjxvvp4xf3nscfk94jkzdfc956ryc3k95ux2etp94jkgdrrxg6n2wpcvvckxhvvf25",
+  "feed_url": "https://feeds.wavlake.com/v1/album/naddr1qqjryefnx9jnjvps95mrgdpc956rgery95urwwp394skydnrvd3kxvtzxd3rjq3q0j4fmrvhwmzstwsgm7fhdw5pu7929v0ykwqmm0p6fz6k0zalnpwsxpqqqzz4kgfwchu",
+  "feed_guid": "e992eb44-062e-5450-a122-f11aa36918ea",
+  "media_url": "https://stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/MmUzMWU5MDAtNjQ0OC00NGRkLTg3ODEtYWI2Y2NjYzFiM2I5/ZjA1MmM4YTYtZWE1OC00MmI2LThlZWEtZWQ0YzI1NTg4YzFj.mp3",
+  "stream_url": "https://op3.dev/e,pg=e992eb44-062e-5450-a122-f11aa36918ea/stream.wavlake.com/v1/feed-audio/7caa9d8d9776c505ba08df9376ba81e78aa2b1e4b381bdbc3a48b5678bbf985d/MmUzMWU5MDAtNjQ0OC00NGRkLTg3ODEtYWI2Y2NjYzFiM2I5/ZjA1MmM4YTYtZWE1OC00MmI2LThlZWEtZWQ0YzI1NTg4YzFj.mp3",
+  "license": "used with the artist's consent (SEC alumni; Felix relaying Zaza: the theme 2026-11-26, the whole catalogue 2026-12-10, 'opensource everything zazawowow': streams, local fallback copies, credits and DJ mentions), not a public licence",
+  "source_path": "assets-incoming/wavlake/proof-of-fear/proof-of-fear.mp3",
+  "source_bytes": 3994177,
+  "source_sha256": "3453831077cab152bade9f1016f0155b9909db876ad986f707cf4c43ba5c7ada",
+  "duration_s": 248.0,
+  "source_lufs": -10.3,
+  "target_lufs": -16.0,
+  "on_air": true,
+  "hold": "",
+  "weeks": [
+   1,
+   2,
+   3,
+   4,
+   5,
+   6
+  ],
+  "night": true,
+  "screen": {
+   "date": "2026-12-10",
+   "verdict": "on-air",
+   "themes": "Fear as a market weapon; trust in cryptography comes from proof anyone can repeat, not from authority.",
+   "by": "lore distil and check, run wf_39103c6b; soundtrack review, run wf_e1ab1b68"
+  },
+  "outputs": [
+   {
+    "path": "apps/web/public/assets/audio/soundtrack/proof-of-fear.ogg",
+    "codec": "libopus",
+    "bitrate_kbps": 64,
+    "bytes": 1995848,
+    "sha256": "e56cbde588e6652b77b9aa74beed24e1ae95eb875f0cfd14a86da1e688528927"
    }
   ]
  }

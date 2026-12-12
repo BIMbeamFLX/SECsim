@@ -1,9 +1,11 @@
 /**
  * Quote slots of the intro (INTRO.md section 9.2), all in one place with their source. Felix
- * released quotes from Michael Ende's Momo (2026-11-21); the wording is only ever copied from a
- * verified source, at most two sentences, marked as our own translation. Until a slot is filled
- * it shows our own fallback line without a source. The reading "printed money is a grey habit"
- * is ours, never Ende's opinion.
+ * released quotes from Michael Ende's Momo (2026-11-21); their wording is only ever copied from
+ * a cited source and checked against it (each note says how far), at most two sentences, and
+ * shown as our own translation. Eric Hughes's manifesto is quoted verbatim in English from its
+ * primary source. Every filled slot shows its credit wherever its line shows. An empty slot
+ * shows our own words, which never carry an author's name. The reading "printed money is a grey
+ * habit" is ours, never Ende's opinion.
  */
 
 /** Ids of every quote slot. */
@@ -17,16 +19,19 @@ export type QuoteSlotId =
   | 'quote.manifesto.motto'
   | 'quote.manifesto.opening';
 
-/** Where a filled quote comes from; every field is required once a slot is filled. */
-export interface QuoteSource {
-  /** The wording shown in the game (English). */
+/** Compare the cited wording as UTF-8 without quotes or a trailing newline. */
+type SourceText =
+  | { readonly ownTranslation: false; readonly originalLanguage: 'en'; readonly original: string }
+  | {
+    readonly ownTranslation: true;
+    readonly originalLanguage: 'de';
+    readonly originalSha256: string;
+    readonly originalSentences: 1 | 2;
+  };
+
+/** The displayed English wording and its source record. */
+export type QuoteSource = SourceText & {
   readonly en: string;
-  /** The original wording as printed in the cited source. */
-  readonly original: string;
-  /** Language of the original, e.g. 'de'. */
-  readonly originalLanguage: string;
-  /** True if `en` is our own translation of `original`. */
-  readonly ownTranslation: boolean;
   readonly author: string;
   readonly work: string;
   readonly year: number;
@@ -39,7 +44,7 @@ export interface QuoteSource {
   readonly checkedOn: string;
   /** The small source line shown under the quote. */
   readonly credit: string;
-}
+};
 
 /** One slot: filled with a checked quote, or still waiting for its wording. */
 export interface QuoteSlot {
@@ -66,11 +71,12 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
     id: 'quote.momo.q1',
     status: 'filled',
     where: 's26, big caption over the bay',
-    copyFrom: 'Part II "Die grauen Herren", ch. 6, Thienemann 1973, p. 57, de.wikiquote',
+    copyFrom: 'Part II, The Grey Gentlemen, ch. 6, Thienemann 1973, p. 57, de.wikiquote',
     fallback: 'Your time is yours.',
     quote: {
       en: 'For time is life. And life dwells in the heart.',
-      original: 'Denn Zeit ist Leben. Und das Leben wohnt im Herzen.',
+      originalSha256: '8d75934040a1f7dad5cc8b74e9de7c3726e9741973e1684d27d5608def03d326',
+      originalSentences: 2,
       originalLanguage: 'de',
       ownTranslation: true,
       author: 'Michael Ende',
@@ -85,19 +91,29 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
       credit: 'Michael Ende, Momo (1973) · own translation',
     },
     note:
-      'Answers the riddle of c00. Seinsche (mythos-magazin.de) cites the same two sentences ' +
-      'after "aber"; recheck the first word against a printed copy.',
+      'Answers the riddle of c00. Seinsche (mythos-magazin.de) uses a different opening ' +
+      'conjunction. Recheck the first word against a printed copy.',
   },
   'quote.momo.q2': {
     id: 'quote.momo.q2',
     status: 'slot',
     where: 'c00, replaces the three riddle captions and their credit',
     copyFrom:
-      'Part II, ch. 6, first paragraph (the everyday mystery, answered: time); Thienemann ' +
-      'teaching material PDF p. 15 (worksheet A6), de.wikiquote',
+      'Part II, ch. 6, first paragraph, sentence 1 (the everyday mystery, answered: time); ' +
+      'de.wikiquote, and the Thienemann teaching material PDF p. 15 (worksheet A6)',
     fallback: null,
     quote: null,
-    note: 'Open question for Felix: our riddle (two readings) or this quote?',
+    note:
+      'The opening riddle remains in place. The candidate is the first sentence of Part II, ' +
+      'ch. 6, Thienemann, Stuttgart 1973, ISBN 3-522-11940-1, p. 57, as for q1. The source ' +
+      'entry at de.wikiquote cites the 1986 printing. SHA-256 of the German sentence in UTF-8 ' +
+      'is b25007650e7d0d7ceb8e85bd1692d571b2b91467b4a1884f7899fc317ef70394. ' +
+      'Our translation is "There is a great and yet quite ordinary secret." The credit reads ' +
+      '"Michael Ende, Momo (1973) · own translation". ' +
+      'The German original agrees across de.wikiquote, the Thienemann teaching material ' +
+      '(thienemann.de, p. 15), the Thienemann press kit (presseportal.de, p. 6) and the Bern ' +
+      'theatre and filmernst school packs (checked 2026-12-10). Filled, it keeps the card at ' +
+      '7 s, and the riddle gives way: s13 "Twenty-one million. Ever." loses its setup.',
   },
   'quote.momo.q3': {
     id: 'quote.momo.q3',
@@ -107,7 +123,8 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
     fallback: null,
     quote: {
       en: 'Saved time is double time!',
-      original: 'Gesparte Zeit ist doppelt Zeit!',
+      originalSha256: '71606d3eb53bfcc3542973943faada126e1548922f9f1ee83360f5ee68e088fc',
+      originalSentences: 1,
       originalLanguage: 'de',
       ownTranslation: true,
       author: 'Michael Ende',
@@ -136,7 +153,8 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
     fallback: null,
     quote: {
       en: 'Your yes is enough for us. It cannot be taken back.',
-      original: 'Uns genügt ihre Zusage. Sie ist unwiderruflich.',
+      originalSha256: '2d810f165582d3d0a1915cdd472298643d949e094a33fc2c3967cd3acfde0a4e',
+      originalSentences: 2,
       originalLanguage: 'de',
       ownTranslation: true,
       author: 'Michael Ende',
@@ -151,10 +169,10 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
       credit: 'Michael Ende, Momo (1973) · own translation',
     },
     note:
-      'The Grey Gentlemen never speak (INTRO rule 1.13): the quote is a narrator box on their ' +
-      'ledger, the ledger is their voice. "Zusage" is the yes to an invitation, which DECLINE! ' +
-      'teaches to withhold. Wikiquote prints "ihre"; the formal "Ihre" is likely, recheck in ' +
-      'print. Agent 384/b is where Branch 384 and the hat bands come from.',
+      'The Grey Gentlemen never speak. The narrator quotes the ledger. The word for consent ' +
+      'means accepting an invitation, which DECLINE! teaches players to refuse. Wikiquote uses ' +
+      'a lowercase possessive. Recheck the formal capitalisation in print. Agent 384/b is ' +
+      'the source of Branch 384 and the hat bands.',
   },
   'quote.momo.q5': {
     id: 'quote.momo.q5',
@@ -180,23 +198,55 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
   },
   'quote.manifesto.motto': {
     id: 'quote.manifesto.motto',
-    status: 'slot',
+    status: 'filled',
     where: 'zine page Z1, the orange stamp',
     copyFrom:
-      'The three-word motto in "A Cypherpunk\'s Manifesto", 9 March 1993, ' +
-      'activism.net/cypherpunk/manifesto.html',
+      'The three-word motto in "A Cypherpunk\'s Manifesto", 9 March 1993, paragraph 9, ' +
+      'sentence 1, activism.net/cypherpunk/manifesto.html',
     fallback: null,
-    quote: null,
-    note: 'Fallback is zine.z1.stamp in lines.ts.',
+    quote: {
+      en: 'Cypherpunks write code.',
+      original: 'Cypherpunks write code.',
+      originalLanguage: 'en',
+      ownTranslation: false,
+      author: 'Eric Hughes',
+      work: "A Cypherpunk's Manifesto",
+      year: 1993,
+      part: 'The whole essay (one part)',
+      chapter: 'Paragraph 9, sentence 1',
+      edition: 'Posted 9 March 1993; the web copy at activism.net',
+      page: 'web page, no page numbers',
+      sourceUrl: 'https://www.activism.net/cypherpunk/manifesto.html',
+      checkedOn: '2026-12-10',
+      credit: "Eric Hughes, A Cypherpunk's Manifesto (1993)",
+    },
+    note: 'Replaces our stamp zine.z1.stamp ("They don\'t ask. They write code.").',
   },
   'quote.manifesto.opening': {
     id: 'quote.manifesto.opening',
-    status: 'slot',
-    where: 'zine page Z2, replaces "Private isn\'t secret."',
-    copyFrom: 'First sentence of "A Cypherpunk\'s Manifesto", 9 March 1993',
+    status: 'filled',
+    where: 'zine page Z2, replaces "1993: a manifesto. Private isn\'t secret."',
+    copyFrom:
+      'Second sentence of "A Cypherpunk\'s Manifesto", 9 March 1993 (paragraph 1, sentence 2), ' +
+      'activism.net/cypherpunk/manifesto.html',
     fallback: null,
-    quote: null,
-    note: "Source line then 'A Cypherpunk's Manifesto, 1993'. Fallback is zine.z2.text.",
+    quote: {
+      en: 'Privacy is not secrecy.',
+      original: 'Privacy is not secrecy.',
+      originalLanguage: 'en',
+      ownTranslation: false,
+      author: 'Eric Hughes',
+      work: "A Cypherpunk's Manifesto",
+      year: 1993,
+      part: 'The whole essay (one part)',
+      chapter: 'Paragraph 1, sentence 2',
+      edition: 'Posted 9 March 1993; the web copy at activism.net',
+      page: 'web page, no page numbers',
+      sourceUrl: 'https://www.activism.net/cypherpunk/manifesto.html',
+      checkedOn: '2026-12-10',
+      credit: "Eric Hughes, A Cypherpunk's Manifesto (1993)",
+    },
+    note: 'The slot keeps its old id; it holds the second sentence, the one our page paraphrased.',
   },
 };
 

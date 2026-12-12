@@ -2,6 +2,7 @@
  * Height of the backdrop surface: the coarse island raster, blended into the detailed bay at
  * its edge and sunk below it inside, so both never fight for the same pixels.
  */
+import { inRect, type Rect } from '../../heightfield';
 import type { BackdropGrid } from './format';
 
 /** Tunables of the seam between bay and backdrop, metres. */
@@ -14,7 +15,16 @@ export const SEAM = {
   innerSinkM: 30,
   /** The backdrop dips by up to innerSinkM under the apron within this distance of the bay. */
   dipM: 240,
+  /** In a SURFACE_SINKS rectangle, land lower than this over the sea is sunk with the sea. */
+  sliverM: 1.5,
 } as const;
+
+/**
+ * Rectangles, far from the bay, where raster nodes barely above the sea are slivers rather
+ * than land: between sunk sea nodes they draw thin chains of shore across the water. A staged
+ * set looking over such water registers its view here (world/stage); empty by default.
+ */
+export const SURFACE_SINKS: Rect[] = [];
 
 /** The detailed bay: a rectangle centred on the origin with its own terrain. */
 export interface Bay {
@@ -50,6 +60,19 @@ function sunk(grid: BackdropGrid, index: number): number {
   return h > grid.seaLevel ? h : grid.seaLevel - SEAM.seabedSinkM;
 }
 
+/** A node just above the sea inside a sink rectangle: a sliver of the raster, not land. */
+function sliver(
+  grid: BackdropGrid,
+  index: number,
+  x: number,
+  z: number,
+  sinks: readonly Rect[],
+): boolean {
+  const h = grid.heights[index];
+  return h > grid.seaLevel && h < grid.seaLevel + SEAM.sliverM &&
+    sinks.some((rect) => inRect(rect, x, z));
+}
+
 /** Bilinear backdrop height at (x, z) with the sea sunk to the seabed, clamped to the raster. */
 export function sampleBackdrop(grid: BackdropGrid, x: number, z: number): number {
   const u = Math.min(Math.max((x - grid.x0) / grid.cellM, 0), grid.cols - 1);
@@ -82,8 +105,12 @@ export function dipAt(distance: number): number {
   return SEAM.innerSinkM * (1 - smoothstep(0, SEAM.dipM, distance));
 }
 
-/** Evaluate the surface at every node of the raster. */
-export function prepareSurface(grid: BackdropGrid, bay: Bay | null): BackdropSurface {
+/** Evaluate the surface at every node of the raster; slivers in sinks go with the sea. */
+export function prepareSurface(
+  grid: BackdropGrid,
+  bay: Bay | null,
+  sinks: readonly Rect[] = SURFACE_SINKS,
+): BackdropSurface {
   const count = grid.cols * grid.rows;
   const y = new Float32Array(count);
   const land = new Uint8Array(count);
@@ -108,7 +135,10 @@ export function prepareSurface(grid: BackdropGrid, bay: Bay | null): BackdropSur
         y[i] = ground - SEAM.innerSinkM;
         continue;
       }
-      const height = distance < SEAM.blendM ? blendedHeight(grid, bay, x, z) : sunk(grid, i);
+      let height: number;
+      if (distance < SEAM.blendM) height = blendedHeight(grid, bay, x, z);
+      else if (sliver(grid, i, x, z, sinks)) height = grid.seaLevel - SEAM.seabedSinkM;
+      else height = sunk(grid, i);
       land[i] = height > grid.seaLevel ? 1 : 0;
       y[i] = distance < SEAM.dipM ? height - dipAt(distance) : height;
     }

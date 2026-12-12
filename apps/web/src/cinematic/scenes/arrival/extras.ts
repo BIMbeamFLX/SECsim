@@ -2,8 +2,9 @@
  * Props of the v2 arrival (INTRO.md chapter 7), built beside the v1 props without changing
  * them: the suitcase turns orange (the only saturated thing since the packing panel) and gets
  * a cable end that wags like a tail and the table tennis bat's handle out of the tape (s20,
- * s23); a lone bowler circles the belt, unclaimed (s20); Gigi's cardboard sign carries the
- * player's seal, no name (s22); a small box on the antenna crate shows the node gag [F].
+ * s23); a lone bowler circles the belt, unclaimed (s20); the cardboard sign on the easel that
+ * nobody holds carries the player's seal, no name (s22); a small box on the antenna crate shows
+ * the node gag [F].
  */
 import {
   CanvasTexture,
@@ -132,7 +133,7 @@ export function paintSeal(
   g.restore();
 }
 
-/** Gigi's cardboard sign: the player's seal in purple, no name; redrawn when the seal changes. */
+/** The cardboard sign on the easel: the player's seal in purple, no name; redrawn on a change. */
 export interface SealSign {
   readonly mesh: Mesh;
   /** Draw the seal of a seed (the player's from SEAL!, or the default after a skip). */

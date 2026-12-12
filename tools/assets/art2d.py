@@ -16,6 +16,10 @@ Detail gate: a full-screen row (at least FULL_SCREEN_WIDTH wide) must carry real
 size. The picture is shrunk to half and enlarged back; a master that was only resampled up from
 a small render loses almost nothing on that trip, so an RMS difference below MIN_DETAIL_RMS is
 rejected. A row may name a `detail_waiver` (why it is kept for now, e.g. sent back for -v2).
+
+Cutouts: a row with `cutout` true reads a figure drawn on white (an approved A-pose concept) and
+cuts it from its ground with tools/assets/concept_cutouts.py before encoding, so a world cutout
+always comes from its approved master.
 """
 
 import argparse
@@ -30,7 +34,7 @@ from typing import Any
 
 from PIL import Image, ImageChops, ImageStat
 
-from . import core
+from . import concept_cutouts, core
 
 log = logging.getLogger("assets")
 
@@ -57,7 +61,7 @@ ART_KEYS = frozenset(
         "sha256",
     }
 )
-OPTIONAL_KEYS = frozenset({"detail_waiver"})
+OPTIONAL_KEYS = frozenset({"detail_waiver", "cutout"})
 MAX_EDGE = 4096
 FULL_SCREEN_WIDTH = 1920
 MIN_DETAIL_RMS = 1.5
@@ -117,6 +121,11 @@ def validate_art(entries: object, pinned: bool = True) -> list[str]:
         waiver = entry.get("detail_waiver")
         if waiver is not None and not (isinstance(waiver, str) and waiver.strip()):
             errors.append(f"[{i}] detail_waiver is not a reason")
+        cutout = entry.get("cutout")
+        if cutout is not None and not isinstance(cutout, bool):
+            errors.append(f"[{i}] cutout is not a bool")
+        elif cutout and entry["alpha"] is not True:
+            errors.append(f"[{i}] a cutout needs alpha")
         if not pinned:
             continue
         if not _is_count(entry["bytes"], 1, core.MAX_FILE_BYTES):
@@ -182,11 +191,12 @@ def encode_webp(master: Image.Image, entry: Entry) -> bytes:
 
 
 def convert(entry: Entry, incoming: Path) -> tuple[bytes, str]:
-    """Read the master of a row and return (webp bytes, master sha256)."""
+    """Read a row's master, cut out if the row says so; return (webp bytes, master sha256)."""
     raw = (incoming / Path(*PurePosixPath(entry["source"]).parts)).read_bytes()
     with Image.open(io.BytesIO(raw)) as master:
         master.load()
-        return encode_webp(master, entry), sha256_hex(raw)
+        picture = concept_cutouts.cut_concept(master) if entry.get("cutout") else master
+        return encode_webp(picture, entry), sha256_hex(raw)
 
 
 def target_of(entry: Entry, root: Path = ROOT) -> Path:

@@ -5,6 +5,7 @@
  * at negative y. Ball height is derived for the view only (ballHeight), the rally is flat.
  */
 import { createRng, type Rng } from '../../util/random';
+import { TAPE_EXIT_X, TAPE_HALF_WIDTH, TAPE_X, TAPE_Y, type TapeSlot } from './tape';
 
 /** One of the two players. */
 export type Side = 'player' | 'pablo';
@@ -98,6 +99,8 @@ export interface BallState {
   landY: number;
   /** True once the ball touched the table after the last hit. */
   landed: boolean;
+  /** A bounce on the orange strip puts a kick on the rest of this flight. */
+  taped?: boolean;
 }
 
 /** Complete match state; read it, never write it. */
@@ -105,6 +108,8 @@ export interface MatchState {
   phase: Phase;
   difficulty: Difficulty;
   pointsToWin: number;
+  winBy?: number;
+  tape?: TapeSlot;
   score: Record<Side, number>;
   server: Side;
   ball: BallState;
@@ -126,6 +131,7 @@ export type MatchEvent =
   | { type: 'serve'; by: Side }
   | { type: 'hit'; by: Side; speedMps: number }
   | { type: 'bounce'; on: Side }
+  | { type: 'tape'; slot: TapeSlot }
   | { type: 'point'; winner: Side; reason: PointReason; rally: number }
   | { type: 'deuce' }
   | { type: 'matchPoint'; side: Side }
@@ -146,6 +152,10 @@ export interface MatchOptions {
   difficulty: Difficulty;
   /** Target score, default RULES.pointsToWin. */
   pointsToWin?: number;
+  /** Required lead. Set to one for a short game with no deuce. */
+  winBy?: number;
+  /** The opening player serve finds the strip. Later shots need to land on it. */
+  tape?: TapeSlot;
   /** Seed name of Pablo's randomness; default "pingpong". */
   seed?: string;
   /** Who serves first; default the player. */
@@ -206,9 +216,10 @@ export function isMatchPoint(
   score: Readonly<Record<Side, number>>,
   side: Side,
   pointsToWin: number,
+  winBy: number = RULES.winBy,
 ): boolean {
   const next = { ...score, [side]: score[side] + 1 };
-  return winnerOf(next, pointsToWin) === side;
+  return winnerOf(next, pointsToWin, winBy) === side;
 }
 
 /** Height of the ball over the table for the view, metres: arc to the bounce, then up. */
@@ -222,7 +233,8 @@ export function ballHeight(ball: Readonly<BallState>): number {
   const line = towards * RULES.paddleLineM;
   const span = line - ball.landY;
   const t = span === 0 ? 1 : clamp((ball.y - ball.landY) / span, 0, 1.5);
-  return 0.3 * Math.sin((Math.min(t, 1) * Math.PI) / 2) + Math.max(t - 1, 0) * 0.2;
+  const hop = ball.taped && t < 1 ? 0.15 * Math.sin(t * Math.PI) : 0;
+  return 0.3 * Math.sin((Math.min(t, 1) * Math.PI) / 2) + Math.max(t - 1, 0) * 0.2 + hop;
 }
 
 /** A simple perfect-ish player for tests and autoplay: follows the ball, hits off-centre. */
@@ -243,11 +255,15 @@ export function createMatch(options: MatchOptions): Match {
   const ai = options.profile ?? AI[options.difficulty];
   const first = options.firstServer ?? 'player';
   const pointsToWin = Math.max(1, Math.round(options.pointsToWin ?? RULES.pointsToWin));
+  const winBy = Math.max(1, Math.round(options.winBy ?? RULES.winBy));
+  let guidedServe = options.tape;
   const halfW = TABLE.widthM / 2;
   const state: MatchState = {
     phase: 'serve',
     difficulty: options.difficulty,
     pointsToWin,
+    winBy,
+    tape: options.tape,
     score: { player: 0, pablo: 0 },
     server: first,
     ball: { x: 0, y: 0, vx: 0, vy: 0, fromY: 0, landY: 0, landed: false },
@@ -285,6 +301,7 @@ export function createMatch(options: MatchOptions): Match {
     ball.vx = 0;
     ball.vy = 0;
     ball.landed = false;
+    ball.taped = false;
   }
 
   /** Where Pablo wants his shot to land, table x. */
@@ -307,10 +324,13 @@ export function createMatch(options: MatchOptions): Match {
     state.longestRally = Math.max(state.longestRally, state.rally);
     ball.y = -dir * RULES.paddleLineM;
     ball.fromY = ball.y;
-    ball.landY = dir * (TABLE.lengthM / 2) * RULES.landShare;
+    ball.landY = state.tape && by === 'player'
+      ? (TAPE_Y - 0.5) * TABLE.lengthM
+      : dir * (TABLE.lengthM / 2) * RULES.landShare;
     ball.vy = dir * speed;
     ball.vx = (landX - ball.x) / ((ball.landY - ball.y) / ball.vy);
     ball.landed = false;
+    ball.taped = false;
     if (by === 'player') {
       pabloError = rng.gauss(0, ai.errorM);
       pabloWaitS = ai.reactionS;
@@ -330,11 +350,11 @@ export function createMatch(options: MatchOptions): Match {
     events.push({ type: 'point', winner, reason, rally: state.rally });
     state.phase = 'point';
     state.phaseS = 0;
-    if (winnerOf(state.score, pointsToWin) !== null) return;
+    if (winnerOf(state.score, pointsToWin, winBy) !== null) return;
     const { player, pablo } = state.score;
-    if (player === pablo && player >= pointsToWin - 1) events.push({ type: 'deuce' });
+    if (winBy > 1 && player === pablo && player >= pointsToWin - 1) events.push({ type: 'deuce' });
     for (const side of ['player', 'pablo'] as const) {
-      if (isMatchPoint(state.score, side, pointsToWin)) events.push({ type: 'matchPoint', side });
+      if (isMatchPoint(state.score, side, pointsToWin, winBy)) events.push({ type: 'matchPoint', side });
     }
   }
 
@@ -381,12 +401,22 @@ export function createMatch(options: MatchOptions): Match {
     ball.y += ball.vy * dt;
     if (!ball.landed && dir * (ball.y - ball.landY) >= 0) {
       ball.landed = true;
-      const landX = ball.x - ball.vx * ((ball.y - ball.landY) / ball.vy);
+      const afterBounceS = (ball.y - ball.landY) / ball.vy;
+      const landX = ball.x - ball.vx * afterBounceS;
       if (Math.abs(landX) > halfW + RULES.ballRadiusM) {
         score(receiver, 'out', events);
         return;
       }
       events.push({ type: 'bounce', on: receiver });
+      const slot = state.tape;
+      if (slot && receiver === 'pablo' && Math.abs(landX / halfW - TAPE_X[slot]) <= TAPE_HALF_WIDTH) {
+        // Change direction at contact and replay only the fraction of this step after it.
+        const remainingS = (RULES.paddleLineM - ball.landY) / ball.vy;
+        ball.taped = true;
+        ball.vx = (TAPE_EXIT_X[slot] * halfW - landX) / remainingS;
+        ball.x = landX + ball.vx * afterBounceS;
+        events.push({ type: 'tape', slot });
+      }
     }
     if (ball.landed && dir * ball.y >= RULES.paddleLineM) {
       const paddle = paddleOf(receiver);
@@ -421,7 +451,11 @@ export function createMatch(options: MatchOptions): Match {
           state.phase = 'rally';
           state.phaseS = 0;
           state.rally = 0;
-          const land = state.server === 'player' ? playerAim() : pabloAim();
+          let land = state.server === 'player' ? playerAim() : pabloAim();
+          if (guidedServe && state.server === 'player') {
+            land = TAPE_X[guidedServe] * halfW;
+            guidedServe = undefined;
+          }
           events.push({ type: 'serve', by: state.server }, hit(state.server, land));
         }
         break;
@@ -431,7 +465,7 @@ export function createMatch(options: MatchOptions): Match {
         break;
       case 'point':
         if (state.phaseS >= RULES.pointPauseS) {
-          const winner = winnerOf(state.score, pointsToWin);
+          const winner = winnerOf(state.score, pointsToWin, winBy);
           if (winner) {
             state.phase = 'over';
             state.winner = winner;
@@ -457,7 +491,7 @@ export function createMatch(options: MatchOptions): Match {
     finish(winner: Side): MatchEvent[] {
       if (state.phase === 'over') return [];
       const rival = state.score[other(winner)];
-      state.score[winner] = Math.max(state.score[winner], pointsToWin, rival + RULES.winBy);
+      state.score[winner] = Math.max(state.score[winner], pointsToWin, rival + winBy);
       state.phase = 'over';
       state.winner = winner;
       return [{ type: 'over', winner }];

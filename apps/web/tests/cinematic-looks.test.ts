@@ -351,11 +351,11 @@ describe('words after the office', () => {
     const s19b = shot('s19b');
     const deck = s19b.cues.find((cue) => cue.key === 'cabin.s19b.deck');
     const both = subtitleAt(timeline, s19b.startS + (deck?.atS ?? 0) + 0.2);
-    expect(both?.parts?.map((part) => part.speaker)).toEqual(['NEIGHBOUR', 'PLAYER']);
+    expect(both?.parts?.map((part) => part.speaker)).toEqual(['SHADRACH', 'PLAYER']);
     expect(both?.parts?.[1].text).toBe('Deck?');
     const one = subtitleAt(timeline, s19b.startS + 0.6);
     expect(one?.parts).toBeUndefined();
-    expect(one?.speaker).toBe('NEIGHBOUR');
+    expect(one?.speaker).toBe('SHADRACH');
   });
 
   it('comes out of the tunnel from black, without a white flash', () => {

@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { STORY } from '../src/objectives/data';
+import { OBJECTIVES, STORY } from '../src/objectives/data';
 import {
   BACKUP_KEY,
   BACKUPS_KEPT,
@@ -16,19 +16,13 @@ import {
   SETTINGS_KEYS,
 } from '../src/quests/saves.data';
 import { createQuestStore, parseQuests, type QuestStorage } from '../src/quests/store';
+import { W1_CHAIN, W1_KEY } from '../src/week1/flags';
 
 const SRC = join(import.meta.dirname, '../src');
-const NINE = [
-  'ride-to-flat',
-  'catch-key',
-  'dinner',
-  'sleep',
-  'walk-lido',
-  'go-to-cowork',
-  'play-match',
-  'hear-pitch',
-  'lock-in',
-];
+/** The steps of week 1 the director runs, Sunday to Friday night. */
+const W1 = OBJECTIVES.map((def) => def.id).filter((id) => id !== STORY.last);
+/** The week 1 save of this build: a story id stored next to it is one of this chain. */
+const ON_CHAIN = { [W1_KEY]: JSON.stringify({ v: 1, chain: W1_CHAIN, flags: [] }) };
 
 interface Memory extends QuestStorage {
   data: Map<string, string>;
@@ -113,6 +107,18 @@ describe('the quest store', () => {
     expect(storage.writes).toEqual([QUESTS_KEY]);
   });
 
+  it('cheats a fresh profile to a step, so the director resumes there (?step=)', () => {
+    const storage = memory();
+    const store = createQuestStore(storage, reload);
+    expect(store.cheatTo('ride-to-flat')).toBe(false);
+    expect(store.resumeId()).toBeNull();
+    expect(store.cheatTo('lock-in')).toBe(true);
+    expect(store.resumeId()).toBe('lock-in');
+    expect(store.weeksDone()).toBe(0);
+    expect(store.cheatTo('go-to-cowork')).toBe(false);
+    expect(createQuestStore(storage, reload).resumeId()).toBe('lock-in');
+  });
+
   it('merges before every write, so a second tab with a stale log loses nothing', () => {
     const storage = memory();
     const first = createQuestStore(storage, reload);
@@ -132,8 +138,8 @@ describe('the quest store', () => {
     first.cheatJumpToWeek(3);
     second.finish('sleep', 'played');
     const log = stored(storage) as { finished: string[]; heard: string[]; cheated: number[] };
-    expect(log.finished).toEqual([...NINE, 'demo-w1', 'demo-w2']);
-    expect(log.heard).toEqual(['ride-to-flat', ...NINE.slice(3), 'demo-w1', 'demo-w2']);
+    expect(log.finished).toEqual([...W1, 'demo-w2']);
+    expect(log.heard).toEqual(['ride-to-flat', ...W1.slice(3), 'demo-w2']);
     expect(log.cheated).toEqual([1, 2]);
     expect(second.week()).toBe(3);
   });
@@ -141,7 +147,7 @@ describe('the quest store', () => {
   it('mirrors the weeks into the old counter, upwards only', () => {
     const storage = memory();
     const store = createQuestStore(storage, reload);
-    play(store, 9);
+    play(store, W1.length - 1);
     expect(storage.data.has(COUNTER_KEY)).toBe(false);
     play(store, 1);
     expect(store.weeksDone()).toBe(1);
@@ -161,53 +167,52 @@ describe('the quest store', () => {
 
   it('reads the counter back when an older build has counted further', () => {
     // One week done in the log; a stale tab of an older build then clicked on to week 4.
-    const storage = memory({ [STORY.storageKey]: 'lock-in' });
-    play(createQuestStore(storage, reload), 2);
+    const storage = memory({ ...ON_CHAIN, [STORY.storageKey]: 'lock-in' });
+    const friday = W1.length - W1.indexOf('lock-in');
+    play(createQuestStore(storage, reload), friday);
     expect(storage.data.get(COUNTER_KEY)).toBe('1');
     storage.data.set(COUNTER_KEY, '4');
     const store = createQuestStore(storage, reload);
     expect(store.weeksDone()).toBe(4);
     expect(store.cursor()).toMatchObject({ step: 'demo-w5' });
     expect(store.state).toEqual({
-      finished: [...NINE, 'demo-w1', 'demo-w2', 'demo-w3', 'demo-w4'],
+      finished: [...W1, 'demo-w2', 'demo-w3', 'demo-w4'],
       heard: [],
       cheated: [],
     });
     expect(stored(storage)).toMatchObject({ finished: store.state.finished });
     expect(storage.data.get(COUNTER_KEY)).toBe('4');
-    // Inside week 1 it reads as the migration does: from 2 on the open steps are heard.
-    const early = memory({ [QUESTS_KEY]: text(NINE.slice(0, 6)), [COUNTER_KEY]: '2' });
-    const skipped = createQuestStore(early, reload);
-    expect(skipped.state.heard).toEqual(NINE.slice(6));
-    expect(skipped.weeksDone()).toBe(2);
-    expect(skipped.resumeId()).toBe('done');
-    // A counter of 1 was the levada game: week 1 keeps its goals.
-    const levada = memory({ [QUESTS_KEY]: text(NINE.slice(0, 2)), [COUNTER_KEY]: '1' });
-    const kept = createQuestStore(levada, reload);
-    expect(kept.state.finished).toEqual(['ride-to-flat', 'catch-key', 'demo-w1']);
-    expect(kept.resumeId()).toBe('dinner');
+    // Inside week 1 it reads as the migration does: the open steps are heard.
+    for (const counter of ['1', '2']) {
+      const early = memory({ [QUESTS_KEY]: text(W1.slice(0, 6)), [COUNTER_KEY]: counter });
+      const skipped = createQuestStore(early, reload);
+      expect(skipped.state.heard, counter).toEqual(W1.slice(6));
+      expect(skipped.weeksDone(), counter).toBe(Number(counter));
+      expect(skipped.resumeId(), counter).toBe('done');
+    }
     // Junk and a counter that is not ahead change nothing.
     for (const counter of ['junk', '9', '0', '1']) {
-      const same = memory({ [QUESTS_KEY]: text([...NINE, 'demo-w1']), [COUNTER_KEY]: counter });
-      expect(createQuestStore(same, reload).state.finished, counter).toEqual([...NINE, 'demo-w1']);
+      const same = memory({ [QUESTS_KEY]: text(W1), [COUNTER_KEY]: counter });
+      expect(createQuestStore(same, reload).state.finished, counter).toEqual(W1);
       expect(same.writes.filter((key) => key === QUESTS_KEY), counter).toEqual([]);
     }
   });
 
   it('migrates an old save at once and removes no old key', () => {
-    const storage = memory({ [STORY.storageKey]: 'play-match', [COUNTER_KEY]: '1' });
+    // A save of the Monday-only chain: its match came without a kick-off, which is heard.
+    const storage = memory({ [STORY.storageKey]: 'play-match', [COUNTER_KEY]: '0' });
     const store = createQuestStore(storage, reload);
-    expect(store.state.finished).toEqual([...NINE.slice(0, 6), 'demo-w1']);
+    expect(store.state.finished).toEqual(W1.slice(0, 6));
     expect(stored(storage)).toEqual({
       v: 1,
-      finished: [...NINE.slice(0, 6), 'demo-w1'],
-      heard: [],
+      finished: W1.slice(0, 6),
+      heard: ['hear-kickoff'],
       cheated: [],
     });
-    expect(store.resumeId()).toBe('play-match');
-    expect(store.weeksDone()).toBe(1);
+    expect(store.resumeId()).toBe('to-lido');
+    expect(store.weeksDone()).toBe(0);
     expect(storage.data.get(STORY.storageKey)).toBe('play-match');
-    expect(storage.data.get(COUNTER_KEY)).toBe('1');
+    expect(storage.data.get(COUNTER_KEY)).toBe('0');
     expect(storage.data.has(BACKUP_KEY)).toBe(false);
     // The migration runs once: later changes of the old keys do not rewrite the log.
     storage.data.set(STORY.storageKey, 'dinner');
@@ -217,11 +222,17 @@ describe('the quest store', () => {
   it('resumes the director at the cursor step, and says "done" where it runs no step', () => {
     const story = memory({ [STORY.storageKey]: 'ride-to-flat' });
     expect(createQuestStore(story, reload).resumeId()).toBe('ride-to-flat');
-    const storage = memory({ [STORY.storageKey]: 'lock-in' });
+    const storage = memory({ ...ON_CHAIN, [STORY.storageKey]: 'lock-in' });
     const store = createQuestStore(storage, reload);
     expect(store.resumeId()).toBe('lock-in');
     play(store, 1);
-    expect(store.cursor()).toMatchObject({ step: 'demo-w1', director: false });
+    expect(store.resumeId()).toBe('play-match');
+    play(store, 1);
+    // Week 1's Demo Day is a director step; the phone's Demo Days are not.
+    expect(store.cursor()).toMatchObject({ step: 'demo-w1', director: true });
+    expect(store.resumeId()).toBe('demo-w1');
+    play(store, W1.length - W1.indexOf('demo-w1'));
+    expect(store.cursor()).toMatchObject({ step: 'demo-w2', director: false });
     expect(store.resumeId()).toBe('done');
     play(store, 99);
     expect(store.cursor()).toBeNull();
@@ -231,7 +242,7 @@ describe('the quest store', () => {
   });
 
   it('stores which step a shortcut did, and keeps it through a merge', () => {
-    const storage = memory({ [STORY.storageKey]: 'play-match' });
+    const storage = memory({ ...ON_CHAIN, [STORY.storageKey]: 'play-match' });
     const store = createQuestStore(storage, reload);
     const other = createQuestStore(storage, reload);
     expect(store.finish('play-match', 'shortcut')).toBe(true);
@@ -253,8 +264,8 @@ describe('the quest store', () => {
     const storage = memory();
     const store = createQuestStore(storage, reload);
     store.cheatFinishQuest();
-    expect(store.state.finished).toEqual(NINE.slice(0, 4));
-    expect(store.state.heard).toEqual(NINE.slice(0, 4));
+    expect(store.state.finished).toEqual(W1.slice(0, 4));
+    expect(store.state.heard).toEqual(W1.slice(0, 4));
     store.cheatJumpToWeek(2);
     expect(store.state.cheated).toEqual([1]);
     expect(store.venueWeek()).toBe(1);
@@ -293,7 +304,7 @@ describe('the quest store', () => {
     expect(store.state.finished).toEqual(['ride-to-flat', 'catch-key', 'dinner']);
     expect(store.resumeId()).toBe('sleep');
     expect(store.finish('sleep', 'played')).toBe(true);
-    play(store, 6);
+    play(store, W1.length - 4);
     expect(store.weeksDone()).toBe(1);
     expect(store.cursor()).toMatchObject({ step: 'demo-w2' });
     expect(storage.data.get(QUESTS_KEY)).toBe(newer);
@@ -339,7 +350,7 @@ describe('the quest store', () => {
     };
     const calls = vi.fn();
     const store = createQuestStore(broken, calls);
-    play(store, 10);
+    play(store, W1.length);
     expect(store.weeksDone()).toBe(1);
     // The backup cannot be written: nothing is removed, nothing reloads.
     expect(store.newGame()).toBe(false);
@@ -379,8 +390,8 @@ describe('New game', () => {
   function fullSave(): Record<string, string> {
     const seed: Record<string, string> = {};
     for (const key of [...PROGRESS_KEYS, ...SETTINGS_KEYS]) seed[key] = `value of ${key}`;
-    seed[QUESTS_KEY] = text(NINE.slice(0, 4));
-    seed[STORY.storageKey] = 'walk-lido';
+    seed[QUESTS_KEY] = text(W1.slice(0, 4));
+    seed[STORY.storageKey] = 'go-to-cowork';
     seed[COUNTER_KEY] = '0';
     delete seed[BACKUP_KEY];
     return seed;
@@ -432,15 +443,15 @@ describe('New game', () => {
   });
 
   it('is not undone by a second tab that still plays the old game', () => {
-    const storage = memory({ [QUESTS_KEY]: text(NINE.slice(0, 4)) });
+    const storage = memory({ [QUESTS_KEY]: text(W1.slice(0, 4)) });
     const reloads = vi.fn();
     const old = createQuestStore(storage, reloads);
     const fresh = createQuestStore(storage, reload);
-    play(fresh, 6);
+    play(fresh, W1.length - 4);
     expect(storage.data.get(COUNTER_KEY)).toBe('1');
     expect(fresh.newGame()).toBe(true);
     // The old tab ends its next step: it must not union its log into the new game.
-    expect(old.finish('walk-lido', 'played')).toBe(false);
+    expect(old.finish('go-to-cowork', 'played')).toBe(false);
     old.cheatJumpToWeek(4);
     expect(storage.data.get(QUESTS_KEY)).toBe(text([], [], [], 1));
     expect(storage.data.has(COUNTER_KEY)).toBe(false);
@@ -454,24 +465,24 @@ describe('New game', () => {
   });
 
   it('reloads a tab at once when another tab starts a new game', () => {
-    const storage = memory({ [QUESTS_KEY]: text(NINE.slice(0, 4)) });
+    const storage = memory({ [QUESTS_KEY]: text(W1.slice(0, 4)) });
     const reloads = vi.fn();
     let changed: (value: string | null) => void = () => {};
     const store = createQuestStore(storage, reloads, Date.now, (listener) => {
       changed = listener;
     });
     // Another tab logs a step, removes the key or writes junk: no reason to reload.
-    changed(text(NINE.slice(0, 5)));
+    changed(text(W1.slice(0, 5)));
     changed(null);
     changed('junk');
     expect(reloads).not.toHaveBeenCalled();
-    expect(store.finish('walk-lido', 'played')).toBe(true);
+    expect(store.finish('go-to-cowork', 'played')).toBe(true);
     // Another tab starts over: this one shuts its log and reloads, once.
     storage.data.set(QUESTS_KEY, text([], [], [], 1));
     changed(text([], [], [], 1));
     changed(text([], [], [], 1));
     expect(reloads).toHaveBeenCalledTimes(1);
-    expect(store.finish('go-to-cowork', 'played')).toBe(false);
+    expect(store.finish('hear-kickoff', 'played')).toBe(false);
     expect(storage.data.get(QUESTS_KEY)).toBe(text([], [], [], 1));
   });
 
@@ -565,8 +576,8 @@ describe('New game', () => {
     expect(store.newGame()).toBe(false);
     expect(calls).not.toHaveBeenCalled();
     expect(Object.fromEntries(storage.data)).toEqual(seed);
-    expect(store.state.finished).toEqual(NINE.slice(0, 4));
-    expect(store.resumeId()).toBe('walk-lido');
+    expect(store.state.finished).toEqual(W1.slice(0, 4));
+    expect(store.resumeId()).toBe('go-to-cowork');
   });
 
   it('puts the save of a newer build into the backup before it starts over', () => {

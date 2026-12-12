@@ -4,6 +4,7 @@
  * per finished quest (nothing is ever removed or reordered: the log has no eraser). A quest is
  * in one list only: open under "This week", then logged. The view is logbook-view.ts.
  */
+import { cheatsEnabled } from '../buildFlags';
 import { OBJECTIVES } from '../objectives/data';
 import type { ObjectiveDef } from '../objectives/logic';
 import { byShortcut, cursor, isDemoDay, questFinished, stamp, week, weeksDone } from './log';
@@ -103,7 +104,9 @@ export function logbookModel(
   state: QuestState,
   hasVenue: boolean,
   quests: readonly QuestDef[] = QUESTS,
+  cheats: boolean = cheatsEnabled(),
 ): LogbookModel {
+  const noVenue = cheats ? LOGBOOK.noVenue : LOGBOOK.noVenueNoCheats;
   const at = cursor(state, quests);
   const now = week(state, quests);
   const done = weeksDone(state, quests);
@@ -121,7 +124,7 @@ export function logbookModel(
         title: quest.title,
         status: current ? 'now' : 'later',
         text: line !== null && line.startsWith(quest.title) ? where : line,
-        note: current && demo ? (hasVenue ? LOGBOOK.demoDay : LOGBOOK.noVenue) : null,
+        note: current && demo ? (hasVenue ? LOGBOOK.demoDay : noVenue) : null,
       };
     });
 
@@ -163,6 +166,8 @@ export function logbookModel(
  */
 export function annexPrompt(prompt: string | null, state: QuestState): string | null {
   if (prompt === null) return null;
-  if (state.finished.includes('demo-w1')) return LOGBOOK.replayPrompt;
+  if (state.finished.includes('demo-w1')) {
+    return LOGBOOK.replayPrompt;
+  }
   return cursor(state)?.quest.id === 'demo-w1' ? LOGBOOK.venuePrompt : prompt;
 }

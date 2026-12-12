@@ -1,3 +1,4 @@
+import { annexOpen } from '../src/quests/gates';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -29,7 +30,9 @@ import {
 } from '../src/lockin/engine';
 import {
   capturesKey,
+  createLockin,
   emptySave,
+  LOCKIN_PROMPT,
   LOCKIN_REWARD,
   nearAnnexWall,
   parseLockinSave,
@@ -371,7 +374,7 @@ describe('lock-in help', () => {
 
 describe('lock-in prints', () => {
   it('match node:crypto SHA-256', () => {
-    for (const text of ['', 'Hello', 'Hallo', 'café ☕', 'x'.repeat(200), printedText()]) {
+    for (const text of ['', 'Hello', 'Cello', 'café ☕', 'x'.repeat(200), printedText()]) {
       expect(sha256Hex(text)).toBe(createHash('sha256').update(text).digest('hex'));
     }
   });
@@ -393,6 +396,7 @@ describe('lock-in prints', () => {
     expect(icons(PAGES[2].print)).toBe('banana octopus star star');
     expect(icons(BANK_PAGE.print)).toBe('parrot fish fish fish');
     expect(icons('0605')).toBe('anchor star anchor parrot');
+    expect(icons('1500')).toBe('banana parrot anchor anchor');
   });
 
   it('keep any two visible prints 3 apart with no shared run of three', () => {
@@ -740,16 +744,43 @@ describe('lock-in session', () => {
     expect(nearAnnexWall(160, 736)).toBe(false);
     expect(nearAnnexWall(148.5, 750)).toBe(false);
   });
+
+  it('offers the room at the wall only on its day (the calendar gate)', () => {
+    let open = false;
+    const lockin = createLockin({
+      container: {} as HTMLElement,
+      award: () => false,
+      setTime: () => {},
+      allowed: () => open,
+    });
+    const wall = { x: 148.5, z: 736 };
+    expect(lockin.update(0.1, wall, false, false)).toBe(false);
+    expect(lockin.prompt()).toBeNull();
+    open = true;
+    lockin.update(0.1, wall, false, false);
+    expect(lockin.prompt()).toBe(LOCKIN_PROMPT);
+    expect(lockin.update(0.1, wall, false, true) || lockin.prompt()).toBeNull();
+    // Without the gate the wall offers it as before; the game passes the Friday gate.
+    const always = createLockin({ container: {} as HTMLElement, award: () => false,
+      setTime: () => {} });
+    always.update(0.1, wall, false, false);
+    expect(always.prompt()).toBe(LOCKIN_PROMPT);
+    expect(annexOpen('sleep-thu', false)).toBe(false);
+    expect(annexOpen('lock-in', false)).toBe(true);
+    expect(annexOpen('play-match', true)).toBe(false);
+    expect(annexOpen('demo-w1', true)).toBe(true);
+  });
 });
 
-describe('lock-in calendar (repair round 1)', () => {
-  it('moves the story day to Friday with the clock when the show starts', () => {
+describe('lock-in calendar (Friday flow, W1-DEMO-SPEC 2.7)', () => {
+  it('leaves the day to the story step: the show sets only the sky hour', () => {
     const source = readFileSync(new URL('../src/lockin/index.ts', import.meta.url), 'utf8');
     const start = source.slice(source.indexOf('function startShow(): void {'));
-    expect(start.slice(0, 200)).toContain('options.setDay?.(SHOW_DAY);');
-    expect(source).toContain("export const SHOW_DAY = 'friday';");
-    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
-    expect(game).toContain('setDay: (day) => story.setDay(day),');
+    const body = start.slice(0, start.indexOf('function choose('));
+    expect(body).toContain('options.setTime(SHOW_HOURS);');
+    expect(body).not.toContain('setDay');
+    // The option stays declared, so the game's wiring of it still compiles.
+    expect(source).toContain('setDay?(day: string): void;');
   });
 });
 

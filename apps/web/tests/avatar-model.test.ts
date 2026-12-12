@@ -108,6 +108,33 @@ describe('createCharacterAvatar', () => {
       .not.toThrow();
   });
 
+  it('layers a nod and arm gesture on the idle without accumulating joint rotation', async () => {
+    const model = stubModel();
+    const head = new Bone();
+    const arm = new Bone();
+    const elbow = new Bone();
+    model.scene.add(head, arm);
+    arm.add(elbow);
+    Object.assign(model.joints, { head, rightUpperArm: arm, rightForeArm: elbow });
+    const avatar = createCharacterAvatar({ name: 'stub', url: 'stub.glb', load: async () => model });
+    await avatar.ready;
+    avatar.setHeadYaw(0.3);
+    avatar.tick(0.1);
+    const neutral = head.quaternion.clone();
+    const relaxed = elbow.quaternion.clone();
+    for (let i = 0; i < 3; ++i) {
+      avatar.gesture?.();
+      avatar.tick(0.36);
+      expect(head.quaternion.angleTo(neutral)).toBeGreaterThan(0.1);
+      avatar.tick(0.42);
+      expect(elbow.quaternion.angleTo(relaxed)).toBeGreaterThan(0.45);
+      avatar.tick(1);
+      expect(head.quaternion.angleTo(neutral)).toBeCloseTo(0, 6);
+      expect(elbow.quaternion.angleTo(relaxed)).toBeCloseTo(0, 6);
+    }
+    avatar.dispose();
+  });
+
   it('keeps the placeholder and reports once when loading fails', async () => {
     const onError = vi.fn();
     const avatar = createCharacterAvatar({

@@ -1,14 +1,14 @@
 /**
  * Where a place is marked and entered. data/locations.json keeps the OSM point of each place;
  * that point often lies inside the building it names or in a harbour basin. The marker (light
- * pillar, ground ring, name plate) and the arrival point move to open ground in front of it:
+ * pillar and name plate) and the arrival point move to open ground in front of it:
  * hand-picked spots where a place needs a view, the nearest free ground elsewhere.
  */
 import type { Vec2, WorldLocation } from '../../format';
 
 /** A hand-picked spot of a place, as offsets east (x) and south (z) of its OSM point, metres. */
 export interface PlaceAnchor {
-  /** Where the light pillar and the ground ring stand. */
+  /** Where the light pillar stands. */
   marker: Vec2;
   /** Where a teleport puts the player; defaults to spawnOffsetM south of the marker. */
   arrival?: Vec2;
@@ -26,9 +26,7 @@ export const PLACE_ANCHORS: Readonly<Record<number, PlaceAnchor>> = {
   3: {
     marker: [0, 2.4],
     arrival: [0, 5],
-    note:
-      'Fictional flat. Its point is 2.2 m from the house wall, the marker ring would run up ' +
-      'it; the arrival stays where the story has always put the player.',
+    note: 'Fictional flat. Keep the marker clear of the wall and the original story arrival.',
   },
   4: {
     marker: [22.7, 48.1],
@@ -73,11 +71,11 @@ export const PLACE_ANCHORS: Readonly<Record<number, PlaceAnchor>> = {
     look: [6.6, 11],
     note:
       'OSM point lies on the edge of the big pool, the arrival south of it was in the water. ' +
-      'Deck north of the pool, the ring clear of the water; arrival behind it facing the pools.',
+      'Deck north of the pool, clear of the water. Arrival behind it facing the pools.',
   },
 };
 
-/** Clearance the marker keeps to every wall: the ring and the pillar stay outside, metres. */
+/** Clearance the marker keeps to every wall, metres. */
 export const MARKER_CLEARANCE_M = 3.5;
 /** Farthest the automatic search moves a marker from its OSM point, metres. */
 export const MARKER_SEARCH_M = 80;
@@ -86,7 +84,7 @@ const SEARCH_STEP_M = 1;
 
 /** Ground tests for a marker. */
 export interface MarkerGround {
-  /** Walkable, with the marker ring off every wall: an OSM point here keeps its marker. */
+  /** Walkable, with clear space around the marker: an OSM point here keeps its marker. */
   open(x: number, z: number): boolean;
   /** Walkable and MARKER_CLEARANCE_M clear of every wall: where a moved marker may go. */
   free(x: number, z: number): boolean;

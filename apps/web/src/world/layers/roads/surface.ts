@@ -35,7 +35,7 @@ export interface SurfaceArrays {
    * 1 / ROAD_UNITS_PER_M metres, distance along the road in 1 / ALONG_UNITS_PER_M metres
    * (wrapped every ALONG_WRAP_M), and feature + 8 * priority + 64 * surface index. On asphalt
    * the feature is the lane count (1..5), FEATURE_ZEBRA or FEATURE_WORN; on pavements 1 draws
-   * the kerb, FEATURE_ZEBRA the flush landing; 0 is plain.
+   * the kerb, FEATURE_ZEBRA the flush landing; 0 is plain. Features 2 and 3 dress the walking routes with stone inlays.
    */
   road: Int16Array;
   /** Triangles of the base roads first, then the detail that is only drawn close up. */
@@ -59,9 +59,22 @@ export const FEATURE_ZEBRA = 6;
 /** Feature value of unpainted asphalt that still shows wear and dusty edges. */
 export const FEATURE_WORN = 7;
 
+/** Reuse the stone ribbon and its metre coordinates, including on curves and steep grades. */
+export const FEATURE_WAVE = 2;
+export const FEATURE_BORDER = 3;
+
 /** Feature of one segment of a road, see SurfaceArrays.road. */
 export function segmentFeature(plan: RoadPlan, segment: number): number {
-  if (plan.style.surface !== 'asphalt' || !plan.style.vehicle) return 0;
+  const { road, style } = plan;
+  if (plan.mode === 'surface' && (style.surface === 'cobble' || style.surface === 'calcada')) {
+    if (road.kind === 'pedestrian' && road.name === 'Avenida Arriaga') return FEATURE_WAVE;
+    if (road.kind === 'footway' && road.name === 'Promenade do Funchal') return FEATURE_BORDER;
+    if (road.id === 'cowork-descent' || (road.kind === 'pedestrian' &&
+      (road.name === 'Rua da Carreira' || road.name === 'Rua Doutor Fernão de Ornelas'))) {
+      return FEATURE_BORDER;
+    }
+  }
+  if (style.surface !== 'asphalt' || !style.vehicle) return 0;
   const mark = plan.marked[segment];
   if (mark === MARK_NONE) return 0;
   if (mark === MARK_ZEBRA) return FEATURE_ZEBRA;
@@ -123,10 +136,7 @@ export function buildTileSurfaces(
   drape: DrapeGrid,
   range: CellRange,
   groundAt: GroundAt,
-  tileGround?: DrapeGrid,
 ): TileSurfaces {
-  const groundGrid = tileGround ?? drape;
-  const groundRange = tileGround ? { c0: 0, c1: tileGround.nx - 1, r0: 0, r1: tileGround.nz - 1 } : range;
   const accs = new Map<SurfaceId, Accumulator>();
   const minX = drape.xs[range.c0];
   const maxX = drape.xs[Math.min(range.c1, drape.nx - 1)];
@@ -172,9 +182,9 @@ export function buildTileSurfaces(
     for (let k = 0; k < count; k += 1) {
       const x = points[k * 2];
       const z = points[k * 2 + 1];
-      const ground = drapeHeight(groundGrid, x, z);
+      const ground = drapeHeight(drape, x, z);
       if (ground > seaY) above = true;
-      drapeNormal(groundGrid, x, z, normal);
+      drapeNormal(drape, x, z, normal);
       pushVertex(x, ground + frame.lift, z, normal[0], normal[1], normal[2]);
     }
     if (!above) {
@@ -224,6 +234,7 @@ export function buildTileSurfaces(
     shape: CutShape;
   }
   const items: Item[] = [];
+  const deckCuts: CutShape[] = [];
 
   /**
    * Rank of a piece of ribbon: base roads over detail paths, then by surface, class priority
@@ -272,7 +283,7 @@ export function buildTileSurfaces(
   }
 
   function drapeItems(): void {
-    const index = new CutIndex(items.map((item) => item.shape));
+    const index = new CutIndex(items.map((item) => item.shape).concat(deckCuts));
     const piece = new Float64Array(32);
     for (const item of items) {
       const { plan, surface } = item;
@@ -285,7 +296,7 @@ export function buildTileSurfaces(
       setFrame(plan, item.segment);
       emitUncovered(item.shape, index, (points, count) => {
         for (let k = 0; k < count * 2; k += 1) piece[k] = points[k];
-        clipToTerrain(groundGrid, piece, count, groundRange, sink);
+        clipToTerrain(drape, piece, count, range, sink);
       });
     }
   }
@@ -303,6 +314,12 @@ export function buildTileSurfaces(
     for (let i = 0; i < plan.line.length - 1; i += 1) {
       const a = plan.line[i];
       const b = plan.line[i + 1];
+      // Bank paving otherwise clips through the sloping corners of the
+      // Mercado deck. Cut the footprint even if the next tile owns its mesh.
+      if (plan.road.id === 'w564839208') {
+        deckCuts.push(makeCutShape(Float64Array.of(...edges.left[i], ...edges.right[i],
+          ...edges.right[i + 1], ...edges.left[i + 1]), Infinity));
+      }
       const col = cellColumn(drape, (a[0] + b[0]) / 2);
       const row = cellRow(drape, (a[1] + b[1]) / 2);
       if (col < range.c0 || col >= range.c1 || row < range.r0 || row >= range.r1) continue;

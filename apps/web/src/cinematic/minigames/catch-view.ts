@@ -118,7 +118,7 @@ const WET =
 
 /**
  * The key in the hand; its fob is a round watch face without hands. After a miss the key came
- * out of Gigi's espresso: it drips (jury 2026-11-22: a miss deserves its own picture).
+ * out of Franchovy's espresso: it drips (jury 2026-11-22: a miss deserves its own picture).
  */
 function fobSvg(wet = false): string {
   const ticks = Array.from({ length: 12 }, (_, i) => {

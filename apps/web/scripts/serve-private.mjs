@@ -40,6 +40,7 @@ const TYPES = {
   '.hdr': 'image/vnd.radiance',
   '.exr': 'image/x-exr',
   '.mp3': 'audio/mpeg',
+  '.mp4': 'video/mp4',
   '.ogg': 'audio/ogg',
   '.opus': 'audio/ogg',
   '.woff2': 'font/woff2',
@@ -104,16 +105,53 @@ const server = createServer((req, res) => {
   } else {
     headers['Content-Length'] = found.st.size;
   }
-  res.writeHead(200, headers);
+  // Browsers seek within an MP4, including when the player skips a chapter.
+  let range;
+  if (ext === '.mp4') {
+    headers['Accept-Ranges'] = 'bytes';
+    const bytes = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range ?? '');
+    if (bytes) {
+      const size = found.st.size;
+      const start = Number(bytes[1]);
+      const end = Math.min(size - 1, bytes[2] ? Number(bytes[2]) : Infinity);
+      if (start > end) {
+        res.writeHead(416, { 'Content-Range': `bytes */${size}` });
+        res.end();
+        return;
+      }
+      range = { start, end };
+      headers['Content-Length'] = end - start + 1;
+      headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+    }
+  }
+  res.writeHead(range ? 206 : 200, headers);
   if (req.method === 'HEAD') {
     res.end();
     return;
   }
-  const stream = createReadStream(found.full);
+  const stream = createReadStream(found.full, range);
+  res.on('close', () => stream.destroy());
   (gzip ? stream.pipe(createGzip({ level: 6 })) : stream).pipe(res);
 });
 
-server.listen(port, host, () => {
-  const login = open ? 'no login' : `login as "${user}"`;
-  console.log(`SECsim preview on http://${host}:${port} (${login}), serving ${root}`);
+// Only the local Windows launcher opts into port selection. A hosted preview must
+// fail on a busy port so a reverse proxy cannot quietly point to a different server.
+const localPlay = process.argv.includes('--local-play') && host === '127.0.0.1' && port === 5378;
+let current = port;
+server.on('error', error => {
+  if (localPlay && error.code === 'EADDRINUSE' && current < port + 10) {
+    console.log(`Port ${current} is in use. Trying ${current + 1}.`);
+    server.listen(++current, host);
+    return;
+  }
+  console.error(error.message);
+  process.exitCode = 1;
 });
+server.once('listening', () => {
+  const login = open ? 'no login' : `login as "${user}"`;
+  const url = `http://${host}:${server.address().port}/?theme=local`;
+  console.log(`SECsim preview (${login}), serving ${root}`);
+  console.log(url);
+  if (localPlay) console.log('Keep this window open. Press Ctrl+C to stop.');
+});
+server.listen(current, host);

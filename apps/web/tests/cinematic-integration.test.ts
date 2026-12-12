@@ -96,12 +96,9 @@ describe('intro integration', () => {
     expect(locate(timeline, arrival[0].startS).shot.id).toBe('s20');
   });
 
-  it('opens on the card without 3D and holds the first office shot for the studio sets', () => {
-    expect(INTRO_SHOTS[0].scene).toBe('card');
-    expect(INTRO_SHOTS[0].waitAll).toBeUndefined();
-    expect(INTRO_SHOTS[1].waitAll).toBe(true);
-    expect(INTRO_SHOTS[1].hold).toBe('hold.clockin');
-    expect(INTRO_SHOTS.filter((shot) => shot.waitAll)).toHaveLength(1);
+  it('keeps the office independent of the cabin until the first playable challenge', () => {
+    expect(INTRO_SHOTS.filter(shot => shot.waitAll).map(shot => shot.id)).toEqual(['mg1']);
+    expect(INTRO_SHOTS.filter(shot => shot.ticking).map(shot => shot.id)).toEqual(['c00']);
   });
 
   it('films the cabin on the studio stage and act 4 in the world', () => {

@@ -1,46 +1,105 @@
 # Contributing to SEC Simulator
 
-Start with a small change that you can show another SEC fren in the browser. The client and its tests are TypeScript. The world bake, asset tools and their tests use Python. The game uses metres, with east along +X, up along +Y and south along +Z.
+A useful change starts with a route someone else can repeat. For example, “Board the ship
+from the quay, turn around and walk back” gives a reviewer both a starting point and a way
+to check the fix.
 
-## Get a playable checkout
+Work on a topic branch in a dedicated checkout. Keep each pull request focused on one
+change. Write code comments, documentation and player-facing text in English.
 
-From the repository root, use Node 24+, Corepack, Python 3.12+ and uv.
+## Set up a fresh checkout
+
+The browser client uses TypeScript, Three.js and Rapier. Install Node.js 24 with Corepack.
+Corepack reads the pnpm version pinned in [package.json](package.json). Run all commands
+from the repository root.
 
 ```sh
-uv sync
-corepack pnpm install
-corepack pnpm dev
+corepack pnpm install --frozen-lockfile
+corepack pnpm --filter @secsim/web dev
 ```
 
-Open [the fixture world](http://localhost:5183/?world=fixture&intro=0). It ships in Git and is a quick check for movement, UI and rendering. For the actual Funchal coastline, follow the terrain and asset steps in [Development](docs/DEVELOPMENT.md) and open [Funchal](http://localhost:5183/?intro=0). A Blender installation is useful for editing models. The browser loads their exported GLBs.
+Append `?world=fixture&theme=local&intro=0` to the URL printed by Vite. The small world
+in Git works for checking movement, camera controls and the phone. You can run the web
+tests without the island asset pack.
 
-## Find the right place
+## Find the right file
 
-| What you want to change | Start here | Check your change |
+| Change | Start here | Check |
 | --- | --- | --- |
-| Terrain, coastlines, roads, places or map inputs | [Input data](data), [bake tools](tools/bake), [world format](docs/WORLD-FORMAT.md) | Python tests in [tests](tests), then walk the affected route in the real bake. |
-| The shape or look of a building, harbour or green space | [World layers](apps/web/src/world/layers), [authored models](apps/web/public/models), [Blender tools](tools/blender) | Compare an eye-level view and a distant silhouette. Check both tiers of the asset. |
-| Walkable geometry, camera or vehicles | [Physics](apps/web/src/physics), [player](apps/web/src/player), [vehicles](apps/web/src/vehicles), [navigation](apps/web/src/navigation) | Traverse in both directions. A screenshot alone cannot verify collision. |
-| Characters, lessons, activities or missions | [NPCs](apps/web/src/npc), [talks](apps/web/src/talks), [minigames](apps/web/src/minigames), [objectives](apps/web/src/objectives) | Run the relevant client tests, then enter, play and leave the activity. |
-| UI, sound, intro or performance | [UI](apps/web/src/ui), [audio](apps/web/src/audio), [cinematic](apps/web/src/cinematic), [render](apps/web/src/render) | Check the normal entry point and the low quality tier. [Client architecture](apps/web/ARCHITECTURE.md) explains system boundaries and debug views. |
-| Visual direction, research or story | [Design guide](docs/DESIGN-GUIDE.md), [landmark style sheet](design/world/madeira-landmarks/style-sheet.pdf), [story bible](docs/STORY-BIBLE.md), [writing guide](docs/WRITING-GUIDE.md) | Check existing decisions before adding a second description. Agents can read the [landmark catalogue](design/world/madeira-landmarks/landmarks.json). |
+| Phone or controls | [Menu](apps/web/src/ui/menu.ts) and [key hints](apps/web/src/ui/controls.ts) | Open the phone, choose an app, return home and reopen it. Try a narrow viewport. |
+| Dialogue or a choice | [Week 1 objectives](apps/web/src/objectives/week1/) and [writing guide](docs/WRITING.md) | Play both replies, reload and check the later conversation. |
+| Scene draft | [Screenplay](docs/W1-SCREENPLAY.md) and [editor guide](docs/CDE.md) | Check the draft against the live dialogue. Editing the draft alone leaves the game unchanged. |
+| World geometry | [World layers](apps/web/src/world/layers/) and [asset guide](docs/WORLD.md) | Approach from both directions. Check the visible surface and the collision surface. |
 
-## Follow one change through the game
+When changing a route, preserve saved objective IDs and existing decisions unless the change
+includes a tested migration. Keep original source assets intact. Leave generated terrain,
+local media packs and build output out of Git.
 
-For the pirate ship, the [art files](apps/web/public/models/world/funchal-carrack) contain the two visible models. The [harbour layer](apps/web/src/world/layers/harbour.ts) selects a berth. The [boarding module](apps/web/src/world/layers/harbour/boarding.ts) attaches the gangway and registers its physical deck. The [walking test](apps/web/tests/ship-boarding.test.ts) loads the committed model and takes a player from quay to stern and back.
+## Verify the change
+
+Run the smallest relevant test first. For example, these two suites exercise the phone menu
+and the gangway between the quay and the ship.
 
 ```sh
-corepack pnpm --filter @secsim/web exec vitest run ship-boarding
-corepack pnpm typecheck
-corepack pnpm test
-corepack pnpm build
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest
+corepack pnpm --filter @secsim/web exec vitest run tests/hud-menu.test.ts tests/ship-boarding.test.ts
 ```
 
-CI runs the same commands on every pull request ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). `uv run pre-commit install` once per clone runs ruff on every commit.
+The [continuous integration workflow](.github/workflows/ci.yml) checks the web client
+on a fresh checkout. These commands reproduce its type check, tests and build.
 
-## Share it
+```sh
+corepack pnpm -r typecheck
+corepack pnpm --filter @secsim/web test
+corepack pnpm --filter @secsim/web build
+```
 
-Keep raw map inputs and downloaded art intact. Record the source, licence and rationale for derived art. Use a branch, a focused Conventional Commit and a reviewed pull request. Include the affected location or fixture, what you tested and a screenshot for visual changes. Use English for repository content. The [asset guide](docs/ASSETS.md) and [project decisions](CLAUDE.md) cover attribution and publishing.
+For the Python checks, use Python 3.12 or newer and uv. Use a separate virtual environment
+for each checkout.
+
+```sh
+uv sync --frozen
+uv run --frozen ruff check .
+uv run --frozen ruff format --check .
+uv run --frozen pytest -q
+```
+
+### Check the full island
+
+For a route, story or performance change, follow [the full island setup](docs/DEVELOPMENT.md#the-full-island).
+Use the approved assets, run the development server and open the printed URL with
+`?theme=local&intro=0`. Change `intro=0` to `intro=1` to test the opening.
+
+The [Week 1 route check](tools/qa_week1.py) uses installed Chrome in headless mode.
+In a second terminal, pass the development server’s origin without the query string.
+Replace the host and port below if yours differ.
+
+```sh
+uv run tools/qa_week1.py http://127.0.0.1:5183 --steps all
+```
+
+Review failures and any `STUB` entries. A stub bypasses a step. Play the affected sequence
+yourself and check a reload. If you only have the fixture, state which island checks you
+could not run.
+
+## Respect credits and permissions
+
+The [MIT licence](LICENSE) covers the code. Check the [asset guide](docs/WORLD.md) for
+media terms. Record each asset’s creator, source, licence and modifications. Keep attribution
+with the work and use real participants only within their approved scope. Changes to
+protected lines need renewed approval. Keep the playtest and source recordings private.
+
+## Submit a pull request
+
+Use a Conventional Commit such as
+`fix: keep the gangway walkable from the quay`. Credit collaborators with accurate
+`Co-Authored-By` trailers.
+
+Open a draft pull request against `main`. Link the relevant issue if there is one.
+Give the reviewer enough detail to repeat your checks.
+
+- what the player experienced and why the change helps,
+- how to reproduce it, with the starting location, input and expected result,
+- which commands and routes you checked, including missing assets or skipped checks,
+- a screenshot for a visible change, using only material cleared for the review.
+
+Request review and leave the merge to a maintainer.

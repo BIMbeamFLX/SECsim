@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ART2D, art2dUrl } from '../src/art2d';
+import { DAYS } from '../src/calendar/days';
 import { COLLECT_ART, COLLECT_PX } from '../src/collectibles/shelf';
 import { COLLECTIBLES } from '../src/collectibles/data';
 import { DAY_CARD_ART } from '../src/flat/sleep';
@@ -78,17 +79,20 @@ describe('batch-3 pictures in the HUD, the phone and the cards (ORDERS-b3.md B)'
     return loadIconImage('you', MAP_MARKS.you.paint).then((image) => expect(image).toBeNull());
   });
 
-  it('heads the day card with the flat at night and the wake card with Monday light', () => {
-    expect(art2dUrl(DAY_CARD_ART.sunday, '/')).toBe('/assets/art2d/ui/day-card/sunday.webp');
-    expect(art2dUrl(DAY_CARD_ART.monday, '/')).toBe('/assets/art2d/ui/day-card/monday.webp');
-    for (const key of Object.values(DAY_CARD_ART)) {
+  it('heads the day card with the flat at night and each wake card with its morning', () => {
+    // Every day of week 1 has its picture: Sunday and Monday (b3), Tuesday to Friday (b6).
+    for (const day of DAYS) {
+      const key = DAY_CARD_ART[day];
+      expect(key).toBe(`ui-day-card-${day}`);
+      expect(art2dUrl(key, '/')).toBe(`/assets/art2d/ui/day-card/${day}.webp`);
       expect(ART2D[key].width).toBe(ART2D[key].height * 3);
     }
     expect(read('flat/flat.css')).toMatch(
       /\.flat-sleep-art \{[^}]*width: 100%;[^}]*max-width: 420px;[^}]*height: auto;[^}]*aspect-ratio: 3 \/ 1;/,
     );
     const view = read('flat/sleep.ts');
-    expect(view).toContain('...header(DAY_CARD_ART.sunday),');
-    expect(view).toContain('...header(DAY_CARD_ART.monday),');
+    expect(view).toContain('...header(NIGHT_ART),');
+    expect(view).toContain("const NIGHT_ART: Art2dKey = 'ui-day-card-sunday';");
+    expect(view).toContain('const key = DAY_CARD_ART[morning.day];');
   });
 });

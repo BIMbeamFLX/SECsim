@@ -234,3 +234,69 @@
   text-align: center;
   background: var(--slip) center / 100% 100% no-repeat;
 }
+
+/* A compact picker above the current goal. Keep the exit outside the playable viewport. */
+.logbook-replays {
+  padding: 0 10px;
+  border: 1px solid var(--ui-copper);
+  background: var(--ui-raised);
+  border-radius: var(--ui-radius);
+}
+.logbook-replays summary {
+  padding-block: 12px;
+  color: var(--ui-orange);
+  font-weight: 700;
+  cursor: pointer;
+}
+.logbook-replays summary span {
+  float: right;
+  padding-inline: 8px;
+  border-radius: 10px;
+  background: var(--ui-orange-soft);
+}
+.logbook-replays button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-height: var(--ui-touch);
+  padding: 6px;
+  border: none;
+  border-top: 1px solid var(--ui-line);
+  background: none;
+  color: var(--ui-paper);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+.logbook-replays button span { color: var(--ui-orange); font-weight: 600; }
+.logbook-replays button:is(:hover, :focus-visible) { background: var(--ui-orange-soft); }
+.mission-replay[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  padding: 0;
+  border: none;
+  background: var(--ui-panel-solid);
+  color: var(--ui-text);
+}
+.mission-replay header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-gap);
+  padding: 4px var(--ui-edge);
+  border-bottom: 1px solid var(--ui-copper);
+}
+.mission-replay strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--ui-orange);
+}
+.mission-replay button { flex: none; }
+.mission-replay iframe { width: 100%; height: 100%; border: 0; }

@@ -1,0 +1,27 @@
+.flat-home {
+  position: fixed; inset: 0; z-index: 100; pointer-events: auto;
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto;
+  background: radial-gradient(ellipse at 48% 52%, #384558, #101729 72%);
+  color: #fff4dc; font: 500 clamp(13px, 1.7vh, 19px)/1.35 var(--ui-font, sans-serif);
+  text-align: center; padding: 1.5vh 2vw;
+}
+.flat-home canvas { width: 100%; height: 100%; outline: none; cursor: pointer; touch-action: none; }
+.flat-home header { display: flex; justify-content: space-between; align-items: center; color: #ffd28a; font-weight: 800; letter-spacing: .08em; }
+.flat-home p { margin: 0 auto .55em; font-size: 1.12em; }
+.flat-home nav:not([hidden]) { display: flex; flex-wrap: wrap; gap: .4em; justify-content: center; }
+.flat-home button { border: 1px solid #556377; padding: .48em .78em; font: inherit; color: inherit; background: #202e42; border-radius: .55em; cursor: pointer; }
+.flat-home button:hover, .flat-home button:focus-visible { border-color: #ffe9ac; background: #39536b; }
+.flat-home nav button:last-child { background: #ffca7b; color: #1e2334; font-weight: bold; }
+
+.flat-home footer { margin: 0 auto; width: min(100%, 56em); }
+.flat-home p { text-wrap: balance; margin-top: .55em; font-size: clamp(15px, 2.45vh, 22px); }
+.flat-home footer nav:last-child { font-size: clamp(14px, 2vh, 18px); }
+.flat-home footer nav:last-child button { min-height: 2.65em; }
+.flat-home footer nav:last-child button { min-width: 8.5em; }
+.flat-home nav button[hidden], .flat-home nav[hidden] { display: none; }
+@media (max-width: 560px) {
+  .flat-home header { letter-spacing: .03em; }
+  .flat-home footer nav:last-child button { min-width: 0; }
+  .flat-home footer nav:last-child { font-size: 1.1em; }
+  .flat-home p { min-height: 2.7em; }
+}

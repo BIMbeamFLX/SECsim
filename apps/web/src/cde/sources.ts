@@ -18,7 +18,7 @@ export interface Game {
   progress: typeof import('../missions/progress') | null;
   npcs: typeof import('../npc/data') | null;
   cast: typeof import('../npc/cast') | null;
-  talks: typeof import('../talks/mapsky.data') | null;
+  talks: typeof import('./talks') | null;
   collectibles: typeof import('../collectibles/data') | null;
   lines: typeof import('../cinematic/script/lines') | null;
 }
@@ -33,7 +33,7 @@ export const REPO_PATH: Readonly<Record<SourceName, string>> = {
   progress: 'apps/web/src/missions/progress.ts',
   npcs: 'apps/web/src/npc/data.ts',
   cast: 'apps/web/src/npc/cast.ts',
-  talks: 'apps/web/src/talks/mapsky.data.ts',
+  talks: 'apps/web/src/cde/talks.ts',
   collectibles: 'apps/web/src/collectibles/data.ts',
   lines: 'apps/web/src/cinematic/script/lines.ts',
 };
@@ -44,14 +44,13 @@ const MODULES = import.meta.glob([
   '../missions/progress.ts',
   '../npc/data.ts',
   '../npc/cast.ts',
-  '../talks/mapsky.data.ts',
   '../collectibles/data.ts',
   '../cinematic/script/lines.ts',
 ]);
 
 async function load<T>(name: SourceName, fresh: number): Promise<T | null> {
   const rel = REPO_PATH[name].slice('apps/web/src/'.length);
-  const loader = MODULES[`../${rel}`];
+  const loader = name === 'talks' ? () => import('./talks') : MODULES[`../${rel}`];
   if (!loader) return null;
   try {
     // A new URL is a new module instance; Vite drops the 13-digit `t` from the module id.
@@ -107,7 +106,7 @@ const ROSTER_DIR = 'assets/models/roster/';
 const STORY_DIR = 'models/story/';
 
 /**
- * Named characters: NPCS and MAPSKY_NPC, every roster GLB (not builder*), every story GLB and
+ * Named characters: NPCS, W1_NPCS and MAPSKY_NPC, every roster GLB (not builder*), every story GLB and
  * every row of PEOPLE, united by id. An NPC whose own model file is missing falls back to its
  * roster/story file; a PEOPLE row with neither is 'listed' with no model.
  */
@@ -133,7 +132,7 @@ export function people(game: Game, index: CdeIndex): Person[] {
     }
     if (!person.source.includes(source)) person.source.push(source);
   };
-  const defs: NpcDef[] = [...(game.npcs?.NPCS ?? [])];
+  const defs: NpcDef[] = [...(game.npcs?.NPCS ?? []), ...(game.npcs?.W1_NPCS ?? [])];
   if (game.talks?.MAPSKY_NPC) defs.push(game.talks.MAPSKY_NPC);
   for (const def of defs) add(def.id, 'npc', def.model, def);
   for (const asset of index.assets) {

@@ -2,7 +2,8 @@
  * The Cheats section as a model, pure: what a tester may press for a quest log (CLAUDE.md,
  * "Review answers", 2026-11-29: playing or finishing any week from the phone is a cheat). Every
  * item of week 6 is locked and reads "W6 · ???" until five weeks are done; "Jump to week" is the
- * only way in and names no title. The view is cheats-view.ts.
+ * only way in and names no title. The view is cheats-view.ts; it draws the section only in a
+ * dev build or with VITE_CHEATS=1 (buildFlags.ts), never in a beta build.
  */
 import { MISSIONS } from '../missions/rules';
 import { cheatJumpToWeek, cursor, weeksDone } from './log';

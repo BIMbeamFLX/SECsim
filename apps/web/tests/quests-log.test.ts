@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   cheatFinishQuest,
   cheatJumpToWeek,
+  cheatTo,
   cursor,
   day,
   EMPTY_LOG,
@@ -16,6 +17,10 @@ import { QUESTS } from '../src/quests/quests.data';
 import type { QuestDef, QuestState } from '../src/quests/types';
 
 const ALL_STEPS = QUESTS.flatMap((quest) => quest.steps);
+/** The steps of week 1, Sunday to Friday night. */
+const WEEK1 = QUESTS.filter((quest) => quest.week === 1).flatMap((quest) => quest.steps);
+/** Steps before the show of week 1. */
+const TO_SHOW = WEEK1.indexOf('demo-w1');
 
 /** Finish cursor steps, played, until `count` steps are done or the chain ends. */
 function play(state: QuestState, count: number): QuestState {
@@ -58,9 +63,15 @@ describe('the quest log', () => {
 
   it('marks the steps the director runs', () => {
     expect(cursor(EMPTY_LOG)).toMatchObject({ step: 'ride-to-flat', director: true });
-    const atShow = play(EMPTY_LOG, 9);
-    expect(cursor(atShow)).toMatchObject({ step: 'demo-w1', director: false });
+    const atShow = play(EMPTY_LOG, TO_SHOW);
+    // Week 1's Demo Day is a director step: the show ends it, Friday night follows.
+    expect(cursor(atShow)).toMatchObject({ step: 'demo-w1', director: true });
     expect(cursor(atShow)?.quest.id).toBe('demo-w1');
+    expect(cursor(play(atShow, 1))).toMatchObject({ step: 'bbq-friday', director: true });
+    expect(cursor(play(EMPTY_LOG, WEEK1.length))).toMatchObject({
+      step: 'demo-w2',
+      director: false,
+    });
   });
 
   it('finishes only the cursor step, and each step once', () => {
@@ -71,23 +82,27 @@ describe('the quest log', () => {
     expect(one.finished).toEqual(['ride-to-flat']);
     expect(finishStep(one, 'ride-to-flat', 'heard')).toBe(one);
     // No week can be closed ahead: the Demo Day is the cursor only after all earlier steps.
-    const monday = play(EMPTY_LOG, 8);
-    expect(finishStep(monday, 'demo-w1', 'played')).toBe(monday);
-    expect(finishStep(monday, 'demo-w2', 'played')).toBe(monday);
+    const friday = play(EMPTY_LOG, TO_SHOW - 1);
+    expect(cursor(friday)).toMatchObject({ step: 'play-match' });
+    expect(finishStep(friday, 'demo-w1', 'played')).toBe(friday);
+    expect(finishStep(friday, 'demo-w2', 'played')).toBe(friday);
   });
 
   it('derives week, day and the phone game of the cursor', () => {
     expect(week(EMPTY_LOG)).toBe(1);
     expect(day(EMPTY_LOG)).toBe('sunday');
     expect(day(play(EMPTY_LOG, 4))).toBe('monday');
+    expect(day(play(EMPTY_LOG, WEEK1.indexOf('market-coffee')))).toBe('tuesday');
+    expect(day(play(EMPTY_LOG, WEEK1.indexOf('notices-0600')))).toBe('wednesday');
+    expect(day(play(EMPTY_LOG, WEEK1.indexOf('bank-ticket')))).toBe('thursday');
     expect(venueWeek(EMPTY_LOG)).toBeNull();
-    const atShow = play(EMPTY_LOG, 9);
+    const atShow = play(EMPTY_LOG, TO_SHOW);
     expect(day(atShow)).toBe('friday');
     expect(week(atShow)).toBe(1);
     // Week 1 ends at the show in the annex, not at a phone game.
     expect(venueWeek(atShow)).toBeNull();
     for (let n = 2; n <= 6; n += 1) {
-      const state = play(EMPTY_LOG, 8 + n);
+      const state = play(EMPTY_LOG, WEEK1.length + n - 2);
       expect(week(state)).toBe(n);
       expect(day(state)).toBe('friday');
       expect(venueWeek(state)).toBe(n - 1);
@@ -101,16 +116,22 @@ describe('the quest log', () => {
     expect(weeksDone(end)).toBe(6);
   });
 
-  it('counts finished Demo Days from week 1 without a gap', () => {
+  it('counts weeks whose main quests are all finished, from week 1 without a gap', () => {
+    const log = (finished: string[]): QuestState => ({ finished, heard: [], cheated: [] });
     expect(weeksDone(EMPTY_LOG)).toBe(0);
-    expect(weeksDone({ finished: ['demo-w2', 'demo-w3'], heard: [], cheated: [] })).toBe(0);
-    expect(weeksDone({ finished: ['demo-w1', 'demo-w3'], heard: [], cheated: [] })).toBe(1);
-    expect(weeksDone({ finished: ['demo-w2', 'demo-w1'], heard: [], cheated: [] })).toBe(2);
+    expect(weeksDone(log(['demo-w2', 'demo-w3']))).toBe(0);
+    // Week 1 counts only with Friday night's end card, not with its show alone.
+    expect(weeksDone(log(['demo-w1', 'demo-w3']))).toBe(0);
+    expect(weeksDone(log(WEEK1.filter((step) => step !== 'week-end')))).toBe(0);
+    expect(weeksDone(log([...WEEK1, 'demo-w3']))).toBe(1);
+    expect(weeksDone(log(['demo-w2', ...WEEK1]))).toBe(2);
     // An old save may have ended week 1 on the phone while the story was still open.
-    const old: QuestState = { finished: ['ride-to-flat', 'demo-w1'], heard: [], cheated: [] };
-    expect(weeksDone(old)).toBe(1);
+    const old = log(['ride-to-flat', 'demo-w1']);
+    expect(weeksDone(old)).toBe(0);
     expect(cursor(old)).toMatchObject({ step: 'catch-key' });
-    expect(cursor(play(old, 8))).toMatchObject({ step: 'demo-w2' });
+    const rest = play(old, WEEK1.length - 2);
+    expect(cursor(rest)).toMatchObject({ step: 'demo-w2' });
+    expect(weeksDone(rest)).toBe(1);
   });
 
   it('stamps a quest by how its last step ended', () => {
@@ -120,11 +141,16 @@ describe('the quest log', () => {
     expect(stamp(state, 'sunday')).toBeNull();
     state = finishStep(state, 'sleep', 'played');
     expect(stamp(state, 'sunday')).toBe('played');
-    state = finishStep(state, 'walk-lido', 'heard');
-    expect(state.heard).toEqual(['walk-lido']);
-    expect(stamp(state, 'walk')).toBe('heard');
-    // A skipped first step does not make the quest "Heard" if its last step was played.
     state = finishStep(state, 'go-to-cowork', 'heard');
+    state = finishStep(state, 'hear-kickoff', 'heard');
+    expect(state.heard).toEqual(['go-to-cowork', 'hear-kickoff']);
+    expect(stamp(state, 'kickoff')).toBe('heard');
+    // A skipped first step does not make the quest "Heard" if its last step was played.
+    state = finishStep(state, 'to-lido', 'heard');
+    state = finishStep(state, 'rent-kick', 'played');
+    state = finishStep(state, 'follow-rabbit', 'played');
+    expect(stamp(state, 'walk')).toBe('played');
+    state = play(state, TO_SHOW - 1 - state.finished.length);
     state = finishStep(state, 'play-match', 'played');
     expect(stamp(state, 'welcome-match')).toBe('played');
   });
@@ -137,12 +163,15 @@ describe('the quest log', () => {
     expect(sunday.heard).toEqual(['catch-key', 'dinner', 'sleep']);
     expect(sunday.cheated).toEqual([]);
     expect(stamp(sunday, 'sunday')).toBe('heard');
-    expect(cursor(sunday)).toMatchObject({ step: 'walk-lido' });
-    const atShow = play(EMPTY_LOG, 9);
+    expect(cursor(sunday)).toMatchObject({ step: 'go-to-cowork' });
+    const atShow = play(EMPTY_LOG, TO_SHOW);
     const shown = cheatFinishQuest(atShow);
     expect(shown.cheated).toEqual([1]);
     expect(shown.heard).toEqual(['demo-w1']);
-    expect(weeksDone(shown)).toBe(1);
+    // Friday night still holds the week.
+    expect(weeksDone(shown)).toBe(0);
+    expect(cursor(shown)).toMatchObject({ step: 'bbq-friday' });
+    expect(weeksDone(cheatFinishQuest(shown))).toBe(1);
     const end = play(EMPTY_LOG, 99);
     expect(cheatFinishQuest(end)).toBe(end);
   });
@@ -151,8 +180,8 @@ describe('the quest log', () => {
     const started = play(EMPTY_LOG, 5);
     const w3 = cheatJumpToWeek(started, 3);
     expectGrown(started, w3);
-    expect(w3.finished).toEqual(ALL_STEPS.slice(0, 11));
-    expect(w3.heard).toEqual(ALL_STEPS.slice(5, 11));
+    expect(w3.finished).toEqual(ALL_STEPS.slice(0, WEEK1.length + 1));
+    expect(w3.heard).toEqual(ALL_STEPS.slice(5, WEEK1.length + 1));
     expect(w3.cheated).toEqual([1, 2]);
     expect(week(w3)).toBe(3);
     expect(weeksDone(w3)).toBe(2);
@@ -166,7 +195,7 @@ describe('the quest log', () => {
     expect(cheatJumpToWeek(w3, 4.5)).toBe(w3);
     expect(cheatJumpToWeek(w3, Number.NaN)).toBe(w3);
     // A played week keeps its stamp and gets no parrot.
-    const played = play(EMPTY_LOG, 10);
+    const played = play(EMPTY_LOG, WEEK1.length);
     const w6 = cheatJumpToWeek(played, 6);
     expectGrown(played, w6);
     expect(w6.cheated).toEqual([2, 3, 4, 5]);
@@ -176,8 +205,32 @@ describe('the quest log', () => {
     expect(cheatJumpToWeek(EMPTY_LOG, 1)).toBe(EMPTY_LOG);
   });
 
+  it('cheats to a step only forward, closing the main steps before it as heard (?step=)', () => {
+    const kickoff = cheatTo(EMPTY_LOG, 'hear-kickoff');
+    expect(kickoff.finished).toEqual(WEEK1.slice(0, WEEK1.indexOf('hear-kickoff')));
+    expect(kickoff.heard).toEqual(kickoff.finished);
+    expect(cursor(kickoff)).toMatchObject({ step: 'hear-kickoff', director: true });
+    // Past the show: week 1 is marked as cheated, and Friday night still holds the week.
+    const night = cheatTo(kickoff, 'bedside-notes');
+    expectGrown(kickoff, night);
+    expect(night.cheated).toEqual([1]);
+    expect(cursor(night)).toMatchObject({ step: 'bedside-notes' });
+    expect(weeksDone(night)).toBe(0);
+    // A played step stays played; the cheat only adds.
+    const started = play(EMPTY_LOG, 2);
+    const coffee = cheatTo(started, 'market-coffee');
+    expectGrown(started, coffee);
+    expect(coffee.heard).not.toContain('catch-key');
+    expect(cursor(coffee)).toMatchObject({ step: 'market-coffee' });
+    // Never back, never to the cursor itself, never to an unknown or a non-main step.
+    expect(cheatTo(night, 'hear-kickoff')).toBe(night);
+    expect(cheatTo(night, 'bedside-notes')).toBe(night);
+    expect(cheatTo(night, 'no-such-step')).toBe(night);
+    expect(cheatTo(EMPTY_LOG, 'ride-to-flat')).toBe(EMPTY_LOG);
+  });
+
   it('works the cursor and the weeks out once per state, and anew for every new state', () => {
-    const state = play(EMPTY_LOG, 10);
+    const state = play(EMPTY_LOG, WEEK1.length);
     expect(cursor(state)).toBe(cursor(state));
     expect(cursor(state)).toMatchObject({ step: 'demo-w2' });
     expect(weeksDone(state)).toBe(1);
@@ -190,7 +243,8 @@ describe('the quest log', () => {
     expect(weeksDone({ ...state })).toBe(1);
     expect(cursor({ ...state })).toEqual(cursor(state));
     // Another quest list is never answered from what was kept for the game's own.
-    const short = QUESTS.slice(0, 1);
+    // Week 6 alone: no main quest of week 1 in it, and its requirement is not listed.
+    const short = QUESTS.slice(-1);
     expect(cursor(state, short)).toBeNull();
     expect(weeksDone(state, short)).toBe(0);
     expect(cursor(state)).toMatchObject({ step: 'demo-w2' });
@@ -235,7 +289,9 @@ describe('the quest log', () => {
     });
     const next = finishStep(frozen, 'c1', 'played', quests);
     expect(cursor(next, quests)).toMatchObject({ step: 'a1' });
-    expect(weeksDone(next, quests)).toBe(1);
+    // The week counts once every main quest of it is finished; the side quest does not count.
+    expect(weeksDone(next, quests)).toBe(0);
+    expect(weeksDone(finishStep(next, 'a1', 'played', quests), quests)).toBe(1);
     expect(cheatFinishQuest(next, quests).finished).toEqual(['c1', 'a1']);
     expect(frozen.finished).toEqual([]);
   });

@@ -22,10 +22,12 @@ import {
 } from '../src/wallet/logic';
 import { PRICES, SWAP_TIMING } from '../src/wallet/prices.data';
 
-/** Sunday's swap and Monday's payments as in docs/ARRIVAL-V3.md, section 4.3. */
+/**
+ * Sunday's swap and Monday's payments (docs/W1-DEMO-SPEC.md 1, "Wallet"): the kick, the
+ * poncha and the taxi home. Nobody takes a taxi to the Lido: the Walk starts at the cowork.
+ */
 function sundayAndMonday(): WalletState {
   let wallet = swap(createWalletState(), PRICES.swap.value, 'sunday', 'kiosk').state;
-  wallet = pay(wallet, 'taxi', PRICES.taxiBay.value, 'monday').state;
   wallet = pay(wallet, 'e-scooter', PRICES.eScooter.value, 'monday').state;
   wallet = pay(wallet, 'poncha', PRICES.poncha.value, 'monday').state;
   wallet = pay(wallet, 'taxi', PRICES.taxiBay.value, 'monday').state;
@@ -74,11 +76,12 @@ describe('wallet arithmetic', () => {
     expect(formatEur(state.eurCents)).toBe('€ 2,281.04');
   });
 
-  it('ends Monday on 2,281.04 € and 86,496 sats', () => {
+  it('ends Monday on 2,281.04 € and 91,497 sats', () => {
     const wallet = sundayAndMonday();
     expect(wallet.eurCents).toBe(228104);
-    expect(wallet.sats).toBe(86496);
-    expect(walletLine(wallet)).toBe('€ 2,281.04 · 86,496 sats');
+    // 100,000 - 501 (kick) - 3,001 (poncha) - 5,001 (taxi home).
+    expect(wallet.sats).toBe(91497);
+    expect(walletLine(wallet)).toBe('€ 2,281.04 · 91,497 sats');
   });
 
   it('adds one sat of Lightning fee to every payment', () => {
@@ -154,10 +157,10 @@ describe('day tally', () => {
     const sunday = dayTally(wallet, 'sunday');
     expect(sunday).toMatchObject({ cardUses: 1, bankCutCents: 296, paidInSats: [] });
     const monday = dayTally(wallet, 'monday');
-    expect(monday.paidInSats).toEqual(['taxi', 'e-scooter', 'poncha', 'taxi']);
+    expect(monday.paidInSats).toEqual(['e-scooter', 'poncha', 'taxi']);
     expect(monday.cardUses).toBe(0);
     expect(monday.bankCutCents).toBe(296);
-    expect(monday.satsSpent).toBe(13504);
+    expect(monday.satsSpent).toBe(8503);
   });
 
   it('counts income', () => {

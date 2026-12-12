@@ -46,6 +46,7 @@ import {
   deskPlaces,
   DRESSING,
   KITCHEN,
+  PILLARS,
   PIZZA,
   PLAYER_DESK,
   SCARF_DESK,
@@ -563,6 +564,41 @@ function deadPlant(kit: Kit, x: number, y: number, z: number, scale: number, see
   }
 }
 
+/** Window reveals and partly raised blinds frame the skyline in the long aisle shots. */
+function trim(kit: Kit): void {
+  const { minX, maxX, minZ, maxZ, windowTopM, heightM, mullionStepM } = ROOM;
+  for (const { x, z } of PILLARS) {
+    kit.box('dark', 0.47, 0.115, 0.47, { x, y: 0.001, z });
+    kit.box('metal', 0.48, 0.016, 0.48, { x, y: 0.115, z });
+    kit.box('grey', 0.49, 0.05, 0.49, { x, y: heightM - 0.052, z });
+  }
+  // One head rail spans each window bank. The vanes sit inside the glass.
+  for (const west of [false, true]) {
+    const length = (west ? maxZ - minZ : maxX - minX);
+    const at = (distance: number, y: number): Place => ({
+      x: minX + (west ? 0.145 : distance),
+      y,
+      z: minZ + (west ? distance : 0.145),
+      yaw: west ? -Math.PI / 2 : 0,
+    });
+    kit.box('grey', length, 0.085, 0.11, at(length / 2, windowTopM - 0.04));
+    kit.box('grey', length, 0.09, 0.025, {
+      ...at(length / 2, 0.001),
+      x: west ? minX + 0.012 : 0,
+      z: west ? 0 : minZ + 0.012,
+    });
+    const span = 2 * mullionStepM;
+    for (let start = 0; start < length; start += span) {
+      const width = Math.min(length - start, span);
+      const drop = (start / span) % 3;
+      for (let i = 0; i < 2 + drop; i++) {
+        const p = at(start + width / 2, windowTopM - 0.1 - i * 0.065);
+        kit.box('metal', width - 0.035, 0.014, 0.085, { ...p, pitch: 0.46 });
+      }
+    }
+  }
+}
+
 /** Ceiling: square air diffusers between the light panels. */
 function ceiling(kit: Kit): void {
   for (let x = -7.2; x <= 8; x += 4.8) {
@@ -822,6 +858,9 @@ function bannerPaint(W: number, H: number, image: Picture = null): ReturnType<ty
   const { g } = p;
   if (image) {
     g.drawImage(image, 0, 0, W, H);
+    // Darken the vinyl under the white letters. The comic grade lifts its midtones.
+    g.fillStyle = 'rgba(12,14,16,0.48)';
+    g.fillRect(0, 0, W, H);
   } else {
     g.fillStyle = '#1e2124';
     g.fillRect(0, 0, W, H);
@@ -945,6 +984,7 @@ export function buildDressing(
   DRESSING.plants.forEach((p, i) => {
     deadPlant(kit, p.x, 0, p.z, p.scale, `intro:office:plant:${i}`);
   });
+  trim(kit);
   ceiling(kit);
   banner(kit, root, textures, scale);
   let meshes = 1;

@@ -82,6 +82,7 @@ function placementOf(ctx: WorldContext): { key: string; input: PlacementInput } 
     input: {
       grid: ctx.grid,
       trees: ctx.data.features.trees,
+      coworkGarden: ctx.data.roads.some(road => road.id === 'cowork-descent'),
       occupancy: occupancyOf(ctx.data),
       density: settings.density,
       maxPlants: settings.maxPlants,

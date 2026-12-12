@@ -117,6 +117,26 @@ vec3 secAzulejo(vec2 p, float px) {
   return mix(col, mix(chalk, cobalt, 0.68), smoothstep(0.07, 0.27, px / 0.14));
 }
 
+/** A second family of Rua de Santa Maria paintings. Work in metres to keep the rosette round. */
+vec3 secPaintedTileDoor(vec2 uv, vec2 size, float px) {
+  vec2 p = (uv - 0.5) * size;
+  vec3 cobalt = vec3(0.022, 0.096, 0.26);
+  vec3 ivory = vec3(0.91, 0.83, 0.66);
+  vec3 tile = secAzulejo(p * 0.72, px * 0.72);
+  float rim = min(0.5 * size.x - abs(p.x), 0.5 * size.y - abs(p.y));
+  tile = mix(cobalt, tile, smoothstep(0.05 - px, 0.05 + px, rim));
+  vec2 q = p / size.x;
+  float aa = max(0.002, px / size.x);
+  float r = length(q);
+  // Mirror the painted petals across the four axes and their diagonals.
+  vec2 folded = vec2(max(abs(q.x), abs(q.y)), min(abs(q.x), abs(q.y)));
+  vec2 petal = (folded - vec2(0.207, 0.0)) * vec2(0.58, 1.0);
+  float flower = 1.0 - smoothstep(0.073 - aa, 0.073 + aa, length(petal));
+  vec3 ink = mix(ivory, cobalt, max(flower, smoothstep(0.36 - aa, 0.36 + aa, r)));
+  ink = mix(vec3(0.94, 0.40, 0.035), ink, smoothstep(0.094 - aa, 0.094 + aa, r));
+  return mix(ink, tile, smoothstep(0.405 - aa, 0.405 + aa, r));
+}
+
 void secPlaster(float along, float y, float seed, float age, vec3 tint) {
   float eaveY = vSecParams.x;
   vec2 puv = vec2(along + fract(seed * 0.137) * 9.0, y) * uScale.x;
@@ -399,6 +419,8 @@ void secWall(float along, float y, vec2 fw) {
       vec2 rim = extent - vec2(0.024);
       float edge = 1.0 - secRect(centre, -rim, rim, fw);
       col = mix(col, mix(enamel, vec3(0.91, 0.80, 0.56), max(ink, 0.65 * edge)), board);
+      // Warm lettering and a little reflected light on the enamel after sunset.
+      emissive += vec3(1.0, 0.67, 0.31) * (0.022 + 0.44 * ink) * board * uLit;
     }
     if (sunny) {
       vec2 ps = p + secShade(0.045);
@@ -429,9 +451,41 @@ void secWall(float along, float y, vec2 fw) {
       if (door) {
         float top = step(0.84, q.y) * step(2.2, wh);
         vec2 panel = abs(fract(q * vec2(2.0, 3.0 / 0.84)) - 0.5);
-        float inset = smoothstep(0.4, 0.34, max(panel.x, panel.y));
+        float inset = 1.0 - smoothstep(0.34, 0.4, max(panel.x, panel.y));
         float split = secSpan(pg.x, -0.012, 0.012, fw.x);
         inner = accent * (0.7 + 0.3 * r2) * mix(1.0, 0.7 + 0.3 * inset, detail);
+        if (front && wr3 < 0.35) {
+          vec2 scale = vec2(ww, wh * 0.84);
+          vec3 tiles = secPaintedTileDoor(vec2(q.x, q.y / 0.84), scale, px);
+          inner = mix(inner, tiles * mix(0.78, 1.0, inset), detail);
+        } else if (front) {
+          // Original painted doors on Rua de Santa Maria. Position the seascape on the
+          // recessed timber, so its grain, central seam, doorknob and transom stay intact.
+          vec2 uv = vec2(q.x, q.y / 0.84);
+          float aa = clamp(px / ww, 0.003, 0.06);
+          vec3 sky = mix(vec3(0.99, 0.55, 0.17), vec3(0.055, 0.28, 0.56), wr);
+          vec3 mural = mix(vec3(1.0, 0.77, 0.41), sky, smoothstep(0.3, 1.0, uv.y));
+          float u = mix(uv.x, 1.0 - uv.x, step(0.5, wr2));
+          float disc = length(vec2(u - 0.73, (uv.y - 0.74) * 1.7));
+          mural = mix(mural, vec3(1.0, 0.88, 0.52), 1.0 - smoothstep(0.14-aa, 0.14+aa, disc));
+          float cape = 0.71 - u * 0.43 - 0.08 * abs(u - 0.32) + 0.035 * sin(20.0 * u + wr);
+          mural = mix(mural, vec3(0.034, 0.155, 0.14), 1.0 - smoothstep(cape-aa, cape+aa, uv.y));
+          float wave = uv.y + 0.028 * sin(u * 8.0 + uv.y * 12.0 + wr3 * 5.0);
+          float foam = smoothstep(0.74, 0.94, fract(wave * 9.0));
+          vec3 water = mix(vec3(0.015, 0.08, 0.24), vec3(0.08, 0.68, 0.65), wave * 2.1);
+          mural = mix(mural, water + foam * 0.23, 1.0 - smoothstep(0.42-aa, 0.42+aa, wave));
+          if (wr3 > 0.66) {
+            // A little fishing boat stands out against the headland.
+            vec2 boat = vec2(u - 0.49, (uv.y - 0.24) * 1.7);
+            float hull = max(abs(boat.y) - 0.05, abs(boat.x) - 0.24 - boat.y);
+            float sail = max(0.065 - boat.y, abs(boat.x) + 0.45 * boat.y - 0.25);
+            float gap = 1.0 - smoothstep(0.014 - aa, 0.014 + aa, abs(boat.x));
+            float canvas = 1.0 - smoothstep(-aa, aa, sail);
+            mural = mix(mural, vec3(0.85, 0.086, 0.022), 1.0 - smoothstep(-aa, aa, hull));
+            mural = mix(mural, vec3(1.0, 0.95, 0.74), canvas * (1.0 - gap));
+          }
+          inner = mix(inner, mural * mix(0.8, 1.0, inset), detail);
+        }
         inner = mix(inner, accent * 0.3, split * detail);
         float knob = step(length(vec2(pg.x - 0.07, pg.y - sill - 1.02)), 0.035) * detail;
         inner = mix(inner, vec3(0.7, 0.55, 0.25), knob);
@@ -483,9 +537,10 @@ void secWall(float along, float y, vec2 fw) {
         em = room * mix(vec3(1.0, 0.9, 0.75), warm, 0.4) * shopLit * 0.36 * (1.0 - sash);
       } else if (shutters && wr2 < 0.16) {
         float slat = fract(pg.y * 14.0);
-        inner = accent * mix(0.82, 0.6 + 0.4 * smoothstep(0.0, 0.5, slat), detail);
+        float resolved = 1.0 - smoothstep(0.022, 0.071, fw.y);
+        inner = accent * mix(0.86, 0.6 + 0.4 * smoothstep(0.0, 0.5, slat), resolved);
         inner = mix(inner, accent * 0.4, secSpan(pg.x, -0.012, 0.012, fw.x) * detail);
-        tilt.y += (slat - 0.5) * 0.7 * detail * gl;
+        tilt.y += (slat - 0.5) * 0.7 * resolved * gl;
         isGlass = 0.0;
       } else {
         float rows = wh > 1.9 ? 4.0 : 3.0;
@@ -537,7 +592,8 @@ void secWall(float along, float y, vec2 fw) {
       float sx = abs(cx) - edge;
       float leaf = secSpanP(sx, 0.0, leafW, fw.x, bw) * secSpanP(cy, lo.y, hi.y, fw.y, fh);
       float slat = fract(cy * 14.0);
-      vec3 leafCol = accent * mix(0.84, 0.6 + 0.42 * smoothstep(0.0, 0.5, slat), detail);
+      float resolved = 1.0 - smoothstep(0.022, 0.071, fw.y);
+      vec3 leafCol = accent * mix(0.88, 0.6 + 0.42 * smoothstep(0.0, 0.5, slat), resolved);
       float body = secSpan(sx, 0.05, leafW - 0.05, fw.x) *
         secSpan(cy, lo.y + 0.06, hi.y - 0.06, fw.y) *
         (1.0 - secSpan(cy, sill + 0.5 * wh - 0.03, sill + 0.5 * wh + 0.03, fw.y));
@@ -548,7 +604,7 @@ void secWall(float along, float y, vec2 fw) {
         sunOcc *= 1.0 - 0.8 * sh * (1.0 - leaf) * (1.0 - open) * detail;
       }
       col = mix(col, leafCol, leaf);
-      tilt.y += (slat - 0.5) * 0.7 * body * leaf * detail;
+      tilt.y += (slat - 0.5) * 0.7 * body * leaf * resolved;
       smooth_ = max(smooth_, leaf * 0.5);
     }
     if (balcony && !geo) {

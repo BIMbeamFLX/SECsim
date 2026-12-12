@@ -37,7 +37,10 @@ export interface QualitySettings {
   pixelRatioMax: number;
   /** Radius around the focus in which small things cast shadows, metres. */
   shadowRangeM: number;
-  /** Finest node stride of the terrain LOD (1 = full resolution). */
+  /**
+   * Finest node stride of the approach scene's terrain LOD (1 = full resolution). The bay is
+   * always drawn from the full grid near the camera, the grid its colliders use.
+   */
   terrainStride: number;
   /** Whether the terrain itself casts shadows. */
   terrainCastsShadow: boolean;
@@ -192,12 +195,8 @@ export const CONFIG = {
     pillarFarM: 72,
     /** Pillar is gone from this camera distance on, metres. */
     pillarGoneM: 420,
-    /** Radius of the glowing ring on the ground that marks a location up close, metres. */
-    ringRadiusM: 2.5,
-    /** Width of that ring, metres. */
-    ringWidthM: 0.7,
-    /** Height of the ring above the ground, metres. */
-    ringLiftM: 0.08,
+    /** Radius of clear ground reserved around each location for arrivals, metres. */
+    openRadiusM: 2.85,
   },
   defaultQuality: 'medium' as Quality,
   quality: {

@@ -1,159 +1,130 @@
 # SEC Simulator
 
-**A life simulator of the Sovereign Engineering Cohort in an open 3D Funchal on Madeira.
-In your browser. No download.**
+**You saved ten minutes at work. The next meeting started ten minutes early.**
 
-You leave a grey office, land on Madeira on a Sunday and find a scooter with your seal on a sign.
-The goal: by playing you learn why money and state belong apart, through Bitcoin, Nostr, napplets,
-mesh and FIPS. Today the game teaches the first steps of Bitcoin and mesh.
-No violence. Learning is optional. Cypherpunk pirates building web5, laughing at themselves first.
+SEC Simulator is a browser game set in Funchal, Madeira. Ride an orange scooter across town,
+move in with a group of programmers and try to keep one promise to an old colleague. On Friday,
+you and Scarf are going to have coffee for ten uninterrupted minutes.
 
-![The orange scooter in Funchal marina, the pirate ship behind it](docs/img/readme/harbour.jpg)
+There’s a problem. The Time-Savings Bank has a photograph of your calendar, and every clock
+you check seems to be 21 seconds off.
 
-> Private preview. Work in progress. Nothing here is public yet.
+![An orange scooter on the waterfront beside Funchal harbour](docs/img/readme/harbour.jpg)
 
-## What you can do today
+## What’s included
 
-One first session is built end to end: the intro, Sunday, Monday and the week 1 lock-in, with one
-goal at a time in the crew logbook. Played in review up to the first table tennis match; the steps
-after it are tested one by one, not yet in one run.
-
-| | |
+| If you have… | Start here |
 | --- | --- |
-| ![Intro, chapter 1: the grey office](docs/img/readme/intro-office.jpg) | ![Intro in real 3D: the airport forecourt](docs/img/readme/intro-arrival.jpg) |
-| **Start in a grey office.** An orange note prints your way out. Chapter 1 is a motion comic. | **Land on Madeira alone.** Nobody waits, only a scooter, a trailer and a sign with your seal. From chapter 2 on the intro is real 3D; the minigames, the zine pages and a few insets are still drawn. |
-| ![Riding the seafront avenue with the goal chip](docs/img/readme/scooter-ride.jpg) | ![The cowork courtyard](docs/img/readme/cowork.jpg) |
-| **Ride to your flat.** One goal at a time; the goal chip calls every turn along real streets. | **Meet the cohort.** The cowork courtyard, where table tennis is mandatory. |
-| ![The week 1 Demo Day room](docs/img/readme/demo-day.jpg) | ![The finished mesh over Funchal](docs/img/readme/mesh.jpg) |
-| **Solve "Proof of Coffee".** The week 1 Demo Day project is an escape room. | **Bring the bay on air.** "First Light": plant antennas until Monte talks to the bay. Shot with a free camera; the player never flies. |
+| A scene to write or review | [Open the Common Data Environment](#common-data-environment-cde) to compare the script with the game. |
+| A fresh checkout | [Run the small test world](#run-the-test-world). It includes sample terrain, roads and buildings for development. |
+| The approved island assets | [Run Funchal](#run-funchal) to play the story and check the full route. |
+| The private Windows playtest ZIP | [Play Week 1](#play-week-1). No source checkout is needed. |
 
-- **Intro:** seven chapters, about 6 and a half minutes, skippable (`Esc`). Three minigames
-  (DECLINE!, SEAL!, SWAP) that cannot fail. It doubles as the loading screen.
-- **Sunday:** ride the orange scooter to the Old Town flat, CATCH! the key fob at the door, dinner
-  with the flatmates, sleep. The day card shows what the bank kept.
-- **Monday:** the goal says "Meet at the Lido · P: taxi", but the Walk is not built yet: nobody is
-  there, and one line sends you on to the cowork. A taxi takes you, once you CONVINCE! the driver to take
-  Lightning. Then beat the host at table tennis, to 3. Lose three times and an AI agent wins it
-  for you.
-- **After the match:** Mapsky's pitch for one central map, then the Demo Day room. "First Light"
-  opens in week 4, Bench Day (a seven-step radio bench) in week 5.
-- **Always:** WEB5 FM on the scooter, a phone menu with the crew logbook and a Cheats section,
-  how-to cards for nine games, two collectibles
-  that link to the real open projects, a pirate ship to board (not to sail), day and night.
+The full island data and licensed media are distributed separately. The Week 1 playtest
+remains private while clearance for the Sovereign Engineering name is pending.
 
-## The six weeks
+## Run the test world
 
-| Week | Topic block | Playable today |
-| --- | --- | --- |
-| 1 | Bitcoin and keys | Sunday and Monday in the world, Mapsky's pitch, "Proof of Coffee", one phone mission |
-| 2 | Nostr | Mapsky's talk "X Marks the Money", one phone mission |
-| 3 | Napplets | One phone mission |
-| 4 | Mesh | "First Light", the first mesh stage (opens in week 4), one phone mission |
-| 5 | FIPS | Bench Day, a LoRa radio bench (opens in week 5; it does not teach FIPS yet), one phone mission |
-| 6 | A secret finale | One phone mission |
+Use Node.js 24 with Corepack. Run these commands from the repository root.
 
-The cohort calls weeks 1 and 2 "Maps". Nobody explains why. Honest state: weeks 2 to 6 are one
-quest each: a Demo Day ended by a short phone game. They do not teach their week's topic yet.
-Story and weeks run on one quest log with one current goal; testers jump weeks from the Cheats
-section of the menu. Every block still needs its learning games.
-
-- **Red thread:** the separation of money and state. Money, maps and networks work better when no
-  single power controls them.
-- **Principle over protocol.** Everyday pictures in dialogue and puzzles, no field names.
-- **Learning is optional.** OGs can just play. A skipped lesson offers a funny shortcut.
-- **Funny first.** Banks, shitcoins, tourists and the cohort itself get satire, with invented names.
-- **More (spoilers):** [intro](docs/INTRO.md), [Demo Day](docs/DEMO-DAY.md),
-  [mesh](docs/MESH-GAMEPLAY.md).
-
-## How it is built
-
-![The yellow fortress in the Old Town at dusk](docs/img/readme/dusk.jpg)
-
-- **Client:** TypeScript, Three.js, Rapier physics, Vite. Two runtime dependencies. 494 TypeScript
-  files, about 140,500 lines ([system notes](apps/web/ARCHITECTURE.md)). A normal web app; single
-  minigames become napplets later.
-- **World:** Funchal bay with Monte, walkable at 1:1, 4.7 x 6.0 km. Baked by Python (about 39,000
-  lines of tools) from OpenStreetMap (ODbL) and Terrarium height tiles. No scans, no drone, no
-  Google 3D Tiles ([research](docs/RESEARCH.md)).
-- **Island:** a [collage island](docs/WORLD-COLLAGE.md) of 174 km²: the bay plus 14 more real 1:1
-  patches, moved together, not scaled, with designed land between them. Beyond the bay it is
-  scenery without collision today.
-- **Quality tiers:** Low, Medium, High and Auto. Budgets per tier: 871k triangles and 300 draw
-  calls, 1,945k and 600, 4,278k and 1,200. Auto lowers the render scale first, the tier second.
-  Triangles stay inside everywhere; draw calls still exceed the budget in the Old Town.
-- **Frame rate** (own scooter rides, production build, 1920 x 1080): RTX 4080 Laptop on High, 99 to
-  116 FPS. Intel UHD on Auto, 58 to 66 FPS at a render scale of 53 to 58 % per edge (about a third
-  of the pixels). A review in headless Chrome on a shared GPU saw 15 to 41 FPS on the UHD, and a
-  first load of about 48 MB.
-- **Tests:** 209 Vitest files (2,486 tests), 362 pytest tests, `tsc`, ruff and the build. CI
-  ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs them on every pull request and on
-  main, on a fresh checkout without the gitignored assets.
-- **Built by clankers.** Claude leads, Grok is the critic, ChatGPT does graphics. Over 300 commits
-  a day. The tests keep them honest.
-- **Theme:** "WEBFIVEFOURTHREETWOONE" by Zazawowow: intro score, pause menu and WEB5 FM. Streamed
-  from Wavlake, so every play counts for the artist.
-
-## Status
-
-- **Playable:** the intro, Sunday, Monday, table tennis, Mapsky's talks, the week 1 Demo Day room,
-  "First Light", Bench Day, taxi fast travel, the walkable bay on foot and by scooter.
-- **In progress:** frame rate on integrated graphics.
-- **Wanted:** learning games per topic block.
-- **Not yet:** weeks 2 to 6 as real play, the Monday Walk and its barbecue (logic exists, not
-  wired), Demo Day rooms for weeks 2 to 5, the later mesh stages, an ending, the island beyond the
-  bay as walkable ground, 13 of the 21 mission places, boats you can sail, finished touch
-  controls, multiplayer, an asset server, minigames as napplets.
-
-## Run it
-
-Requirements: Python >= 3.12 with `uv`, Node >= 24 with `corepack`.
-
-```bash
-uv sync
-corepack pnpm install
-corepack pnpm dev        # http://localhost:5183/?world=fixture
+```sh
+corepack pnpm install --frozen-lockfile
+corepack pnpm --filter @secsim/web dev
 ```
 
-`?world=fixture` loads a small synthetic test world from the repo and starts in the game, without
-the intro; add `&intro=1` to watch the intro (its airport and island scenes need the bake). If
-port 5183 is busy, Vite takes the next free one.
+Open the address Vite prints and append `?world=fixture&theme=local&intro=0`.
+The default is `http://localhost:5183/?world=fixture&theme=local&intro=0`.
+The query selects the bundled test world, uses local audio and skips the opening.
+You can check movement, the camera and the phone here. Week 1 locations need the full island.
 
-This is a synthetic test patch, not Funchal: good for movement, UI and table tennis. The first
-session and everything in the screenshots need the baked bay, which is generated or downloaded,
-not committed (about 290 MB of downloads, seven Sketchfab models by hand, Blender 5.1). The bake
-steps are in [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) (its status header is outdated).
+Run two quick tests in a second terminal.
 
-## The intro video
+```sh
+corepack pnpm --filter @secsim/web exec vitest run tests/hud-menu.test.ts tests/ship-boarding.test.ts
+```
 
-A full render of the intro was made on 2026-11-29: 1920 x 1080, 30 fps, 6:28, with sound, plus a
-720p copy of 46 MB. It is not in the repo, and nothing is public yet. Ask FLX600 for the file.
+See [Contributing](CONTRIBUTING.md) for the full checks, including the Python tools.
 
-## Want in?
+## Run Funchal
 
-Start with the [contributor guide](CONTRIBUTING.md): a playable checkout, a map of the code and
-art, one change followed through the game. Bring your clankers. Good first targets:
+If you have the asset pack, place its contents under `apps/web/public/`. Check that
+`world/meta.json`, `world-airport/`, `assets/` and `models/` are present there.
+The pre-rendered opening and landing clips load from `films/` alongside the app.
 
-- **Learning games and explanations:** one per topic block, from cohort members who know it:
-  Bitcoin and keys, Nostr, napplets, mesh, FIPS. Mesh shows the way: its numbers sit in one data
-  file, [`rules.data.ts`](apps/web/src/mesh/rules.data.ts), that a radio person can correct.
-- **Art:** 2D icons and item art (the game wants more of them), and 3D props: Bitaxe, Meshtastic
-  radio, router, node. Stylised, CC0 or CC BY.
-- **Playtests and performance:** play it, break it, report it.
-- **Lore:** your Street of SEC character needs lines. Write them.
+Use the same development command and open the printed address with `?theme=local&intro=1`.
+For a separate asset server or a terrain bake, see [the full island](docs/DEVELOPMENT.md#the-full-island).
+Generating terrain alone leaves out the separately licensed models, artwork and recordings.
 
-Open an issue or ping FLX600. Conventions are in [`CLAUDE.md`](CLAUDE.md) (spoilers): Conventional
-Commits, English in the repo, and the chain is called "Timechain".
+## Play Week 1
 
-## Licence and credits
+On Windows, extract the complete playtest ZIP, install Node.js 24 and run `Play-W1.cmd`.
+Keep its terminal open and use the address it prints. The launcher tries another port if
+5378 is busy. To resume a save, use the same browser profile, host and port.
 
-- **Code:** MIT, see [`LICENSE`](LICENSE).
-- **Map data:** © OpenStreetMap contributors (ODbL 1.0). Terrain: Terrain Tiles (Terrarium) on AWS
-  Open Data, U.S. Geological Survey and others.
-- **Assets:** mostly CC0 1.0 (88 entries) and CC BY 4.0 (20). Fonts: Chakra Petch and Inter (SIL
-  OFL 1.1). Full list: [`docs/ASSETS.md`](docs/ASSETS.md) and Menu > Credits & data sources.
-- **Theme:** "WEBFIVEFOURTHREETWOONE" by Zazawowow, album WEBFIVE, on
-  [Wavlake](https://wavlake.com/track/3504d80b-b4bf-4196-923b-7ed8b60caec9). Used with the artist's
-  consent, not under a public licence.
-- **Characters:** the Street of SEC roster (opt-in by registration), the 600.wtf avatars with their
-  nyms, and invented characters.
-- **Brand:** use of the Sovereign Engineering name is being cleared; until then this stays private.
+During the opening, **N** advances a chapter and **Esc** skips to the ride. In town, follow
+the current goal. The wallet and payments are simulated.
+
+| Control | In town |
+| --- | --- |
+| **WASD** or **arrow keys** | Walk or ride. Hold **Shift** to sprint on foot. |
+| **Drag** and **scroll** | Turn and zoom the camera. |
+| **E** | Interact, get on or off a vehicle, or advance a line. |
+| **T** | Talk to a nearby character. |
+| **1** or **2** | Choose a reply. |
+| **Esc** / **M** | Open the phone / map. |
+| **J** or **Esc → Messages** | Read optional messages from Scarf and the flatmates. Replies stay in the game. |
+
+Go home each evening. Your flatmates have made another adjustment to the poncha mixer.
+Press **E** to stir, then advance through the conversation. **Look around** lets you explore
+the flat. On Friday, join Sandwich for Proof of Coffee, win one table tennis match against
+Pablo and take the stage. After the barbecue, head home for two bedside notes and the
+Week 1 receipt. The beta ends there.
+
+![A cutaway view of the shared flat in Funchal’s Old Town](docs/img/readme/housewarming.jpg)
+
+## Common Data Environment (CDE)
+
+The CDE is SEC Simulator’s local editor for writers, artists and developers. Pick a scene
+to see the screenplay beside the dialogue and choices players encounter. Follow the links
+to the mission, cast and artwork, or leave a review note tied to the scene.
+
+After [installing the dependencies](#run-the-test-world), run this from the repository root
+on your working branch.
+
+```sh
+corepack pnpm cde
+```
+
+Open [Scene 06 · Tuesday at the market](http://127.0.0.1:5190/cde.html?theme=local#/screenplay/06).
+Compare the reply when the scooter carries the coffee with the one when the vendor sends
+his nephew. **Edit scene** revises the screenplay. **Game text** changes the lines players
+see. **Scene notes** lets you flag a question for the team.
+
+Every tab starts in **Proposals only**. Edit locally, choose **Export** and use GitHub
+for review. Contributors and agents need no Nostr key. Only the configured owner can
+save directly through the internal editor, using **Connect signer** and a fresh NIP-07
+signature for each save. Changes still go through a pull request before reaching `main`.
+
+The [CDE guide](docs/CDE.md) covers proposals, owner setup and private review snapshots.
+
+## Explore the project
+
+- [Contributing](CONTRIBUTING.md) covers setup, testing and pull requests.
+- [Development](docs/DEVELOPMENT.md) explains the client, terrain tools and route checks.
+- [World and assets](docs/WORLD.md) covers scenery, character models and media credits.
+- [The Week 1 screenplay](docs/W1-SCREENPLAY.md) contains puzzle answers and ending spoilers.
+- [Writing](docs/WRITING.md) and [the story editor](docs/CDE.md) cover dialogue and scene revisions.
+
+## Credits
+
+- **Code** is available under the [MIT licence](LICENSE). Artwork, recordings, map data and
+  characters have separate terms. See the [asset register](docs/WORLD.md) and the in-game credits.
+- **Map and terrain** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+  (ODbL 1.0), Terrain Tiles (Terrarium) on AWS Open Data, U.S. Geological Survey and others.
+- **Kick-off** adapts Gigi's [*Cryptography is Not Enough*](https://dergigi.com/2022/09/10/cryptography-is-not-enough/)
+  (Baltic Honeybadger, Riga, 2022). His lines are excerpts from his own recording. The adapted
+  deck text and audio excerpts are shared under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+- **Music** by Zazawowow, including [WEBFIVEFOURTHREETWOONE](https://wavlake.com/track/3504d80b-b4bf-4196-923b-7ed8b60caec9),
+  used with the artist's permission. The recordings require separate permission for reuse.
+- **Cast** includes the opt-in Street of SEC roster, 600.wtf avatars and fictional characters.
+  Participation is limited to each person’s approved role.

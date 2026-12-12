@@ -304,6 +304,8 @@ export function createBench(ports: BenchPorts): Bench {
   function hear(said: readonly SpokenLine[]): void {
     if (said.length > 0) dirty = true;
     for (const line of said) {
+      // Withhold drafts from the feed, overlay and subtitles.
+      if (line.who === 'Gigi') continue;
       if (line.id === 'sys.smoke') smokeAgeS = 0;
       if (line.id.startsWith('peel.')) {
         const [, row, sticker] = line.id.split('.');

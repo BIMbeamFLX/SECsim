@@ -6,7 +6,10 @@ export interface NpcDef {
   id: string;
   /** Display name on the name tag. */
   name: string;
-  /** Model file, a path below the asset base (e.g. `models/gigi.glb`). */
+  /**
+   * Model file, a path below the asset base (e.g. `models/gigi.glb`); empty while the actor has
+   * none: it then stands as its cutout (npc/castIllustration.ts) and nothing loads.
+   */
   model: string;
   /** Recolouring of the model, e.g. for a stand-in that reuses another figure's file. */
   tint?: CharacterTint;

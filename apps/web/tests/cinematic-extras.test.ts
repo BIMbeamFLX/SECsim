@@ -65,7 +65,7 @@ describe('intro grey extras', () => {
   it('keeps colour only in the scenes where a figure speaks', () => {
     // From the shots that cue each speaker's lines: the office colleagues speak in the office
     // only, so on the plane they are grey extras like everyone else on the seats.
-    expect([...speakingFigures('cabin')].sort()).toEqual(['builder', 'pax_neighbour']);
+    expect([...speakingFigures('cabin')].sort()).toEqual(['builder', 'shadrach']);
     // The player is never dressed as an extra; in the arrival only the guide speaks on screen.
     expect([...speakingFigures('arrival')].sort()).toEqual(['cruise-guide']);
     expect([...speakingFigures('office')].sort()).toEqual(['office_scarf', 'office_suit']);
@@ -74,7 +74,8 @@ describe('intro grey extras', () => {
       expect(keepsColour(id, 'cabin'), id).toBe(false);
       expect(keepsColour(id, 'arrival'), id).toBe(false);
     }
-    expect(keepsColour('pax_neighbour', 'cabin')).toBe(true);
+    expect(keepsColour('shadrach', 'cabin')).toBe(true);
+    expect(keepsColour('pax_neighbour', 'cabin')).toBe(false);
     expect(keepsColour('cruise-guide', 'arrival')).toBe(true);
     expect(keepsColour('cruise-guide', 'cabin')).toBe(false);
     for (const id of KEEP_COLOUR) expect(keepsColour(id, 'arrival'), id).toBe(true);
@@ -202,7 +203,7 @@ describe('intro grey extras', () => {
 
   it('leaves a speaking figure as it is', () => {
     const f = texturedFigure();
-    expect(dressExtra(f.root, 'pax_neighbour', 'cabin')).toBe(false);
+    expect(dressExtra(f.root, 'shadrach', 'cabin')).toBe(false);
     expect(f.mesh.material).toBe(f.material);
     expect(dressExtra(f.root, 'tourist', 'arrival')).toBe(true);
     expect(f.mesh.material).not.toBe(f.material);

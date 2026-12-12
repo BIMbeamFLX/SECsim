@@ -5,7 +5,7 @@ import { NOISE_GLSL, TRIPLANAR_GLSL } from '../../../render/noise.glsl';
 import { addWorldVaryings, extendMaterial, insertAfter } from '../../../render/shader';
 import type { TextureRegistry, TextureSet } from '../../../render/textures';
 import { SURFACES, type SurfaceId } from './style';
-import { ALONG_UNITS_PER_M, FEATURE_ZEBRA, ROAD_UNITS_PER_M } from './surface';
+import { ALONG_UNITS_PER_M, FEATURE_BORDER, FEATURE_WAVE, FEATURE_ZEBRA, ROAD_UNITS_PER_M } from './surface';
 
 /** Texture set per ground surface. */
 export const SURFACE_TEXTURES: Record<SurfaceId, string> = {
@@ -218,7 +218,28 @@ if (distance(cameraPosition, vSecPos) >= secFarStart) discard;
       secFlat = secPaint * 0.7;
     }
   }
-  if (secSurface == ${SURFACES.indexOf('calcada')} && secFeature == ${FEATURE_ZEBRA}.0) {
+  bool stonePath = secSurface == ${SURFACES.indexOf('cobble')} || secSurface == ${SURFACES.indexOf('calcada')};
+  if (stonePath && (secFeature == ${FEATURE_WAVE}.0 || secFeature == ${FEATURE_BORDER}.0)) {
+    // Limestone set into basalt. Keep the scanned relief, the worn stone faces and the fine joints.
+    float d = secHalf - abs(secLat);
+    float edge = max(secLine(d - 0.16, 0.085, secAa), secLine(d - 0.38, 0.035, secAa));
+    // Small limestone lozenges along the sides of lanes, with a dark setting between them.
+    float diamond = abs(fract(secAlong / 0.66) - 0.5) * 0.66 + abs(d - 0.24);
+    float blur = secAa + secAaAlong;
+    float white = mix(1.0 - smoothstep(0.19 - blur, 0.19 + blur, diamond),
+      0.24 * secLine(d - 0.24, 0.2, secAa), smoothstep(0.08, 0.33, blur));
+    if (secFeature == ${FEATURE_WAVE}.0) {
+      // The 5.5 m repeat closes at the ribbon's 99 m seam. Filter the crest at grazing angles.
+      float curve = secLat + 0.39 * sin(secAlong * 1.1423973);
+      float bands = abs(fract(curve / 1.18 + 0.5) - 0.5) * 1.18;
+      float aa = secAa + 0.45 * secAaAlong;
+      float wave = smoothstep(0.16 - aa, 0.16 + aa, bands);
+      wave = mix(wave, 0.73, smoothstep(0.16, 0.6, aa));
+      white = max(edge, wave * smoothstep(0.48 - secAa, 0.48 + secAa, d));
+    }
+    float face = clamp(dot(diffuseColor.rgb, SEC_LUMA) / max(0.01, dot(secMean[secSurface], SEC_LUMA)), 0.34, 1.45);
+    diffuseColor.rgb = face * mix(vec3(0.065, 0.067, 0.076), vec3(0.65, 0.605, 0.51), white);
+  } else if (secSurface == ${SURFACES.indexOf('calcada')} && secFeature == ${FEATURE_ZEBRA}.0) {
     // A flush stone threshold and a warning strip at either end of the painted crossing.
     float d = abs(secLat) - secHalf;
     float pad = smoothstep(0.14 - secAa, 0.14 + secAa, d)

@@ -447,7 +447,8 @@ describe.skipIf(!ready)('terrain far away on the baked world', () => {
     });
     for (const quality of ['low', 'medium', 'high'] as const) {
       const settings = CONFIG.quality[quality];
-      const stride = settings.terrainStride;
+      // Level 0 is the full grid on every tier.
+      const stride = 1;
       const tolerance = lodTolerancePx(LOD_ERROR_PX[quality]);
       const levels = rects.map((rect) => {
         const base = buildTerrainTileArrays(grid, rect, stride, 0);

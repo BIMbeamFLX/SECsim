@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 import { introHowtoDue } from '../src/cinematic/engine/howto-gate';
 import { chipNextText, nextStepText, type NextContext } from '../src/mesh/hud';
 import { controlGroups } from '../src/ui/controls';
+import { PRESS_EXAMPLES } from '../src/lockin/rooms/w1';
 import { diagramSvg } from '../src/ui/howto-diagrams';
 import { GUIDE_NEXT, GUIDE_UI, HOWTO, HOWTO_IDS, HOWTO_UI, type HowtoId, MESH_GUIDE } from '../src/ui/howto.data';
 import { INTRO_PASS_KEYS } from '../src/ui/howto';
@@ -98,6 +99,17 @@ describe('how-to data', () => {
     expect(card.steps[0].text).toMatch(/first serve waits/);
     // The rematch rule comes last: the first match has no levels to pick.
     expect(card.steps[2].text).toMatch(/^Rematches go to 7/);
+  });
+
+  it('shows the same one-letter change and prints at the press and in the tutorial', () => {
+    const [a, b] = PRESS_EXAMPLES;
+    expect(a.text.slice(1)).toBe(b.text.slice(1));
+    expect(a.text[0]).not.toBe(b.text[0]);
+    const diagram = HOWTO.lockin.diagram;
+    expect(diagram).toMatchObject({ a: a.text, b: b.text });
+    const svg = diagramSvg('lockin', diagram);
+    expect(svg).toContain(`>${a.print}</text>`);
+    expect(svg).toContain(`>${b.print}</text>`);
   });
 
   it('every key a step names is one of the game controls', () => {

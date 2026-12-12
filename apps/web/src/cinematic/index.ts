@@ -21,7 +21,7 @@ import { comicEnabled, safeStorage, shouldPlayIntro } from './engine/storage';
 import type { IntroDebugApi, SceneFactory } from './engine/types';
 import { arrivalHooks } from './scenes/arrival/plan';
 import { INTRO_SCORE } from './score';
-import { INTRO_HANDOVER, INTRO_SHOTS, INTRO_WARM_VIEWS } from './shots';
+import { INTRO_CUT, INTRO_HANDOVER, INTRO_SHOTS, INTRO_WARM_VIEWS } from './shots';
 
 export { createIntro, type Intro, type IntroOptions } from './engine/director';
 export {
@@ -109,7 +109,8 @@ export async function startIntro(options: StartIntroOptions): Promise<Intro | nu
   }
   const intro = createIntro({
     container: options.container ?? document.body,
-    shots: INTRO_SHOTS,
+    shots: params.get('introcut') === 'full' ? INTRO_SHOTS : INTRO_CUT,
+    reels: params.get('film') !== '0' && params.get('introcut') !== 'full',
     handover: INTRO_HANDOVER,
     hooks: arrivalHooks(),
     warmViews: INTRO_WARM_VIEWS,

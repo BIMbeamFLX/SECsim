@@ -42,13 +42,19 @@ describe('this week', () => {
     const monday = model(logOf('go-to-cowork'));
     expect(monday.week).toBe(1);
     expect(monday.chain.map((row) => `${row.status}:${row.title}`)).toEqual([
-      'now:Beat Pablo once',
-      "later:Hear Mapsky's pitch",
-      'later:Lock in: your demo',
+      'now:Kick-off at the annex',
+      'later:Follow the white rabbit',
+      'later:Barbecue at Câmara',
+      'later:Coffee for the demo',
+      'later:The crate on the mole',
+      'later:Take a number',
+      'later:Proof of Coffee',
+      'later:Beat Pablo once',
       'later:Demo Day',
+      'later:Friday night',
     ]);
     // What is finished stands in the log, not here: no quest is listed twice.
-    expect(monday.log.map((row) => row.line)).toEqual(['W1 · Sunday', 'W1 · Meet at the Lido']);
+    expect(monday.log.map((row) => row.line)).toEqual(['W1 · Sunday']);
     for (const state of [EMPTY_LOG, logOf('sleep'), logOf('lock-in'), logOf('free-time', 3)]) {
       const page = model(state);
       const logged = page.log.map((row) => row.id);
@@ -63,7 +69,10 @@ describe('this week', () => {
 
   it('gives the current quest the text of its current step, and no other row a text', () => {
     const monday = model(logOf('go-to-cowork'));
-    expect(monday.chain.map((row) => row.text)).toEqual([text('go-to-cowork'), null, null, null]);
+    expect(monday.chain.map((row) => row.text)).toEqual([
+      text('go-to-cowork'),
+      ...monday.chain.slice(1).map(() => null),
+    ]);
     expect(logbookModel(logOf('dinner'), true).chain[0]).toMatchObject({
       status: 'now',
       title: 'Sunday',
@@ -76,29 +85,30 @@ describe('this week', () => {
   });
 
   it('stamps a skipped quest as heard', () => {
-    // A start without a save begins at the cowork: Sunday and the Walk were never played.
+    // A counter without a story starts at the cowork: Sunday was never played, nor the week.
     const start = model(logOf('junk', 1));
     expect(start.log.slice(0, 2).map((row) => `${row.id}:${row.stamp}`)).toEqual([
       'sunday:heard',
-      'walk:heard',
+      'kickoff:heard',
     ]);
   });
 
   it('never repeats the title under the current row: it says where and which key', () => {
-    // The match and the pitch have one step, named like the quest: the row adds where and key.
+    // The match and the lock-in have one step, named like the quest: the row adds where and key.
     expect(model(logOf('play-match')).chain[0]).toMatchObject({
       status: 'now',
       text: 'Table tennis beacon · E there',
     });
-    expect(model(logOf('hear-pitch')).chain[0]).toMatchObject({
-      status: 'now',
-      text: 'Mapsky beacon · E there',
+    expect(model(logOf('lock-in')).chain[0].text).toBe('Annex beacon · E there');
+    // The rabbit's ride is named like its quest too.
+    expect(model(logOf('follow-rabbit')).chain[0]).toMatchObject({
+      title: 'Follow the white rabbit',
+      text: 'Rabbit beacon · walk in',
     });
-    expect(model(logOf('lock-in')).chain[0].text).toBe('Lock-in beacon · E there');
-    // The Lido is named for what happens there until the Walk is built, as on the goal chip.
-    const walk = model(logOf('walk-lido')).chain[0];
-    expect(walk).toMatchObject({ status: 'now', title: 'Meet at the Lido' });
-    expect(walk.text).toBe('Lido beacon · P: taxi');
+    // The Walk starts at Gigi, with the key his prompt names.
+    const walk = model(logOf('to-lido')).chain[0];
+    expect(walk).toMatchObject({ status: 'now', title: 'Follow the white rabbit' });
+    expect(walk.text).toBe(text('to-lido'));
     // A step line that says more than the title stays as it is; rows ahead stay bare.
     expect(model(logOf('sleep')).chain[0].text).toBe('Sleep · E at the door');
     for (const state of [EMPTY_LOG, logOf('sleep'), logOf('lock-in'), logOf('free-time', 3)]) {
@@ -113,13 +123,17 @@ describe('this week', () => {
     const def = (id: string) => OBJECTIVES.find((item) => item.id === id)!;
     expect(whereText(def('sleep'))).toBe('Bed beacon · E: go to bed');
     expect(whereText(def('dinner'))).toBe('Dinner beacon · walk in');
-    expect(whereText(def('go-to-cowork'))).toBe('Cowork beacon · P: taxi');
+    // The cowork is a short walk from the flat: no taxi on its chip (docs/W1-DEMO-SPEC.md 1.1).
+    expect(whereText(def('go-to-cowork'))).toBe('Cowork beacon · walk in');
+    expect(whereText(def('taxi-home'))).toBe('Your flat beacon · P: taxi');
+    expect(whereText(def('to-lido'))).toBe('Gigi beacon · E · Walk with Gigi');
+    expect(whereText(def('market-coffee'))).toBe('Market Hall beacon · P: taxi');
   });
 
   it('says under the current Demo Day how to get to it', () => {
-    const friday = model(logOf('free-time'));
+    const friday = model(logOf('demo-w1'));
     expect(friday.week).toBe(1);
-    expect(friday.chain[friday.chain.length - 1]).toMatchObject({
+    expect(friday.chain[0]).toMatchObject({
       status: 'now',
       title: 'Demo Day',
       text: null,
@@ -127,6 +141,7 @@ describe('this week', () => {
     });
     const lido = model(logOf('free-time', 1));
     expect(lido.week).toBe(2);
+    expect(model(logOf('free-time')).week).toBe(2);
     expect(lido.chain).toEqual([
       {
         id: 'demo-w2',
@@ -166,7 +181,7 @@ describe('the log', () => {
     expect(logbookModel(EMPTY_LOG, true).log).toEqual([]);
     // Sunday is four steps: no line before the last one ends.
     expect(logbookModel(logOf('sleep'), true).log).toEqual([]);
-    expect(logbookModel(logOf('walk-lido'), true).log).toEqual([
+    expect(logbookModel(logOf('go-to-cowork'), true).log).toEqual([
       {
         id: 'sunday',
         line: 'W1 · Sunday',
@@ -219,16 +234,17 @@ describe('the log', () => {
   it('adds the line of who did it only where the shortcut really ran', () => {
     const match = (state: QuestState) =>
       logbookModel(state, true).log.find((row) => row.id === 'welcome-match');
-    expect(match(logOf('hear-pitch'))).toMatchObject({ stamp: 'played', shortcut: null });
+    expect(match(logOf('demo-w1'))).toMatchObject({ stamp: 'played', shortcut: null });
     const lgtm = match(step(logOf('play-match'), 'shortcut'));
-    expect(lgtm).toMatchObject({ stamp: 'heard', shortcut: QUESTS[2].shortcut?.line });
+    const welcome = QUESTS.find((quest) => quest.id === 'welcome-match');
+    expect(lgtm).toMatchObject({ stamp: 'heard', shortcut: welcome?.shortcut?.line });
     expect(lgtm?.shortcut).toMatch(/LGTM/);
     // Heard for any other reason (a cheat, a click-through save, a resume): the stamp alone.
     expect(match(step(logOf('play-match'), 'heard'))).toMatchObject({
       stamp: 'heard',
       shortcut: null,
     });
-    expect(match(cheatFinishQuest(logOf('go-to-cowork')))?.shortcut).toBeNull();
+    expect(match(cheatFinishQuest(logOf('play-match')))?.shortcut).toBeNull();
     expect(match(logOf('play-match', 3))).toMatchObject({ stamp: 'heard', shortcut: null });
     // Heard without a shortcut in the data: the stamp alone.
     const sunday = logbookModel(logOf('junk', 1), true).log.find((row) => row.id === 'sunday');
@@ -245,7 +261,7 @@ describe('the log', () => {
   });
 
   it('ignores unknown ids in a stored list', () => {
-    const base = logOf('walk-lido');
+    const base = logOf('go-to-cowork');
     const odd: QuestState = { ...base, finished: ['from-the-future', ...base.finished] };
     expect(logbookModel(odd, true).log.map((row) => row.id)).toEqual(['sunday']);
   });
@@ -301,7 +317,8 @@ describe('the weeks', () => {
 describe('texts', () => {
   it('fills the chip pattern', () => {
     expect(chipText(QUESTS[QUESTS.length - 1])).toBe(`W6 · ${MISSIONS[5].title}`);
-    expect(chipText(QUESTS[5])).toBe('W1 · Demo Day');
+    const demo = QUESTS.find((quest) => quest.id === 'demo-w1');
+    expect(demo && chipText(demo)).toBe('W1 · Demo Day');
   });
 
   it('keeps every line short, and the house words', () => {
@@ -330,8 +347,8 @@ describe('words at the venue', () => {
   });
 
   it('says the Demo Day words at the annex once the lock-in is solved', () => {
-    const lockin = 'E · Lock-in: your demo';
-    const solved = migrate('free-time', 0);
+    const lockin = 'E · Proof of Coffee';
+    const solved = migrate('demo-w1', 0);
     const before = migrate('lock-in', 0);
     if (!solved || !before) throw new Error('no log');
     expect(annexPrompt(lockin, solved)).toBe(LOGBOOK.venuePrompt);

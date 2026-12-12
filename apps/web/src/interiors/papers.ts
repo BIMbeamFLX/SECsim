@@ -68,6 +68,7 @@ const cutouts = import.meta.glob<string>('../npc/cutouts/gigi.webp', {
 });
 
 /** Gigi's cutout, the captain's picture on the notices (he signs them, encounters.ts). */
+// needs Gigi's release
 export const CAPTAIN_PICTURE_URL: string | undefined = cutouts['../npc/cutouts/gigi.webp'];
 
 /** Ink of the prints, as in the lock-in room. */
@@ -247,6 +248,7 @@ export function paintNoticeCard(card: HTMLElement, print: string): void {
       photo.className = 'interior-paper-photo';
       photo.style.backgroundImage = cssUrl(CAPTAIN_PICTURE_URL);
       photo.setAttribute('role', 'img');
+      // needs Gigi's release
       photo.setAttribute('aria-label', 'Picture of Gigi');
       paper.append(photo);
     }

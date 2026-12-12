@@ -143,6 +143,20 @@ describe('plant models', () => {
     expect(modelIndex('palm', 4)).toBe(1);
   });
 
+  it('keeps wall vines within the existing pavement clearance at both detail levels', () => {
+    // Wall plants are anchored 1.2 m off the facade. Local +z points towards the lane.
+    for (let i = 0; i < VARIANTS; i++) {
+      const vine = models[modelIndex('bougainvillea', i)];
+      for (const [lod, geometry] of vine.lods.entries()) {
+        const box = geometry.boundingBox!;
+        expect(box.min.y).toBeLessThanOrEqual(0);
+        expect(box.max.y).toBeLessThanOrEqual(vine.height);
+        expect(box.max.z * 1.3).toBeLessThan(0.7); // Widest placement in the 1 m buffer.
+        expect(triangles(geometry)).toBeLessThanOrEqual(lod === 0 ? 236 : 96);
+      }
+    }
+  });
+
   it('keeps the jacaranda canopy open to the sky at both detail levels', () => {
     for (const model of models.filter((plant) => plant.species === 'jacaranda')) {
       for (const geometry of model.lods) {
@@ -900,6 +914,7 @@ it('moves an overhanging crown to free ground and leaves a clear tree in place',
 it.each([
   ['w166623143', 3],
   ['w26737163', 2],
+  ['w410367785', 2], // Passeio Público Marítimo behind the Lido.
 ] as const)('clears low branches on %s while keeping high shade', (roadId, branchHeight) => {
   const grid = makeGrid(101, 101, 1, 1, () => 8);
   const data: Pick<WorldData, 'buildings' | 'locations' | 'roads'> = {

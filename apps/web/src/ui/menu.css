@@ -312,6 +312,7 @@
 }
 .menu-tab {
   display: grid;
+  position: relative;
   place-content: center;
   justify-items: center;
   gap: 7px;
@@ -325,11 +326,39 @@
   color: #fff3da;
   font-weight: 600;
 }
+.menu-tab[data-tab="credits"] {
+  grid-column: 1 / -1;
+  grid-auto-flow: column;
+  align-items: center;
+  min-height: 64px;
+  gap: 12px;
+}
+.phone-app-badge:not([hidden]) {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  min-width: 22px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ui-orange);
+  color: var(--ui-ink);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 22px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
 .phone-app-icon {
   width: 38px;
   height: 38px;
   color: inherit;
   pointer-events: none;
+}
+@media (height < 710px) {
+  .menu-tabs { gap: 8px; }
+  .menu-tab { min-height: 74px; gap: 4px; padding: 6px; }
+  .menu-tab[data-tab="credits"] { min-height: 48px; }
+  .phone-app-icon { width: 32px; height: 32px; }
 }
 .phone-app-icon .app-wash { fill: currentColor; fill-opacity: .12; stroke: currentColor; }
 .phone-app-icon .app-dot { fill: #d1a57d; stroke: none; }
@@ -353,6 +382,9 @@
     animation: app-button-press 210ms ease-out;
   }
   .menu-tab:is(:focus-visible, :active, [data-pressed]) .app-ball { animation: app-paddle-bounce 320ms ease-out; }
+  .menu-tab:is(:focus-visible, :active, [data-pressed]) .app-typing {
+    animation: app-typing-dot 260ms ease-in-out;
+  }
   .menu-tab:is(:focus-visible, :active, [data-pressed]) .app-fader { animation: app-adjust-fader 280ms ease-in-out; }
   .menu-tab:is(:focus-visible, :active, [data-pressed]) .app-leaf {
     transform-origin: 20px 20px;
@@ -361,6 +393,7 @@
 }
 @keyframes app-route-ink { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes app-button-press { 40% { transform: scale(.55); } }
+@keyframes app-typing-dot { 45% { transform: translateY(-4px); } }
 @keyframes app-paddle-bounce { 45% { transform: translate(-4px, -8px); } }
 @keyframes app-adjust-fader { 50% { transform: translateY(-7px); } }
 @keyframes app-leaf-through { 48% { transform: scaleX(.42) skewY(-9deg); } }
@@ -395,7 +428,7 @@
  * The phone pictures (menu.ts usePhoneArt): ui-phone-frame and ui-phone-wallpaper for the
  * SicherPhone, phone-graphene-frame and phone-graphene-wallpaper for the GrapheneOS phone of
  * week 4. Each phone keeps its CSS case and paper until its own pictures load.
- * Wallpaper: a chart behind the six app tiles, dimmed so the tiles stay the brightest thing.
+ * Wallpaper: a chart behind the app tiles, dimmed so the tiles stay the brightest thing.
  * The GrapheneOS wallpaper is already dark and calm (faint island contours on slate): a lighter
  * veil keeps its lines.
  */
@@ -441,6 +474,19 @@
 @media (height < 450px) {
   .menu-panel { height: 98dvh; }
   .menu-head, .menu-foot { padding: 4px 16px; }
+}
+@media (height < 540px) and (width > 420px) {
+  .menu-panel:has(.menu-tabs:not([hidden])) .menu-body { padding: 5px 12px; }
+  .menu-tabs { gap: 4px; }
+  .menu-tabs .menu-tab {
+    grid-auto-flow: column;
+    align-items: center;
+    min-height: var(--ui-touch);
+    gap: 6px;
+    padding: 4px;
+  }
+  .phone-app-icon { width: 26px; height: 26px; }
+  .phone-app-badge:not([hidden]) { position: static; }
 }
 .phone-identity {
   display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 6px;

@@ -4,6 +4,8 @@
  * A unit card expands into its script as a screenplay with editable lines.
  */
 import './missions.css';
+import { ART2D } from '../../art2d';
+import { SLIDE_ART } from '../../talks/art';
 import { GAME, getIndex, type CdeIndex } from '../api';
 import { fmtBytes, fmtInt, h } from '../dom';
 import { href } from '../router';
@@ -18,7 +20,7 @@ import {
 import { ideaRow, ideasOf } from './missions-ideas';
 
 const GROUP_LABEL: Record<StoryGroup, string> = {
-  intro: 'INTRO', sunday: 'SUNDAY', monday: 'MONDAY', w1: 'W1', w2: 'W2', w3: 'W3', w4: 'W4',
+  intro: 'INTRO', sunday: 'SUNDAY', monday: 'MONDAY', tuesday: 'TUESDAY', wednesday: 'WEDNESDAY', thursday: 'THURSDAY', friday: 'FRIDAY', w1: 'W1', w2: 'W2', w3: 'W3', w4: 'W4',
   w5: 'W5', w6: 'W6', talks: 'TALKS', other: 'OTHER SCRIPTS',
 };
 
@@ -121,7 +123,7 @@ function reasonOf(index: CdeIndex, l: StoryLine): string {
   return `Appears ${n} times in ${short(l.file)}: edit it in the lore file view`;
 }
 
-function screenplay(index: CdeIndex, u: StoryUnit): HTMLElement {
+export function screenplay(index: CdeIndex, u: StoryUnit): HTMLElement {
   if (!u.lines.length) return h('p', { class: 'cde-muted', text: 'No lines.' });
   return h('div', { class: 'cde-mis-script' }, u.lines.map((l) => {
     const isCaption = l.speaker === null;
@@ -155,6 +157,15 @@ function unitBody(index: CdeIndex, u: StoryUnit): HTMLElement {
       loreLink(u.file, u.line ?? undefined),
       ...[...others].map(([file, line]) => loreLink(file, line)),
       mod ? h('span', { class: 'cde-muted cde-mono', text: `module ${short(mod.path)}` }) : null),
+    u.ref === 'obj:hear-kickoff' ? h('a', { class: 'cde-btn', href: refHref('talk:kickoff'),
+      text: 'Open the kick-off script and slide art' }) : null,
+    u.ref === 'talk:kickoff' ? h('div', { class: 'cde-toolbar' },
+      ...Object.values(SLIDE_ART.kickoff ?? {}).map(pic => {
+        const path = 'assets/' + ART2D[pic.key].path;
+        return index.assets.some(a => a.path === path)
+          ? h('a', { class: 'cde-btn', href: refHref('asset:' + path), text: pic.key })
+          : h('span', { text: 'Missing: ' + path });
+      })) : null,
     h('h4', { text: `Script (${u.lines.length} lines)` }),
     screenplay(index, u),
     u.videos.length ? h('div', null,
@@ -329,8 +340,8 @@ export function render(root: HTMLElement, args: string[]): () => void {
         h('span', { class: 'cde-accent', text: '> ' }),
         'Code is the current state. Docs are ideas: judge them first (rate), then work them in.'),
       h('p', { class: 'cde-muted cde-mis-intro' },
-        'Two progressions run in the game: the objective chain (src/objectives) drives Sunday '
-        + 'and Monday, the weekly missions (src/missions) drive W1 to W6.'),
+        'Week 1 follows the Sunday to Friday objectives. Monday opens with Gigi’s kick-off. '
+          + 'Friday runs the lock-in, stage demo and evening. Weekly games are listed separately.'),
       h('p', { class: 'cde-muted cde-mono cde-mis-stats' },
         `${fmtInt(story.units.length)} units · ${fmtInt(spokenAll)} spoken lines · voice `
         + `${fmtInt(story.voice.voiced)}/${fmtInt(story.voice.total)} distinct · `
@@ -339,6 +350,7 @@ export function render(root: HTMLElement, args: string[]): () => void {
       route && !story.byRef.has(route) ? h('p', {
         class: 'cde-warn cde-mono', text: `No unit '${route}' in the story: showing all units.`,
       }) : '',
+      h('a', { class: 'cde-btn', href: href('screenplay'), text: 'Review the Week 1 screenplay' }),
       toolbar(story, names, refill),
       lanes);
     refill();

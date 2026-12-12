@@ -9,6 +9,8 @@ import {
   FLX,
   FLX_CHANNEL_VOICES,
   FLX_COHORT,
+  FLX_NEAR_SKIP,
+  FLX_PLAYER,
   type FlxMomentId,
   type FlxQuip,
   type FlxReaction,
@@ -46,7 +48,7 @@ export interface FlxContext {
 }
 
 export interface FlxOptions {
-  /** False while a story beat, the intro or the menu owns the screen. */
+  /** False while a story beat, the intro or the menu owns the screen; his timers hold then. */
   canSpeak?: () => boolean;
   rng?: Rng;
   storage?: StorageLike | null;
@@ -68,7 +70,7 @@ export interface FlxDebugState {
 export interface Flx {
   /** Advance the game clock and run due timers. */
   update(dt: number): void;
-  /** Run fn after seconds of game time. */
+  /** Run fn after seconds of game time in which he may speak (canSpeak). */
   later(seconds: number, fn: () => void): void;
   /** The quip for an unprompted moment, or null (cooldown, cap, chance, mute, used up). */
   moment(id: FlxMomentId, ctx?: FlxContext): FlxShot | null;
@@ -121,8 +123,9 @@ export function createFlx(options: FlxOptions = {}): Flx {
   let recent: number[] = [];
   let eager = false;
   let lastFallback: string | null = null;
-  let denies = 0;
   let plates = 0;
+  /** Game seconds in which he could speak; timers run on it, so a beat holds a waiting line. */
+  let speakS = 0;
   const timers: { at: number; run: () => void }[] = [];
 
   function save(): void {
@@ -130,7 +133,10 @@ export function createFlx(options: FlxOptions = {}): Flx {
   }
 
   function present(name: string, channel: FlxChannel, near: readonly string[]): boolean {
-    if (channel !== 'world') return true;
+    // His draft reactions stay in the editor. Only his kick-off has a release.
+    if (name === 'Gigi') return false;
+    // He always says it to the player, so the player is always there to answer.
+    if (name === FLX_PLAYER || channel !== 'world') return true;
     // LGTM is BrainOrb's agent: it speaks where BrainOrb is.
     if (name === 'LGTM') return near.includes('BrainOrb');
     if ((FLX_CHANNEL_VOICES as readonly string[]).includes(name)) return false;
@@ -140,20 +146,21 @@ export function createFlx(options: FlxOptions = {}): Flx {
   /** The named reaction if its speaker is there, else one from the fallback pool. */
   function react(quip: FlxQuip, channel: FlxChannel, near: readonly string[]): FlxReaction | null {
     const own = quip.reaction;
-    if (own && present(own.by, channel, near)) return own;
+    if (own && !quip.needsRelease && present(own.by, channel, near)) return own;
+    // In the world a 'near' fallback goes to the nearest figure it may speak for (FLX_NEAR_SKIP):
+    // Neither Gigi nor Pablo may be assigned a generic reaction.
+    const speakers = near.filter((name) => !FLX_NEAR_SKIP.includes(name));
     const pool = FLX.reactions.filter((item) => {
       if (item.id === lastFallback) return false;
-      if (item.id === 'deny' && denies >= t.denyPerSession) return false;
       if (item.id === 'plate' && plates >= t.platePerSession) return false;
-      if (item.by === 'near') return channel !== 'world' || near.length > 0;
+      if (item.by === 'near') return channel !== 'world' || speakers.length > 0;
       return present(item.by, channel, near);
     });
     if (pool.length === 0) return null;
     const pick = rng.pick(pool);
     lastFallback = pick.id;
-    if (pick.id === 'deny') denies += 1;
     if (pick.id === 'plate') plates += 1;
-    const by = pick.by === 'near' ? (channel === 'world' ? near[0] : FLX_COHORT) : pick.by;
+    const by = pick.by === 'near' ? (channel === 'world' ? speakers[0] : FLX_COHORT) : pick.by;
     return { by, text: pick.text };
   }
 
@@ -225,10 +232,13 @@ export function createFlx(options: FlxOptions = {}): Flx {
   return {
     update(dt: number): void {
       clockS += Math.max(dt, 0);
-      while (timers.length > 0 && timers[0].at <= clockS) timers.shift()?.run();
+      // His line never lands on top of a beat's line: it waits, then keeps its own delay.
+      if (timers.length === 0 || !canSpeak()) return;
+      speakS += Math.max(dt, 0);
+      while (timers.length > 0 && timers[0].at <= speakS) timers.shift()?.run();
     },
     later(seconds: number, fn: () => void): void {
-      timers.push({ at: clockS + seconds, run: fn });
+      timers.push({ at: speakS + seconds, run: fn });
       timers.sort((p, q) => p.at - q.at);
     },
     moment,

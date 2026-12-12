@@ -297,7 +297,7 @@ export function workScreen(
 }
 
 /** Wall clock face; hands are separate meshes. */
-export function clockFace(size = 256): Paint {
+export function clockFace(size = 256, image: Picture = null): Paint {
   const p = paint(size, size);
   const { g } = p;
   const c = size / 2;
@@ -310,6 +310,23 @@ export function clockFace(size = 256): Paint {
   g.beginPath();
   g.arc(c, c, c * 0.95, 0, Math.PI * 2);
   g.stroke();
+  if (image) {
+    // Centre the bare dial inside its painted metal bezel. The rim is inset in the art.
+    g.drawImage(image, -size * 0.05, -size * 0.05, size * 1.1, size * 1.1);
+  }
+  g.fillStyle = '#242322';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = 'bold ' + size * 0.093 + 'px ' + FONT;
+  for (const n of [3, 6, 9, 12]) {
+    const angle = n * Math.PI / 6;
+    g.fillText(String(n), c + Math.sin(angle) * c * 0.59, c - Math.cos(angle) * c * 0.59);
+  }
+  // Stamped branch number between the pin and six o'clock.
+  g.font = 'bold ' + size * 0.053 + 'px monospace';
+  g.fillText('384', c, c * 1.29);
+  g.lineWidth = size * 0.005;
+  g.strokeRect(c * 0.85, c * 1.20, c * 0.30, c * 0.165);
   for (let i = 0; i < 60; i += 1) {
     const a = (i / 60) * Math.PI * 2;
     const long = i % 5 === 0;

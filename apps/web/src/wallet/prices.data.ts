@@ -54,6 +54,13 @@ export const PRICES = {
   poncha: { value: 3000, unit: 'sats', source: 'ARRIVAL-V3 4.3', confidence: 'proposal' },
   bica: { value: 1000, unit: 'sats', source: 'ARRIVAL-V3 4.3', confidence: 'proposal' },
   nata: { value: 1500, unit: 'sats', source: 'ARRIVAL-V3 4.3', confidence: 'proposal' },
+  /** One kilo of coffee for Friday's demo, at the Market Hall on Tuesday (the heist). */
+  coffeeBag: {
+    value: 10000,
+    unit: 'sats',
+    source: 'W1-DEMO-SPEC row 15 (P4 proposal)',
+    confidence: 'proposal',
+  },
   /** The B-word jar: one sat per slip (docs/GAME-DESIGN.md, section 8). */
   bWordJar: { value: 1, unit: 'sats', source: 'GAME-DESIGN 8, BUILT gag', confidence: 'proposal' },
 } as const satisfies Record<string, Price>;

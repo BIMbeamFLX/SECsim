@@ -7,6 +7,7 @@ import { passageWall } from '../../waterfront-passages';
  */
 import { ShapeUtils, Vector2 } from 'three';
 import { emitBancoDePortugal } from './bancoDePortugal';
+import { emitMercadoFront } from './mercadoFront';
 import { mulberry32 } from '../../../util/random';
 import { pointInRing } from '../../footprints';
 import type { Building, Vec2 } from '../../format';
@@ -280,6 +281,10 @@ function emitWalls(w: Writer, plan: BuildingPlan, detail: Detail, topY: number):
       if (length < 1e-6) continue;
       const baseY = (ringIndex === 0 ? plan.facedTo?.get(i) : undefined) ?? plan.footprint.baseY;
       if (baseY >= topY) continue;
+      if (ringIndex === 0 && plan.building.id === 'r1756819') {
+        emitMercadoFront(w, a, b, baseY, topY, detail);
+        continue;
+      }
       w.corners = (isCorner(ring, i) ? 1 : 0) + (isCorner(ring, (i + 1) % ring.length) ? 2 : 0);
       if (ringIndex === 0) {
         w.layout(plan.layouts[i] ?? null, hasBalconyGeometry(plan, i, detail));

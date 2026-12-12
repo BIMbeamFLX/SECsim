@@ -17,15 +17,18 @@ const harbourWays = [
   'w166623141', 'w560521887', 'w117194813', 'w1475098526', 'w385504492', 'w385504493',
 ];
 const rideRoadIds = new Set<string>([...flatRideRoads, ...COWORK_RIDE_WAYS, ...harbourWays]);
-// Largo do Socorro, its Rua de Santa Maria approach and the adjoining sea walk.
-const socorroWays = new Set(['w26737163', 'w166658379', 'w470416964']);
+// Largo do Socorro, Rua de Santa Maria and the Lido gate to Jardim do Lido.
+const promenadeWays = new Set([
+  'w26737163', 'w166658379', 'w470416964',
+  'w166552734', 'w410367785', 'w1423688024', 'w1470238736',
+]);
 const trees = new Set(['palm', 'banana', 'laurel', 'jacaranda', 'eucalyptus', 'pine', 'dragon', 'cypress']);
 
 /** Re-site trees after asset substitution, using the crown envelope across all mesh LODs. */
 export function clearTreeCrowns(plants: PlantSet, models: PlantModel[], data: Pick<WorldData, 'buildings' | 'locations' | 'roads'>,
   grid: HeightGrid, occupancy: Occupancy): void {
   const rideRoads = createRoadIndex(data.roads.filter(road => rideRoadIds.has(String(road.id))));
-  const promenade = createRoadIndex(data.roads.filter(road => socorroWays.has(String(road.id)) ||
+  const promenade = createRoadIndex(data.roads.filter(road => promenadeWays.has(String(road.id)) ||
     (road.name === 'Promenade do Funchal' && road.points.every(([x]) => x >= 510 && x <= 1465))));
   const shapes = data.buildings.map((b, i) => makeCutShape(Float64Array.from(b.ring.flat()), i));
   const buildings = new CutIndex(shapes);

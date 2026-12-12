@@ -10,6 +10,7 @@ import {
   MeshBuilder,
   add,
   cross,
+  mix,
   mixRgb,
   mul,
   rgb,
@@ -438,8 +439,8 @@ function laurel(variant: number, lod: PlantLod): Built {
 function jacaranda(variant: number, lod: PlantLod): Built {
   const size = [1, 1.2, 0.8][variant];
   const bloom = [0.62, 0.5, 0.75][variant];
-  const violet = [rgb(0x997fc4), rgb(0x8f72b4), rgb(0xb19ad4)][variant];
-  const leaf = rgb(0x66874f);
+  const violet = [rgb(0xad8be2), rgb(0x9772d2), rgb(0xbfa7ee)][variant];
+  const leaf = rgb(0x54834b);
   return tree(
     {
       seed: `vegetation:jacaranda:${variant}`,
@@ -699,13 +700,12 @@ function mound(
   core: Rgb,
   clusters: number,
   cardSize: number,
-  centreZ = 0,
 ): Built {
   const rng = createRng(seed);
   const b = new MeshBuilder();
   b.setSway(radius[1] * 2, 0.03);
   crown(b, rng, {
-    centre: [0, radius[1] * 0.55, centreZ],
+    centre: [0, radius[1] * 0.55, 0],
     radius,
     clusters: lod === 0 ? clusters : Math.max(6, Math.round(clusters / 3)),
     cards: lod === 0 ? 3 : 2,
@@ -720,7 +720,7 @@ function mound(
   return {
     builder: b,
     height: radius[1] * 1.6,
-    radius: Math.max(radius[0], radius[2]) + Math.abs(centreZ),
+    radius: Math.max(radius[0], radius[2]),
   };
 }
 
@@ -742,23 +742,51 @@ function bush(variant: number, lod: PlantLod): Built {
   return mound(`vegetation:bush:${variant}`, lod, radius[variant], foliage, core, 24, 1.15);
 }
 
+/**
+ * Four flowering canes trained along a wall. Placement points local +z towards the street,
+ * so the roots and taller fan sit behind the anchor. Both levels share the same bends and
+ * hanging tips. Their 216 / 96 triangles fit the old mound's 236 / 96 budget.
+ */
 function bougainvillea(variant: number, lod: PlantLod): Built {
-  const bract = [rgb(0xd83a7a), rgb(0xa23ab4), rgb(0xe2603a)][variant];
-  const leaf = rgb(0x548440);
-  return mound(
-    `vegetation:bougainvillea:${variant}`,
-    lod,
-    [1.9, 1.7, 0.75],
-    [
-      { tile: Tile.Flowers, colour: bract, share: 3 },
-      { tile: Tile.Flowers, colour: mixRgb(bract, [1, 1, 1], 0.2), share: 1.5, outer: true },
-      { tile: Tile.Broadleaf, colour: leaf, share: 1.6 },
-    ],
-    shade(mixRgb(bract, leaf, 0.4), 0.65),
-    30,
-    1.25,
-    0.6,
-  );
+  const rng = createRng(`vegetation:bougainvillea:${variant}`);
+  const b = new MeshBuilder();
+  const petal = [rgb(0xec367d), rgb(0xbe4acd), rgb(0xf76749)][variant];
+  const sunlit = mixRgb(petal, WHITE, 0.16);
+  const leaf = rgb(0x488440);
+  const bark = rgb(0x76523b);
+  const flowers = tileRect(Tile.Flowers);
+  const leaves = tileRect(Tile.Dense);
+  const steps = lod === 0 ? 7 : 3;
+  b.setSway(2.72, 0.025);
+  b.setPuff([0, 1.45, -0.6], 0.45);
+  for (let i = 0; i < 4; i++) {
+    const side = i < 2 ? -1 : 1;
+    const outside = i === 0 || i === 3;
+    const x = side * (outside ? 1.46 : 0.54);
+    const top = (outside ? 1.55 : 1.88) + rng.range(-0.09, 0.09);
+    const root: V3 = [side * 0.1, -0.15, -0.38];
+    const bend: V3 = [x * 0.66, top, -0.36];
+    const tip: V3 = [x, top - rng.range(0.4, 0.97), 0.04];
+    b.tube([root, bend, tip], [0.048, 0.027, 0.009], 3, tileRect(Tile.Bark), bark);
+    for (let j = 0; j < steps; j++) {
+      // Climb to the elbow, then drape the brightest bracts over the front of the leaves.
+      const t = j / (steps - 1);
+      const at = t < 0.5 ? mix(root, bend, 0.28 + t * 1.44) : mix(bend, tip, 2 * t - 1);
+      const half = (lod === 0 ? 0.54 : 0.78) * (1 - 0.35 * t ** 4);
+      const tilt = Math.sin((i + t) * 7) * 0.12;
+      const rise = half * 0.75;
+      const right: V3 = [half, tilt, 0.1 * side];
+      const up: V3 = [-tilt, rise, -0.14];
+      b.card(at, right, up, leaves, shade(leaf, 0.65 + t * 0.35), 0.025);
+      if (lod === 0) {
+        b.card(at, [0.3, -tilt, -0.31 * side], up, leaves, shade(leaf, 0.82), 0.03);
+      }
+      const spray = add(at, [0.06 * side, 0.04, 0.14]);
+      const tint = t < 0.4 ? shade(petal, 0.56) : mixRgb(petal, sunlit, 2 * (1 - t) * t);
+      b.card(spray, [half, -tilt, -0.09 * side], [tilt, rise, 0.08], flowers, tint, 0.04);
+    }
+  }
+  return { builder: b, height: 2.72, radius: 2.5 };
 }
 
 function hydrangea(variant: number, lod: PlantLod): Built {

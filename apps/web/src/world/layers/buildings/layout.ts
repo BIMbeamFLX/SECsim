@@ -25,7 +25,9 @@ export interface WallLayout {
   doorBay: number;
   /** The wall touches a neighbouring building. */
   shared: boolean;
-  /** Main front of a church or landmark (portal). */
+  /** Visible from a principal walking route. Used by the near mesh only. */
+  street?: boolean;
+  /** Church portal or a traditional painted door on Rua de Santa Maria. */
   front: boolean;
 }
 

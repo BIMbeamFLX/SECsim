@@ -34,7 +34,9 @@ const BACK_LEVELS: readonly { y: number; w: number; f: number; r: number; shade:
   { y: 0.02, w: 0.205, f: -0.045, r: 0.035, shade: 0.62 },
   { y: 0.2, w: 0.215, f: -0.066, r: 0.045, shade: 0.85 },
   { y: 0.46, w: 0.215, f: -0.056, r: 0.045, shade: 1 },
-  { y: 0.58, w: 0.2, f: -0.062, r: 0.04, shade: 1 },
+  { y: 0.53, w: 0.207, f: -0.048, r: 0.042, shade: 0.78 },
+  { y: 0.55, w: 0.203, f: -0.066, r: 0.041, shade: 0.92 },
+  { y: 0.60, w: 0.198, f: -0.072, r: 0.04, shade: 1 },
   { y: 0.7, w: 0.185, f: -0.06, r: 0.034, shade: 1 },
   { y: SEAT_DIM.backLength, w: 0.15, f: -0.044, r: 0.024, shade: 1 },
 ];
@@ -50,7 +52,7 @@ export function backFrame(): Matrix4 {
 }
 
 function back(m: Mesher, detail: SeatDetail, trayStowed: boolean, pocket: boolean): void {
-  const levels = detail === 'hero' ? BACK_LEVELS : [0, 2, 4, 5].map((i) => BACK_LEVELS[i]);
+  const levels = detail === 'hero' ? BACK_LEVELS : [0, 2, 6, 7].map((i) => BACK_LEVELS[i]);
   const front = cellUv('seatFront');
   const rear = cellUv('seatRear');
   const top = BACK_LEVELS[BACK_LEVELS.length - 1].y;
@@ -64,6 +66,8 @@ function back(m: Mesher, detail: SeatDetail, trayStowed: boolean, pocket: boolea
     for (let i = 0; i + 1 < levels.length; i += 1) {
       const a = levels[i];
       const b = levels[i + 1];
+      // Roll the cushion side into a wing, flush with both ends of the back.
+      const wing = (y: number) => y === top || y === bottom ? -0.008 : y >= 0.55 ? 0.029 : 0.012;
       const ring = (l: (typeof levels)[number]): Vector3[] => [
         new Vector3(l.w, l.y, l.r),
         new Vector3(l.w, l.y, l.f + 0.016),
@@ -71,6 +75,8 @@ function back(m: Mesher, detail: SeatDetail, trayStowed: boolean, pocket: boolea
         new Vector3(-l.w * 0.62, l.y, l.f),
         new Vector3(-l.w, l.y, l.f + 0.016),
         new Vector3(-l.w, l.y, l.r),
+        new Vector3(l.w * 0.81, l.y, l.f - wing(l.y)),
+        new Vector3(-l.w * 0.81, l.y, l.f - wing(l.y)),
       ];
       const p = ring(a);
       const q = ring(b);
@@ -89,8 +95,15 @@ function back(m: Mesher, detail: SeatDetail, trayStowed: boolean, pocket: boolea
         m.triangle(k[0], k[2], k[3]);
       };
       face(2, 3, uFront, front);
-      face(1, 2, uFront, front);
-      face(3, 4, uFront, front);
+      if (detail === 'hero') {
+        face(1, 6, uFront, front);
+        face(6, 2, uFront, front);
+        face(3, 7, uFront, front);
+        face(7, 4, uFront, front);
+      } else {
+        face(1, 2, uFront, front);
+        face(3, 4, uFront, front);
+      }
       face(5, 0, uRear, rear);
       const side: [number, number, number, number] = [a.shade * 0.8, a.shade * 0.8, b.shade * 0.9,
         b.shade * 0.9];
@@ -114,6 +127,11 @@ function back(m: Mesher, detail: SeatDetail, trayStowed: boolean, pocket: boolea
     );
     // Rear furniture: the stowed tray in its recess and the pocket below it.
     if (trayStowed) {
+      if (detail === 'hero') {
+        // The twist catch overlaps the top edge of the folded table.
+        m.box(-0.019, 0.597, 0.035, 0.019, 0.629, 0.065, PLASTIC_DARK, 0.75, 'z-');
+        m.box(-0.011, 0.573, 0.065, 0.011, 0.619, 0.078, rgb(0xd6d9d7), 0.8, 'z-');
+      }
       const tray = cellUv('tray');
       m.box(-0.185, 0.345, 0.045, 0.185, 0.595, 0.062, rgb(0xb4b6b9), 0.85, 'z-');
       m.quad(
@@ -242,6 +260,19 @@ export function writeTripleFrame(m: Mesher, x: number, z: number, detail: SeatDe
       const xa = (i - 1.5) * pitch;
       m.box(xa - 0.024, 0.592, -0.2, xa + 0.024, 0.636, 0.2, PLASTIC_DARK, 0.75, 'y-');
       m.box(xa - 0.017, 0.33, 0.02, xa + 0.017, 0.592, 0.2, PLASTIC, 0.6, 'y-y+');
+      if (detail === 'hero') {
+        // A navy pad with a bevel that catches light from the aisle.
+        const ring = (width: number, y: number, length: number) =>
+          [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([u, v]) =>
+            new Vector3(xa + width * u, y, length * v));
+        const edge = ring(0.024, 0.636, 0.19);
+        const pad = ring(0.018, 0.644, 0.18);
+        for (let j = 0; j < 4; j++) {
+          const k = (j + 1) % 4;
+          m.quad(edge[j], edge[k], pad[k], pad[j], rgb(0x48566c));
+        }
+        m.quad(pad[0], pad[1], pad[2], pad[3], rgb(0x283349));
+      }
     }
     m.box(-1.5 * pitch, 0.26, -0.06, 1.5 * pitch, 0.31, 0.06, FRAME, 0.6,
       detail === 'hero' ? '' : 'x-x+');

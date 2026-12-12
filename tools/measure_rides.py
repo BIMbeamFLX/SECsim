@@ -2,11 +2,18 @@
 # requires-python = ">=3.12"
 # dependencies = ["playwright"]
 # ///
-"""Measure presented frame intervals on Funchal scooter rides using installed Chrome."""
+"""Measure presented frame intervals on Funchal scooter rides using installed Chrome.
+
+The "walk" route rides the Monday Walk on the rental kick (W1-DEMO-SPEC row 10, TECH-WALK
+section 7): from the Lido row along the route's points to the cut at 981 m, with the riders,
+the herd and its bell, then stands 20 s on the barbecue stage. "walk-full" rides it at full
+throttle the whole way, as a new player who never brakes, and fails unless it reaches the cut.
+"""
 
 import argparse
 import json
 import math
+import re
 import sys
 from itertools import pairwise
 from pathlib import Path
@@ -20,6 +27,16 @@ RIDES = (
     ("arriaga", 304, 1078.6, 2.025, 17),
     ("evening", 520, 1119.85, -1.343, 19),
 )
+
+# The Walk's baked points: the RIDE_PATH array of the game's walk/route.ts.
+WALK_ROUTE_TS = Path(__file__).resolve().parents[1] / "apps" / "web" / "src" / "walk" / "route.ts"
+# TECH-WALK section 7: the Walk's p95 stays on the promenade's step of the 240 Hz timer, 20.8 ms
+# on Intel UHD at quality auto (measured 20.8 to 20.9; the next step is 25.0 ms), and at or
+# under 16.7 ms on a discrete GPU at high.
+WALK_P95_BUDGET_MS = {"integrated": 20.9, "discrete": 16.7}
+WALK_STAND_S = 20
+# The cut ends the Walk here (walk/route.ts CUT_AT_M), metres along.
+WALK_CUT_M = 981
 
 PLACE = """([x, z, heading, hour]) => {
   const game = window.__secsim;
@@ -90,6 +107,204 @@ SAMPLE = """async (trackRoad) => {
           travelM: Math.hypot(start.x - end.x, start.z - end.z),
           drawCalls: scene.drawCalls, triangles: scene.triangles, render: scene.render};
 }"""
+
+
+# Rides the kick along the route like a player: aims 5 m ahead, slows for bends (unless `full`:
+# full throttle throughout), rings the bell at the herd, backs out of a stall. Frames count
+# until the cut ends the step.
+WALK_SAMPLE = """async ({points, timeoutMs, full}) => {
+  const game = window.__secsim;
+  const along = [0];
+  for (let i = 1; i < points.length; i++) {
+    const [ax, az] = points[i - 1], [bx, bz] = points[i];
+    along.push(along[i - 1] + Math.hypot(bx - ax, bz - az));
+  }
+  const length = along[along.length - 1];
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  function pointAt(m) {
+    const d = Math.max(0, Math.min(length, m));
+    let i = 0;
+    while (i + 2 < points.length && along[i + 1] < d) i++;
+    const u = (d - along[i]) / Math.max(along[i + 1] - along[i], 1e-9);
+    const [ax, az] = points[i], [bx, bz] = points[i + 1];
+    return [ax + (bx - ax) * u, az + (bz - az) * u];
+  }
+  const headingAt = m => {
+    const [ax, az] = pointAt(m), [bx, bz] = pointAt(m + 2);
+    return Math.atan2(bx - ax, bz - az);
+  };
+  let fixM = 0;
+  function locate(x, z) {
+    let best = Infinity;
+    for (let i = 0; i + 1 < points.length; i++) {
+      if (along[i + 1] < fixM - 20 || along[i] > fixM + 40) continue;
+      const [ax, az] = points[i], [bx, bz] = points[i + 1];
+      const dx = bx - ax, dz = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+      const gap = Math.hypot(x - ax - t * dx, z - az - t * dz);
+      if (gap < best) {
+        best = gap;
+        fixM = along[i] + t * (along[i + 1] - along[i]);
+      }
+    }
+  }
+  const start = game.scooter.getState();
+  if (!start.mounted || document.hidden) throw Error('Expected a visible ride on the kick');
+  const times = [];
+  let maxMs = 0, worstAt = null, rang = false, reversals = 0, stallS = 0, backS = 0;
+  let previous = await new Promise(requestAnimationFrame);
+  const since = previous;
+  try {
+    await new Promise((done, fail) => {
+      function record(now) {
+        const interval = now - previous;
+        previous = now;
+        if (game.story.objective()?.id !== 'follow-rabbit') return done();
+        if (now - since > timeoutMs) return fail(Error(`Walk stuck at ${fixM.toFixed(0)} m`));
+        times.push(interval);
+        const p = game.scooter.getState();
+        if (interval > maxMs) {
+          maxMs = interval;
+          worstAt = [Math.round(p.x), Math.round(p.z)];
+        }
+        if (!p.mounted) return fail(Error(`Off the kick at ${fixM.toFixed(0)} m`));
+        locate(p.x, p.z);
+        rang = game.w1.monday.bell() || rang;
+        let bend = 0;
+        for (let k = 2; k <= 16; k += 2) {
+          bend = Math.max(bend, Math.abs(wrap(headingAt(fixM + k) - headingAt(fixM))));
+        }
+        const limit = full ? Infinity : bend > 1.2 ? 3.5 : bend > 0.6 ? 6 : 10;
+        const [tx, tz] = pointAt(fixM + 5);
+        const error = wrap(Math.atan2(tx - p.x, tz - p.z) - p.heading);
+        const dt = interval / 1000;
+        stallS = p.speed < 0.3 && backS <= 0 ? stallS + dt : 0;
+        if (stallS > 1.2) {
+          stallS = 0;
+          backS = 1;
+          reversals++;
+        }
+        if (backS > 0) {
+          backS -= dt;
+          game.scooter.drive({throttle: -1, steer: error > 0 ? -1 : 1});
+        } else {
+          const steep = !full && Math.abs(error) > 1;
+          const throttle = p.speed > limit + 0.5 ? -0.5 : steep ? 0.35 : 1;
+          game.scooter.drive({throttle, steer: Math.max(-1, Math.min(1, -2 * error))});
+        }
+        requestAnimationFrame(record);
+      }
+      requestAnimationFrame(record);
+    });
+  } finally {
+    game.scooter.drive(null);
+  }
+  const scene = game.getState();
+  return {times, worstAt, rang, reversals, reachedM: Math.round(fixM),
+          startEpochMs: performance.timeOrigin + since,
+          endEpochMs: performance.timeOrigin + previous,
+          drawCalls: scene.drawCalls, triangles: scene.triangles, render: scene.render};
+}"""
+
+# Frame intervals while the player stands, for seconds.
+STAND_SAMPLE = """async (seconds) => {
+  const times = [];
+  let previous = await new Promise(requestAnimationFrame);
+  const since = previous;
+  await new Promise(done => requestAnimationFrame(function record(now) {
+    times.push(now - previous);
+    previous = now;
+    if (now - since >= seconds * 1000) done();
+    else requestAnimationFrame(record);
+  }));
+  if (document.hidden) throw Error('The stand finished in a hidden tab');
+  const scene = window.__secsim.getState();
+  return {times, drawCalls: scene.drawCalls, triangles: scene.triangles, render: scene.render};
+}"""
+
+
+def walk_route(source: Path = WALK_ROUTE_TS) -> list[list[float]]:
+    """Return the Walk's [x, z] points, read from the RIDE_PATH array of walk/route.ts."""
+    body = re.search(r"const RIDE_PATH\b[^=]*=\s*\[(.*?)\];", source.read_text("utf-8"), re.S)
+    pairs = re.findall(r"\[\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*\]", body.group(1) if body else "")
+    if len(pairs) < 2:
+        raise ValueError(f"No RIDE_PATH points in {source}")
+    return [[float(x), float(z)] for x, z in pairs]
+
+
+def frame_stats(times: list[float]) -> dict:
+    """Summarise frame intervals in milliseconds: count, FPS, p95, p99, max and over 16.7 ms."""
+    if not times:
+        raise RuntimeError("No frame was presented")
+    times = sorted(times)
+    over_budget = sum(t > 16.7 for t in times)
+    return {
+        "frames": len(times),
+        "maxMs": round(times[-1], 2),
+        "over16_7Ms": over_budget,
+        "fps": round(len(times) * 1000 / sum(times), 1),
+        "p95Ms": round(times[math.ceil(len(times) * 0.95) - 1], 2),
+        "p99Ms": round(times[math.ceil(len(times) * 0.99) - 1], 2),
+        "overBudgetPct": round(100 * over_budget / len(times), 1),
+    }
+
+
+def walk_budget(gpu: str, override: float | None = None) -> float | None:
+    """The Walk's p95 budget in milliseconds for this GPU class, or None without one."""
+    return override if override is not None else WALK_P95_BUDGET_MS.get(gpu)
+
+
+def measure_walk(
+    page: Page,
+    url: str,
+    query: str,
+    budget: float | None,
+    screenshots: Path | None,
+    full: bool = False,
+) -> dict:
+    """Ride the Walk from the Lido row to the cut, then stand on the stage; report both.
+
+    With `full` the kick rides at full throttle the whole way and only the ride is reported.
+    """
+    page.goto(f"{url}/?{query}&howto=0&step=rent-kick", wait_until="domcontentloaded")
+    page.wait_for_function(
+        "window.__secsim?.story?.objective()?.id === 'rent-kick'", timeout=180000
+    )
+    page.wait_for_timeout(4000)
+    if not page.evaluate("window.__secsim.w1.monday.unlock()"):
+        raise RuntimeError("walk: the kick did not unlock at the row")
+    page.wait_for_function(
+        "window.__secsim.story.objective()?.id === 'follow-rabbit'"
+        " && window.__secsim.scooter.getState().mounted",
+        timeout=20000,
+    )
+    # The crew mounts its kicks and the near city settles.
+    page.wait_for_timeout(3000)
+    sample = {"points": walk_route(), "timeoutMs": 240000, "full": full}
+    result = page.evaluate(WALK_SAMPLE, sample)
+    walk = dict(result, **frame_stats(result.pop("times")))
+    if full:
+        # The step ends at the cut (981 m); a stall fails above with "Walk stuck".
+        if result["reachedM"] < WALK_CUT_M:
+            raise RuntimeError(f"walk-full: ended at {result['reachedM']} m")
+        return {"walk-full": walk}
+    walk["p95BudgetMs"] = budget
+    walk["withinBudget"] = None if budget is None else walk["p95Ms"] <= budget
+    report = {"walk": walk}
+    if screenshots:
+        page.screenshot(path=screenshots / "walk-cut.jpg", quality=88)
+    # The cut, then the stage at 17:30: the step after the Walk's beat.
+    page.wait_for_function(
+        "!['follow-rabbit', null, undefined].includes(window.__secsim.story.objective()?.id)",
+        timeout=30000,
+    )
+    page.wait_for_timeout(3000)
+    stand = page.evaluate(STAND_SAMPLE, WALK_STAND_S)
+    stand["step"] = page.evaluate("window.__secsim.story.objective()?.id ?? null")
+    report["walk-stage"] = dict(stand, **frame_stats(stand.pop("times")))
+    if screenshots:
+        page.screenshot(path=screenshots / "walk-stage.jpg", quality=88)
+    return report
 
 
 def road_clearance(trace: list[list[float]], roads: list[dict]) -> float:
@@ -197,6 +412,16 @@ def main() -> None:
         help="Repeat the four rides in reverse order in the same session",
     )
     parser.add_argument("--screenshots", type=Path, help="Optional directory for final ride views")
+    parser.add_argument(
+        "--routes",
+        default="",
+        help="Comma-separated rides (promenade, centre, arriaga, evening, walk); default all",
+    )
+    parser.add_argument(
+        "--walk-budget-ms",
+        type=float,
+        help="The walk's p95 budget instead of the one for the GPU class",
+    )
     adapter = parser.add_mutually_exclusive_group()
     adapter.add_argument(
         "--prefer-discrete",
@@ -221,10 +446,16 @@ def main() -> None:
     if args.scale is not None and (args.quality == "auto" or not 0.5 <= args.scale <= 1):
         parser.error("--scale requires a fixed quality tier and a value from 0.5 to 1")
     scale_query = "" if args.scale is None else f"&scale={args.scale}"
+    routes = {name.strip() for name in args.routes.split(",") if name.strip()}
+    known = {ride[0] for ride in RIDES} | {"walk", "walk-full"}
+    if routes - known:
+        parser.error(f"--routes: unknown {', '.join(sorted(routes - known))}")
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as playwright:
-        switches = ["--force-high-performance-gpu"] if args.prefer_discrete else []
+        switches = ["--disable-sync"]
+        if args.prefer_discrete:
+            switches.append("--force-high-performance-gpu")
         if args.adapter_luid:
             switches.append(f"--use-adapter-luid={args.adapter_luid}")
         if (args.prefer_discrete or args.adapter_luid) and sys.platform == "win32":
@@ -262,9 +493,10 @@ def main() -> None:
             "arriaga": [r for r in roads if r["id"] == "w54753782"],
         }
         report = {}
-        itinerary = [(ride, "") for ride in RIDES]
+        rides = [ride for ride in RIDES if not routes or ride[0] in routes]
+        itinerary = [(ride, "") for ride in rides]
         if args.return_pass:
-            itinerary.extend((ride, "-repeat") for ride in reversed(RIDES))
+            itinerary.extend((ride, "-repeat") for ride in reversed(rides))
         for (name, x, z, heading, hour), suffix in itinerary:
             # A pedestrian or car may block a launch. Only score a moving ride.
             carriageway = mapped_routes.get(name)
@@ -293,19 +525,8 @@ def main() -> None:
                 if carriageway is not None:
                     detail += f", {result['minRoadClearanceM']} m road clearance"
                 raise RuntimeError(f"{name}: no valid ride after {attempt} attempts ({detail})")
-            times = sorted(result.pop("times"))
-            over_budget = sum(t > 16.7 for t in times)
             run_name = name + suffix
-            report[run_name] = dict(
-                result,
-                frames=len(times),
-                maxMs=round(times[-1], 2),
-                over16_7Ms=over_budget,
-                fps=round(len(times) * 1000 / sum(times), 1),
-                p95Ms=round(times[math.ceil(len(times) * 0.95) - 1], 2),
-                p99Ms=round(times[math.ceil(len(times) * 0.99) - 1], 2),
-                overBudgetPct=round(100 * over_budget / len(times), 1),
-            )
+            report[run_name] = dict(result, **frame_stats(result.pop("times")))
             if args.screenshots:
                 page.screenshot(path=args.screenshots / f"{run_name}.jpg", quality=88)
         output = {
@@ -316,6 +537,14 @@ def main() -> None:
         }
         if args.include_coast:
             output["coast"] = measure_coast(page, args.screenshots)
+        if not routes or "walk" in routes:
+            query = f"intro=0&audio=0&quality={args.quality}{scale_query}"
+            budget = walk_budget(render["gpu"], args.walk_budget_ms)
+            report.update(measure_walk(page, args.url.rstrip("/"), query, budget, args.screenshots))
+        if "walk-full" in routes:
+            query = f"intro=0&audio=0&quality={args.quality}{scale_query}"
+            ride = measure_walk(page, args.url.rstrip("/"), query, None, None, full=True)
+            report.update(ride)
         browser.close()
     print(json.dumps(output, indent=2))
     if errors:

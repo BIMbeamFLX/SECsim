@@ -1,5 +1,5 @@
 /**
- * Everything in the game is English (CLAUDE.md, "Language and terms"; WRITING-GUIDE.md 5.2).
+ * All player-facing text is in English.
  * Scans the string literals of every source file and stylesheet, and index.html, for umlauts,
  * sharp s, common German words and the endings of German nouns.
  * Portuguese place names and signs pass, because none of their letters or words are listed.
@@ -33,36 +33,6 @@ const GERMAN_ENDINGS =
 
 /** English words that end like a German noun. */
 const ENGLISH_ENDINGS = ['fahrenheit', 'hamstrung', 'overhung', 'sprung', 'strung', 'unsung'];
-
-/** Justified exceptions. Without `words` the whole file is exempt, otherwise only those words. */
-const ALLOWED: readonly { file: string; words?: readonly string[]; reason: string }[] = [
-  {
-    file: 'cinematic/script/quotes.ts',
-    reason:
-      'source record of the Momo quotes: the German original and where it is printed, kept to ' +
-      'verify our translation; the player only ever sees the English `en` wording',
-  },
-  {
-    file: 'npc/flx.data.ts',
-    words: ['Knödel'],
-    reason: "FLX600's South Tyrol joke word, allowed by WRITING-GUIDE.md 5.2",
-  },
-  {
-    file: 'lockin/rooms/w1.ts',
-    words: ['Hallo'],
-    reason: 'the fingerprint example "Hello" with one letter changed, not a German line',
-  },
-  {
-    file: 'lockin/view.ts',
-    words: ['Hallo'],
-    reason: 'the fingerprint example "Hello" with one letter changed, not a German line',
-  },
-  {
-    file: 'ui/howto.data.ts',
-    words: ['Hallo'],
-    reason: 'the fingerprint example "Hello" with one letter changed, not a German line',
-  },
-];
 
 /** Every TypeScript file and stylesheet under a folder. */
 function sources(folder: string): string[] {
@@ -147,14 +117,15 @@ function germanIn(text: string): string[] {
 
 describe('no German text', () => {
   it('reads strings and templates, and skips comments', () => {
-    const code = "const a = 'eins'; // 'zwei'\n/* \"drei\" */ const b = `vier ${c ? 'fünf' : d} sechs`;";
-    expect(stringLiterals(code)).toEqual(['eins', 'vier ', 'fünf', ' sechs']);
+    const code = "const a = 'one'; // 'two'\n/* \"three\" */ const b = `four ${c ? 'five' : d} six`;";
+    expect(stringLiterals(code)).toEqual(['one', 'four ', 'five', ' six']);
   });
 
   it('spots German and lets Portuguese and English pass', () => {
-    expect(germanIn('Inhalt entfernt. Grund: ✨ · E to close')).toEqual(['entfernt', 'grund', 'inhalt']);
-    expect(germanIn('Suche Job.')).toEqual(['suche']);
-    expect(germanIn('Leider kein Bargeld verfügbar')).toContain('ü');
+    for (const word of GERMAN_WORDS) {
+      expect(germanIn(`${word.toUpperCase()} · E to close`)).toContain(word);
+    }
+    expect(germanIn('ü')).toContain('ü');
     expect(germanIn('Câmara de Lobos · PÃO · CAFÉ · Largo do Socorro')).toEqual([]);
     expect(germanIn('Sorry, no cash available')).toEqual([]);
   });
@@ -169,12 +140,8 @@ describe('no German text', () => {
     const hits: string[] = [];
     for (const path of sources(SRC)) {
       const file = relative(SRC, path).replaceAll('\\', '/');
-      const rules = ALLOWED.filter((entry) => entry.file === file);
-      if (rules.some((entry) => !entry.words)) continue;
-      const words = rules.flatMap((entry) => entry.words ?? []);
       for (const literal of stringLiterals(readFileSync(path, 'utf8'))) {
-        const text = words.reduce((rest, word) => rest.replaceAll(word, ''), literal);
-        const german = germanIn(text);
+        const german = germanIn(literal);
         if (german.length) hits.push(`${file}: ${german.join(', ')} in "${literal}"`);
       }
     }
@@ -185,13 +152,7 @@ describe('no German text', () => {
     expect(germanIn(readFileSync(PAGE, 'utf8'))).toEqual([]);
   });
 
-  it('gives every exception a reason and a file that still needs it', () => {
-    const files = new Set(sources(SRC).map((path) => relative(SRC, path).replaceAll('\\', '/')));
-    for (const entry of ALLOWED) {
-      expect(files.has(entry.file), entry.file).toBe(true);
-      expect(entry.reason.length, entry.file).toBeGreaterThan(20);
-      const code = readFileSync(join(SRC, entry.file), 'utf8');
-      for (const word of entry.words ?? []) expect(code, entry.file).toContain(word);
-    }
+  it('checks the two English words on the fingerprint card without exceptions', () => {
+    expect(germanIn('Hello Cello')).toEqual([]);
   });
 });

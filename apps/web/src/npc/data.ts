@@ -1,4 +1,4 @@
-import { ROSTER_DIR } from '../assets';
+import { BUILDER_FILE, ROSTER_DIR } from '../assets';
 import { CAST } from './cast';
 import { FLX } from './flx.data';
 import type { NpcDef, NpcRanges } from './logic';
@@ -65,14 +65,17 @@ export const NPCS: readonly NpcDef[] = [
     offsetX: -2.6,
     offsetZ: 0.4,
     facing: 0,
-    // needs Gigi's release
     lines: [
+      // needs Gigi's release
       'gm. Yes, at every hour. Time zones are a social construct.',
+      // needs Gigi's release
       "Your key opens your door, signs your notes and is your name. Don't lose it in the sofa.",
+      // needs Gigi's release
       "Don't trust, verify. I said that to my coffee machine. It agreed. Suspicious.",
+      // needs Gigi's release
       'Demo Day is Friday. Ship one thing. Not fourteen. Fine, fourteen. One must work.',
+      // needs Gigi's release
       'The Timechain: a logbook, a new page about every ten minutes, no eraser. Unlike my diary.',
-      'Cypherpunks write code. We write it on a pirate ship. The ship was not consulted.',
     ],
   },
   {
@@ -187,3 +190,74 @@ export const NPCS: readonly NpcDef[] = [
     ],
   },
 ];
+
+/** The drum grill of the cowork courtyard (world/layers/landmarks/coworkTech.ts). */
+const COURTYARD_GRILL = { x: 153.1, z: 728.6 } as const;
+
+/**
+ * The locals of week 1 (docs/W1-DEMO-SPEC.md 5.1), hidden from the start: the week 1 parts show
+ * them on their day. Sandwich is a visiting SEC member. Zé wears a figure of the
+ * CC0 cast, tinted a little towards his concept sheet (b3-ze, the sage shirt), and his world
+ * cutout (cutouts/ze.webp) shows while it loads. The vendor stands as his world cutout alone,
+ * cut from his approved b8-mv A-pose and served from the asset base (art2d
+ * `cutouts-coffee-vendor`), so he looks like the face beside his lines.
+ */
+export const W1_NPCS: readonly NpcDef[] = [
+  {
+    // SEC member. The mask rides on the same cached skeleton and clips as the Builder.
+    id: 'sandwich',
+    name: 'Sandwich · The Napfather',
+    model: BUILDER_FILE,
+    heightM: 1.78,
+    x: 174.6,
+    z: 728.8,
+    facing: -0.35,
+    lines: [
+      'Ok, how much of Madeira do you need to play table tennis?',
+      'Why would the guy who wrote the ball physics ever need your private key?',
+      'I’m still trying to get the ball to bounce correctly.',
+      'Then give me the real link.',
+    ],
+  },
+  {
+    // Zé Espetada, the barbecue chef. He waits behind the courtyard grill, where Friday's
+    // barbecue finds him; Monday's moves him to Câmara de Lobos.
+    id: 'ze',
+    name: 'Zé Espetada',
+    model: CAST.pax_dad.file,
+    heightM: 1.72,
+    x: COURTYARD_GRILL.x - 0.9,
+    z: COURTYARD_GRILL.z - 1,
+    // Across the grill to where Friday's barbecue starts (+2.4, +2.6 from it).
+    facing: Math.atan2(2.4, 2.6),
+    lines: [
+      'Your phone says the meat was ready twenty-one seconds ago.',
+      'I gave it the tongs.',
+      'It turned the screen sideways.',
+      'There. Hear the fat hit the coals? That’s the alarm.',
+    ],
+  },
+  {
+    // The Market Hall coffee vendor; his name is open, so the tag says what he does. He waits
+    // by the Market Hall until the heist puts him at his stall on Tuesday.
+    id: 'coffee-vendor',
+    name: 'Coffee vendor',
+    // No model file: he is his cutout (see above), 1.7 m from soles to hair.
+    model: '',
+    heightM: 1.7,
+    placeNr: 6,
+    offsetX: 2.5,
+    offsetZ: 1.5,
+    facing: 0,
+    lines: [
+      'A clanker sent me a picture of ten thousand sats.',
+      'I sent it a picture of a kilo of coffee.',
+      'It gave me one star. “Couldn’t smell a thing.”',
+      'You want the real bag? Park your scooter close. Otherwise my nephew delivers.',
+      'He gets there before the receipt. He knows the stairs.',
+    ],
+  },
+];
+
+/** NPCs that stand hidden until a week 1 part shows them. */
+export const HIDDEN_AT_BOOT: readonly string[] = W1_NPCS.map((def) => def.id);

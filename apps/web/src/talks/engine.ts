@@ -1,18 +1,21 @@
 /**
- * Talk engine: a pure reducer over beats, slides and choice cards (docs/MAPSKY.md). No DOM, no
- * clock: the same actions give the same state.
+ * Talk engine: a pure reducer over beats, slides and choice cards (docs/MAPSKY.md), the save,
+ * and which speaker's talk E offers where. No DOM, no clock: the same actions give the same
+ * state.
  */
-import {
-  type Beat,
-  type Builder,
-  type ChoiceBeat,
-  type LineBeat,
-  type Screen,
-  type TalkDef,
-  type TalkId,
-  TALK_ORDER,
-  TALKS,
-} from './mapsky.data';
+import type { GroundPoint } from '../npc/logic';
+import type { PoolId } from './mapsky.data';
+import { SPEAKERS, TALK_ORDER, TALKS } from './talks.data';
+import type {
+  Beat,
+  Builder,
+  ChoiceBeat,
+  LineBeat,
+  Screen,
+  SpeakerId,
+  TalkDef,
+  TalkId,
+} from './types';
 
 export interface TalkState {
   talk: TalkId;
@@ -146,6 +149,34 @@ export function openChoice(state: TalkState): ChoiceBeat['choice'] | null {
   return isChoice(beat) ? beat.choice : null;
 }
 
+/**
+ * The voice clip of the next voiced line the talk reaches by Space alone, every choice card
+ * answered by its auto pick; null when none is left on that path. The voice loads it ahead.
+ */
+export function nextVoice(state: TalkState): string | null {
+  let at = state;
+  // Each step moves on (beat, answer or slide), so the walk ends at the talk's end at the latest.
+  for (;;) {
+    const choice = openChoice(at);
+    const next = reduceTalk(
+      at,
+      choice ? { type: 'choose', index: choice.autoPick } : { type: 'next' },
+    );
+    if (next === at || next.done) return null;
+    at = next;
+    const voice = currentLine(at)?.voice;
+    if (voice) return voice;
+  }
+}
+
+/**
+ * On a talk's skip card: the index of its first voiced line at or after `from`, or -1. The skip
+ * card's voiced lines speak one after the other, each once.
+ */
+export function bestVoiceAt(talk: TalkId, from: number): number {
+  return TALKS[talk].best.findIndex((line, i) => i >= from && line.voice !== undefined);
+}
+
 /** What the projector shows: the slide, or the last screen swap at or before this beat. */
 export function screenOf(state: TalkState): Screen & { builder?: Builder } {
   const slide = talkOf(state).slides[state.slide];
@@ -165,22 +196,30 @@ export interface TalksSave {
   v: 1;
   seen: Record<TalkId, boolean>;
   skipped: Record<TalkId, boolean>;
-  resume: { talk: TalkId; slide: number } | null;
+  /**
+   * The 0-based slide each talk was left on (Esc); a talk without one starts at its first. One
+   * per talk: two speakers' talks can both be left half heard.
+   */
+  resume: Partial<Record<TalkId, number>>;
 }
+
+/** One false flag per talk of TALK_ORDER. */
+const noFlags = (): Record<TalkId, boolean> =>
+  Object.fromEntries(TALK_ORDER.map((id) => [id, false])) as Record<TalkId, boolean>;
 
 export function emptyTalksSave(): TalksSave {
-  return {
-    v: 1,
-    seen: { pitch: false, money: false },
-    skipped: { pitch: false, money: false },
-    resume: null,
-  };
+  return { v: 1, seen: noFlags(), skipped: noFlags(), resume: {} };
 }
 
-const isTalkId = (value: unknown): value is TalkId =>
+/** True for the id of a talk; ?talk=1 (the taxi's talk) and anything else are not. */
+export const isTalkId = (value: unknown): value is TalkId =>
   typeof value === 'string' && (TALK_ORDER as readonly string[]).includes(value);
 
-/** The save from storage text; anything unreadable gives a fresh one. */
+/**
+ * The save from storage text; anything unreadable gives a fresh one. A talk the save does not
+ * name (a save from before that talk existed) reads as neither seen nor skipped. A save from
+ * before the per-talk slides kept one { talk, slide }: that talk still resumes there.
+ */
 export function parseTalksSave(text: string | null): TalksSave {
   const save = emptyTalksSave();
   if (!text) return save;
@@ -194,11 +233,14 @@ export function parseTalksSave(text: string | null): TalksSave {
       save.skipped[id] = typeof skipped === 'object' && skipped !== null && skipped[id] === true;
     }
     const resume = value.resume as Record<string, unknown> | null | undefined;
-    if (resume && typeof resume === 'object' && isTalkId(resume.talk)) {
-      const slide = resume.slide;
-      const count = TALKS[resume.talk].slides.length;
-      if (typeof slide === 'number' && Number.isInteger(slide) && slide >= 0 && slide < count) {
-        save.resume = { talk: resume.talk, slide };
+    if (resume && typeof resume === 'object') {
+      const slides = isTalkId(resume.talk) ? { [resume.talk]: resume.slide } : resume;
+      for (const id of TALK_ORDER) {
+        const slide = slides[id];
+        const count = TALKS[id].slides.length;
+        if (typeof slide === 'number' && Number.isInteger(slide) && slide >= 0 && slide < count) {
+          save.resume[id] = slide;
+        }
       }
     }
     return save;
@@ -210,32 +252,48 @@ export function parseTalksSave(text: string | null): TalksSave {
 /** True once a talk was seen to the end or skipped. */
 export const talkDone = (save: TalksSave, id: TalkId): boolean => save.seen[id] || save.skipped[id];
 
-/** The talk Mapsky offers next: pitch, then money; null after both. */
-export function nextTalk(save: TalksSave): TalkId | null {
-  return TALK_ORDER.find((id) => !talkDone(save, id)) ?? null;
+/** The talk a speaker offers next: their first in TALK_ORDER not seen or skipped; else null. */
+export function nextTalk(save: TalksSave, speaker: SpeakerId): TalkId | null {
+  return TALK_ORDER.find((id) => TALKS[id].speaker === speaker && !talkDone(save, id)) ?? null;
 }
 
-/** Mapsky's T pool for the progress. */
-export function poolFor(save: TalksSave): 'before' | 'afterPitch' | 'afterMoney' {
+/** Mapsky's T pool for the progress; the other speakers keep their NPC lines. */
+export function poolFor(save: TalksSave): PoolId {
   if (talkDone(save, 'money')) return 'afterMoney';
   if (talkDone(save, 'pitch')) return 'afterPitch';
   return 'before';
 }
 
-/** Reach from Mapsky inside which E offers a talk, metres. */
+/** Reach from a speaker inside which E offers a talk, metres. */
 export const OFFER_M = 2.5;
 
-/** The talk E would start here, or null. */
+/** Where each speaker stands; a speaker left out or at null is not placed (or hidden). */
+export type SpeakerPoints = Readonly<Partial<Record<SpeakerId, GroundPoint | null>>>;
+
+/**
+ * The talk E would start here, or null: the next talk of the nearest speaker within OFFER_M
+ * whose next talk allow() lets through. A speaker with nothing left, or whose next talk is
+ * held, offers nothing and leaves the offer to the next speaker in reach.
+ */
 export function offerAt(
   save: TalksSave,
-  player: { x: number; z: number },
-  mapsky: { x: number; z: number } | null,
+  player: GroundPoint,
+  speakers: SpeakerPoints,
   riding: boolean,
   blocked: boolean,
+  allow: (id: TalkId) => boolean = () => true,
 ): TalkId | null {
-  if (!mapsky || riding || blocked) return null;
-  if (Math.hypot(player.x - mapsky.x, player.z - mapsky.z) > OFFER_M) return null;
-  return nextTalk(save);
+  if (riding || blocked) return null;
+  const near = SPEAKERS.flatMap((speaker) => {
+    const at = speakers[speaker];
+    const distance = at ? Math.hypot(player.x - at.x, player.z - at.z) : Infinity;
+    return distance <= OFFER_M ? [{ speaker, distance }] : [];
+  }).sort((a, b) => a.distance - b.distance);
+  for (const { speaker } of near) {
+    const id = nextTalk(save, speaker);
+    if (id && allow(id)) return id;
+  }
+  return null;
 }
 
 /** "Speaker: text", or the stage direction alone. */

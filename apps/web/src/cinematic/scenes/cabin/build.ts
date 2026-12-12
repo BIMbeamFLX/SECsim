@@ -15,6 +15,7 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
+  RingGeometry,
   type ShaderMaterial,
   type Texture,
   Vector3,
@@ -58,8 +59,6 @@ export interface CabinParts {
   strips: MeshBasicMaterial;
   cups: InstancedMesh;
   cupBase: Place[];
-  /** The neighbour's tray top, where his biscuit tin stands. */
-  trayBase: { x: number; y: number; z: number };
   playerSeat: { x: number; y: number; z: number };
   neighbourSeat: { x: number; y: number; z: number };
   /** The painted atlas, or null without a DOM. */
@@ -170,7 +169,8 @@ function glazing(
 /** Cups with coffee on the lowered trays. */
 function props(
   root: Group,
-): Pick<CabinParts, 'cups' | 'cupBase' | 'trayBase'> & {
+  quality: CabinQuality,
+): Pick<CabinParts, 'cups' | 'cupBase'> & {
   triangles: number;
 } {
   const rng = createRng('intro:cabin:colours');
@@ -182,20 +182,40 @@ function props(
     const at = cupRecess(SEAT_X[p.col], ROW_Z[p.row]);
     cupBase.push({ x: at.x, y: top, z: at.z, yaw: rng.range(0, Math.PI * 2) });
   }
-  const pz = ROW_Z[PLAYER_ROW] - SEAT.trayAheadM;
+  const shadrach = cupRecess(SEAT_X[1], ROW_Z[PLAYER_ROW]);
+  cupBase.push({ x: shadrach.x, y: top, z: shadrach.z });
   const own = cupRecess(SEAT_X[0], ROW_Z[PLAYER_ROW]);
   cupBase.push({ x: own.x, y: top, z: own.z });
   const cup = new Mesher();
-  const wall = new CylinderGeometry(0.036, 0.027, 0.09, 12, 1, true);
+  // The paper cup fills the foreground in the tray and crosswind shots. Build one
+  // profile for all passengers, including the rolled lip, sleeve and ring of crema.
+  const segments = quality === 'low' ? 12 : 20;
+  const wall = new CylinderGeometry(0.036, 0.027, 0.09, segments, 1, true);
   wall.translate(0, 0.045, 0);
-  const coffee = new CircleGeometry(0.034, 12);
+  const coffee = new CircleGeometry(0.0345, segments);
   coffee.rotateX(-Math.PI / 2);
   coffee.translate(0, 0.074, 0);
-  const base = new CircleGeometry(0.027, 12);
+  const base = new CircleGeometry(0.027, segments);
   base.rotateX(-Math.PI / 2);
   base.translate(0, 0.002, 0);
   cup.append(wall, rgb(0xf2f0ea));
-  cup.append(coffee, rgb(0x3b2516));
+  cup.append(coffee, rgb(0x451f0e));
+  const band = (bottom: number, top: number, y0: number, y1: number, tint: number) => {
+    const strip = new CylinderGeometry(top, bottom, y1 - y0, segments, 1, true);
+    strip.translate(0, (y0 + y1) / 2, 0);
+    cup.append(strip, rgb(tint));
+    strip.dispose();
+  };
+  band(0.0296, 0.0334, 0.018, 0.056, 0x203756);
+  band(0.0334, 0.0338, 0.056, 0.060, 0xf7931a);
+  band(0.0357, 0.0375, 0.086, 0.088, 0xd9d1c3);
+  band(0.0375, 0.035, 0.088, 0.091, 0xfff9ea);
+  band(0.035, 0.0345, 0.091, 0.088, 0xf1ebdd);
+  const crema = new RingGeometry(0.031, 0.0345, segments);
+  crema.rotateX(-Math.PI / 2);
+  crema.translate(0, 0.0744, 0);
+  cup.append(crema, rgb(0xbd8146));
+  crema.dispose();
   cup.append(base, rgb(0xd9d6cf));
   wall.dispose();
   coffee.dispose();
@@ -216,7 +236,6 @@ function props(
   return {
     cups,
     cupBase,
-    trayBase: { x: SEAT_X[1] - 0.04, y: top, z: pz + 0.02 },
     triangles: cup.triangleCount * cupBase.length,
   };
 }
@@ -245,7 +264,7 @@ export function buildCabin(view: Texture, quality: CabinQuality = 'medium'): Cab
   glowMesh.name = 'cabin-glow';
   root.add(roomMesh, glowMesh);
   const w = glazing(root, view);
-  const p = props(root);
+  const p = props(root, quality);
   const rz = ROW_Z[PLAYER_ROW];
   return {
     root,
@@ -255,7 +274,6 @@ export function buildCabin(view: Texture, quality: CabinQuality = 'medium'): Cab
     strips,
     cups: p.cups,
     cupBase: p.cupBase,
-    trayBase: p.trayBase,
     playerSeat: { x: SEAT_X[0], y: SEAT.panY + 0.03, z: rz + 0.04 },
     neighbourSeat: { x: SEAT_X[1], y: SEAT.panY + 0.03, z: rz + 0.04 },
     atlas,

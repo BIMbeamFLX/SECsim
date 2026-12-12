@@ -1,5 +1,5 @@
 /**
- * The dinner table outside the Old Town flat, built in code (no asset): a wooden top on four
+ * The dinner table in the Old Town courtyard, built in code (no asset): a wooden top on four
  * legs, three plates, Franchovy's pot and two stools. About 1.3 × 0.8 m, 0.76 m high.
  */
 import {

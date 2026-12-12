@@ -80,7 +80,7 @@ function lockin(l: Readonly<Record<string, string>>): string {
     (good ? '' : `<path class="hd-pop hd-ink" d="M179 ${y - 7}l10 10M189 ${y - 7}l-10 10" data-at="${delay + 1.3}"/>`);
   return (
     row(30, l.a ?? '', '0605', true, 0.2) +
-    row(80, l.b ?? '', '3523', false, 2) +
+    row(80, l.b ?? '', '1500', false, 2) +
     `<text class="hd-label is-dim" x="218" y="58">${esc(l.lamp ?? '')}</text>`
   );
 }

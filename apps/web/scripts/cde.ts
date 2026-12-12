@@ -166,8 +166,10 @@ export interface MediaIndex {
 
 export interface CdeIndex {
   generatedAt: string;
-  /** True when this server applies changes; a hosted build exports them instead. */
+  /** Only a connected owner tab enables direct saves. Snapshots always export proposals. */
   writable: boolean;
+  /** Offered by the internal loopback server only, never embedded in a static snapshot. */
+  ownerPubkey?: string;
   git: GitInfo;
   modules: ModuleInfo[];
   docs: DocInfo[];
@@ -937,9 +939,16 @@ export function headerDoc(text: string): string {
 const LORE_FILE = /(\.data|\.words)\.ts$|(^|\/)(lines|quotes|data|rules)\.ts$/;
 
 /** Script code files whose player-facing texts are lore too: the weekly mission stages. */
-export const LORE_SCRIPTS: readonly string[] = ['apps/web/src/missions/games.ts'];
+export const LORE_SCRIPTS: readonly string[] = [
+  'apps/web/src/missions/games.ts', 'apps/web/src/lockin/rooms/w1.ts',
+  'apps/web/src/lockin/rooms/w1.heist.ts',
+];
 
 /** Is `file` (repo-relative, normalised) a lore file the page may edit string by string? */
+function writableLore(file: string): boolean {
+  return isLoreFile(file) && !/\/talks\/(gigi|voice)\.data\.ts$/.test(file);
+}
+
 export function isLoreFile(file: string): boolean {
   return normalizePath(file) === file && file.startsWith('apps/web/src/')
     && !/^apps\/web\/src\/cde\//i.test(file)
@@ -1058,7 +1067,7 @@ function headingsOf(text: string): DocInfo['headings'] {
 
 function docs(repo: string): DocInfo[] {
   const paths = [
-    'README.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'apps/web/ARCHITECTURE.md',
+    'README.md', 'CLAUDE.md', 'CONTRIBUTING.md',
     ...walk(join(repo, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`),
   ].filter((p) => existsSync(join(repo, p)));
   const updated = new Map<string, string>();
@@ -1527,7 +1536,7 @@ export function applyChange(repo: string, change: Change): string {
     return BOARD;
   }
   if (c.type === 'string') {
-    const { rel, path } = editablePath(repo, c.file, isLoreFile, 'lore file');
+    const { rel, path } = editablePath(repo, c.file, writableLore, 'lore file');
     const source = read(path);
     // A skip, not ok: this run changed nothing. The message tells why.
     if (alreadyApplied(source, c)) throw new Error('Already applied: the new text is in the file');
@@ -1572,7 +1581,7 @@ export function applyChanges(repo: string, changes: unknown[]): ApplyResult[] {
     try {
       const c = checkChange(raw);
       if (c.type !== 'string') return void later.push(i);
-      const { rel, path } = editablePath(repo, c.file, isLoreFile, 'lore file');
+      const { rel, path } = editablePath(repo, c.file, writableLore, 'lore file');
       const group = groups.get(path) ?? { rel, edits: [] };
       group.edits.push({ i, c });
       groups.set(path, group);

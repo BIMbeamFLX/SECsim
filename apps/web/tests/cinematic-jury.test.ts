@@ -36,7 +36,7 @@ import {
   pageReadS,
   resolveCues,
 } from '../src/cinematic/script/text';
-import { INTRO_SHOTS, printedPageS } from '../src/cinematic/shots';
+import { CARD_S, INTRO_SHOTS, printedPageS } from '../src/cinematic/shots';
 
 const timeline = buildTimeline(INTRO_SHOTS);
 const shot = (id: string): TimedShot => shotById(timeline, id) as TimedShot;
@@ -69,6 +69,13 @@ function fillForTest(id: QuoteSlotId, en: string): void {
   };
 }
 
+/** Empty a filled slot for one test, as if its wording were still missing. */
+function emptyForTest(id: QuoteSlotId): void {
+  const slots = QUOTES as Record<QuoteSlotId, QuoteSlot>;
+  saved.set(id, slots[id]);
+  slots[id] = { ...slots[id], status: 'slot', quote: null };
+}
+
 afterEach(() => {
   const slots = QUOTES as Record<QuoteSlotId, QuoteSlot>;
   for (const [id, slot] of saved) slots[id] = slot;
@@ -77,6 +84,7 @@ afterEach(() => {
 
 describe('quote slots carry their source wherever their line shows (jury T-M4)', () => {
   it('gives a slotted line the source of its filled quote, in its words and its timing', () => {
+    emptyForTest('quote.manifesto.motto');
     expect(lineCredit('zine.z1.stamp')).toBeNull();
     fillForTest('quote.manifesto.motto', 'A test motto.');
     expect(lineText('zine.z1.stamp')).toBe('A test motto.');
@@ -88,7 +96,8 @@ describe('quote slots carry their source wherever their line shows (jury T-M4)',
   });
 
   it('replaces the whole riddle card with Q2: the other lines and the old credit give way', () => {
-    const before = resolveCues(spec('c00'), 7).map((cue) => cue.key);
+    emptyForTest('quote.momo.q2');
+    const before = resolveCues(spec('c00'), CARD_S).map((cue) => cue.key);
     expect(before).toEqual(
       expect.arrayContaining(['card.c00.riddle.2', 'card.c00.riddle.3', 'card.c00.credit']),
     );
@@ -96,7 +105,7 @@ describe('quote slots carry their source wherever their line shows (jury T-M4)',
     for (const key of ['card.c00.riddle.2', 'card.c00.riddle.3', 'card.c00.credit']) {
       expect(lineYields(key), key).toBe(true);
     }
-    const after = resolveCues(spec('c00'), 7);
+    const after = resolveCues(spec('c00'), CARD_S);
     expect(after.map((cue) => cue.key)).not.toContain('card.c00.riddle.2');
     expect(after.map((cue) => cue.key)).not.toContain('card.c00.credit');
     const riddle = after.find((cue) => cue.key === 'card.c00.riddle.1');
@@ -236,7 +245,7 @@ describe('?comic=0 keeps every lesson (jury T-M3)', () => {
     }
   });
 
-  it('keeps the lines the jury missed: gm with its thought, the stone and the seal labels', () => {
+  it('shows the seat 4B exchange and both seal labels without comic lettering', () => {
     const at = (id: string, key: string) => {
       const item = shot(id);
       const cue = item.cues.find((entry) => entry.key === key);
@@ -244,7 +253,11 @@ describe('?comic=0 keeps every lesson (jury T-M3)', () => {
     };
     const gm = subtitleAt(timeline, at('s11b', 'cabin.s11b.gm'), false);
     expect(gm?.text).toContain('gm!');
-    expect(gm?.text).toContain("It's 4 pm.");
+    expect(gm?.parts?.map((row) => row.speaker)).toEqual(['SHADRACH', 'PLAYER']);
+    expect(gm?.text).toContain('Same zine?');
+    const answer = subtitleAt(timeline, at('s11b', 'cabin.s11b.state'), false);
+    expect(answer?.speaker).toBe('SHADRACH');
+    expect(answer?.text).toContain('spare copy');
     const stone = subtitleAt(timeline, at('s14a', 'cabin.s14a.stone'), false);
     expect(stone?.text).toContain('STONE: keep it. Never lend it.');
     expect(stone?.text).toContain('PRINT: show it to anyone.');

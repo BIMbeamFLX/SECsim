@@ -9,7 +9,9 @@
  * ethnicity, skin colour, religion, disability, gender or sexuality, no slurs, no real private
  * persons, no violence, no sexual content. Nothing of the week 6 finale.
  *
- * Gigi's reactions are fiction, not quotes, and need his release (needsRelease: 'gigi').
+ * Gigi's reactions are fiction, not quotes, and need his release (needsRelease: 'gigi', and the
+ * marker on each). Pablo's replies are his released lines, word for word (docs/RELEASES.md,
+ * Pablo 2026-12-10); no line jokes about him.
  * Facts for felix-bot or Felix to confirm: Innichen drains to the Drau and the Black Sea; South
  * Tyrol has 116 municipalities; most Italian place names come from the 1916 list; the Monte
  * cable car top is about 560 m; South Tyrol bills non-emergency mountain rescue. "61 percent"
@@ -73,7 +75,15 @@ export interface FlxQuipDef {
   note?: string;
 }
 
-/** Speaker name of FLX600 in subtitles, feed and the lock-in. */
+/** One of his DJ lines on WEB5 FM, between two radio tracks (audio/radio.data.ts). */
+export interface FlxRadioLine {
+  /** `{title}` and `{artist}` become the next track's title and artist. */
+  text: string;
+  /** Only when this soundtrack track is next; without it the line takes its turn. */
+  track?: string;
+}
+
+/** Speaker name of FLX600 in subtitles, feed, the lock-in and the radio. */
 export const FLX_NAME = 'FLX600';
 
 /** Speaker of a fallback line in the feed and the lock-in, where nobody stands nearest. */
@@ -82,11 +92,25 @@ export const FLX_COHORT = 'The cohort';
 /** Voices that already speak in the Bay channel and the lock-in, though not as figures. */
 export const FLX_CHANNEL_VOICES = ['LGTM', 'Avó Lurdes'] as const;
 
+/** The player as a reactor, named like every player line; always there, he talks to them. */
+export const FLX_PLAYER = 'YOU';
+
+/**
+ * Figures a 'near' fallback never goes to, though they stand nearest: its words are invented.
+ * Gigi's release covers only his own talk (CLAUDE.md "Gigi's release"), and "FLX, no." is not
+ * on Pablo's released list (docs/RELEASES.md). Neither has a fallback of his own: each answers
+ * only with his own reactions, Gigi's marked for his release, Pablo's as he released them.
+ */
+export const FLX_NEAR_SKIP: readonly string[] = ['Gigi', 'Pablo'];
+
 export const FLX = {
   name: FLX_NAME,
   quips: [
     // Cowork courtyard, talk (T): said to the new arrival on day one, which is the wrong
-    // moment for all of it. Only Pablo and Gigi stand near him there, so only they answer.
+    // moment for all of it. Pablo (3.2 m) and Gigi (5.6 m) stand nearest, so they answer; Jin
+    // (8.3 m) and SECrab (8.8 m) stand within presentM too (place 2 offsets, npc/data.ts), and
+    // a missing reactor's "FLX, no." falls to Jin, the nearest outside FLX_NEAR_SKIP. During
+    // hear-kickoff FLX600 sits among the cohort on kickoff-a3 (npc/seats.data.ts).
     {
       id: 'c-welcome',
       angle: 'timing',
@@ -109,6 +133,7 @@ export const FLX = {
       when: 'now',
       moment: 'talk',
       line: "Fun fact nobody asked for: in 1919 they moved my border. I'm still writing the complaint.",
+      // needs Gigi's release
       reaction: { by: 'Gigi', text: 'Four minutes. He held the Tyrol lecture for four minutes.' },
       needsRelease: 'gigi',
     },
@@ -117,8 +142,10 @@ export const FLX = {
       angle: 'tech',
       when: 'now',
       moment: 'talk',
-      line: 'Digital nomad: escaped the system to sell it a Notion template and a shit breathwork course.',
+      line:
+        'Digital nomad: escaped the system to sell it a productivity template and a shit breathwork course.',
       reaction: { by: 'Pablo', text: 'He took that breathwork course. He cried in minute one.' },
+      note: 'his line said "a Notion template" when Pablo saw it; the reply is as released',
     },
     {
       id: 'c-seed',
@@ -128,7 +155,7 @@ export const FLX = {
       line: 'You look like someone with a seed phrase in a cloud photo album. No judgement. All judgement.',
       reaction: { by: 'Pablo', text: 'He says that to everyone. He is right about half of them.' },
     },
-    // Table tennis with Pablo, after the match.
+    // Table tennis with Pablo, after the match; no line jokes about him.
     {
       id: 'tt-loss',
       angle: 'timing',
@@ -142,9 +169,9 @@ export const FLX = {
       angle: 'tech',
       when: 'now',
       moment: 'tt-win',
-      line: 'Pablo lost at his own table! Posting it to every relay. No delete button. Forever, baby.',
+      line: 'Filmed your victory dance. Posted it to every relay. No delete button. Forever, baby.',
       reaction: { by: 'Pablo', text: 'Best of three. Best of five. Shut up, FLX.' },
-      note: 'adapted: Pablo loses instead of FLX',
+      note: 'new line: the released one was a joke about Pablo; his reply is as released',
     },
     // First Light, Bay channel feed. Line and answer land together (game.ts groups them).
     {
@@ -163,7 +190,7 @@ export const FLX = {
       angle: 'tyrol',
       when: 'now',
       moment: 'mesh-why-height',
-      line: 'That antenna is so low it gets signal from the sewer. Get it on a roof, you absolute Knödel.',
+      line: 'That antenna gets a signal from the sewer. Get it on a roof, you absolute dumpling.',
       reaction: { by: 'BitBlitBoi', text: 'Height first. Crude and correct. My least favourite combo.' },
     },
     {
@@ -172,6 +199,7 @@ export const FLX = {
       when: 'now',
       moment: 'mesh-why-cloud',
       line: "Of course. The one cloud on this island that's actually in the way. Fuck you, weather.",
+      // needs Gigi's release
       reaction: { by: 'Gigi', text: 'Correct diagnosis. Worst possible delivery.' },
       needsRelease: 'gigi',
       note: 'the cloud why exists in lines.data.ts; the sight model does not report it yet',
@@ -207,6 +235,7 @@ export const FLX = {
       when: 'now',
       moment: 'mesh-join-barreirinha',
       line: 'Influencer on take 40 of the sunset. The sun should invoice that parasite.',
+      // needs Gigi's release
       reaction: { by: 'Gigi', text: "You're in his shot now, FLX. Wave. You're content." },
       needsRelease: 'gigi',
     },
@@ -225,6 +254,7 @@ export const FLX = {
       when: 'now',
       moment: 'show-glitch',
       line: 'Look, the bank is robbing us live on stage. Usually the bastards at least send a letter.',
+      // needs Gigi's release
       reaction: { by: 'Gigi', text: "Mute row three. He has no mic? Mute him anyway." },
       needsRelease: 'gigi',
       note: 'the glitch is the bank cheating live (a slip, page 2 or the money printer)',
@@ -250,8 +280,8 @@ export const FLX = {
       angle: 'tech',
       when: 'later',
       moment: 'show-token',
-      line: "There's no token. There's a Knödel. You can hold it, it's scarce, and it doesn't rug.",
-      reaction: { by: 'Franchovy', text: 'That is my Knödel. It just rugged.' },
+      line: "No token. There's a dumpling. You can hold it, it's scarce, and it doesn't rug.",
+      reaction: { by: 'Franchovy', text: 'That is my dumpling. It just rugged.' },
       note: 'waits for the investor\'s "what is the token?" choice; the W1 show has none yet',
     },
     // Lock-in steps: he talks over the win, which is the wrong moment for a lecture.
@@ -268,9 +298,10 @@ export const FLX = {
       angle: 'timing',
       when: 'now',
       moment: 'lockin-key',
-      line: 'Now tattoo the 24 words on your arse. Nobody looks there. Ask Shadrach how that went.',
-      reaction: { by: 'Shadrach', text: 'It is a map. Of a different thing. Stop asking.' },
-      note: 'fires when the key puzzle (the 24 words) is solved',
+      line:
+        'Now tattoo the 24 words on your arse. I did. Restoring needs a mirror and a brave friend.',
+      reaction: { by: 'LGTM', text: 'Backup verified. Visually. Requesting a memory wipe.' },
+      note: 'fires when the key puzzle (the 24 words) is solved; the joke is on FLX600 himself',
     },
     {
       id: 'l-custody',
@@ -335,7 +366,7 @@ export const FLX = {
       angle: 'tyrol',
       when: 'later',
       moment: 'w2-names',
-      line: 'Half my villages got a second name in 1916 from one guy with a dictionary and a grudge.',
+      line: 'Half my villages got a second name in 1916 from one guy with a dictionary.',
       reaction: { by: 'Shadrach', text: 'I have the 1916 edition. Do not get him started.' },
     },
     {
@@ -344,6 +375,7 @@ export const FLX = {
       when: 'later',
       moment: 'w3-ask',
       line: 'Napplets ask permission first. My bank app never asked before it sold my arse to advertisers.',
+      // needs Gigi's release
       reaction: { by: 'Gigi', text: 'Who let the ad break in?' },
       needsRelease: 'gigi',
     },
@@ -353,6 +385,7 @@ export const FLX = {
       when: 'later',
       moment: 'w5-fips',
       line: "Fuck IPs. Also fuck MAC addresses, DNS and whoever named it 'the cloud'. Sorry, go on.",
+      // needs Gigi's release
       reaction: { by: 'Gigi', text: 'That was the abstract. Thank you, FLX. Sit.' },
       needsRelease: 'gigi',
     },
@@ -378,7 +411,7 @@ export const FLX = {
       when: 'later',
       moment: 'walk-flipflops',
       line: 'Flip-flops on an 1,800 m ridge. Bold. At home mountain rescue invoices you for that shit.',
-      reaction: { by: 'Pablo', text: 'He says it like a man who has sent that invoice.' },
+      reaction: { by: FLX_PLAYER, text: '(looks down. Flip-flops. Says nothing.)' },
     },
     {
       id: 's-seam',
@@ -391,13 +424,13 @@ export const FLX = {
   ] satisfies readonly FlxQuipDef[],
   /**
    * Fallback answers when the named reactor is not there. 'near' is said by whoever stands
-   * closest; the others need their speaker present.
+   * closest, but never by a figure of FLX_NEAR_SKIP (Gigi, Pablo: they say only marked or
+   * released lines); the others need their speaker present.
    */
   reactions: [
     { id: 'no', by: 'near', text: 'FLX, no.' },
     { id: 'stare', by: 'BitBlitBoi', text: '(stares in silence.)' },
     { id: 'plate', by: 'Franchovy', text: "(takes FLX's plate away.)" },
-    { id: 'deny', by: 'Gigi', text: "I don't know him. He followed me from the airport." },
     { id: 'logged', by: 'LGTM', text: 'Logged as feature request.' },
   ],
   mute: {
@@ -407,6 +440,15 @@ export const FLX = {
     back: 'I was muted for {minutes} minutes. I wrote 40 new ones.',
     plate: "Plate's gone. Morale's gone. See you tomorrow.",
   },
+  /**
+   * His DJ lines on WEB5 FM; audio/radio.data.ts puts them in turn with the cohort's. While he
+   * is muted the radio skips them and the next speaker in turn names the track.
+   */
+  radio: [
+    { text: 'The bank billed us for this dedication. Next: {title} by {artist}.' },
+    { text: 'No ads, grey gentlemen. Sats only. Next: {title} by {artist}.' },
+    { text: 'For all who bought a token on a boat. Next: {title} by {artist}.' },
+  ] satisfies readonly FlxRadioLine[],
   /** Design guesses, seconds of game time unless named otherwise. */
   timing: {
     cooldownS: 90,
@@ -418,8 +460,7 @@ export const FLX = {
     quietStartS: 60,
     /** A world reactor counts as present within this distance of FLX600, metres. */
     presentM: 20,
-    /** Gigi's denial at most this often per session, the plate at most this often. */
-    denyPerSession: 1,
+    /** The plate gag at most this often per session. */
     platePerSession: 2,
   },
 } as const;

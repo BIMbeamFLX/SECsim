@@ -3,7 +3,7 @@ import type { Art2dKey } from '../art2d';
 import { centredArea, drawArea, paintedTexture } from '../world/painted';
 import { doorOffset, nearestWallSpot, type GroundPoint, type WallSpot } from '../objectives/logic';
 import type { Building } from '../world/format';
-import { INTERIORS } from './rooms';
+import { type Interior, INTERIORS } from './rooms';
 
 export interface InteriorEntrance {
   name: string;
@@ -29,6 +29,8 @@ const ADDRESSES: readonly Address[] = [
   { name: 'Avó’s house', footprint: 'w475532305', front: [1457, 1051],
     ids: ['avo-balcony', 'avo-kitchen'] },
   { name: 'Civil registry', footprint: 'w320885660', front: [552, 891], ids: ['registry'] },
+  // The shop house whose facade carries the FIAT LUX branch front (cityStory.ts, 'fiat-lux').
+  { name: 'FIAT LUX', footprint: 'w167023087', front: [574.6, 1104.35], ids: ['fiat-bank'] },
   { name: 'Lido courier hatch', footprint: 'w404317118', front: [-1665, 2356], ids: ['courier-hatch'] },
 ];
 const HOME = {name: 'Old Town flat', ids: ['old-town-flat', 'friday-bedroom', 'bare-flat']};
@@ -59,10 +61,17 @@ export function locateInteriorDoors(buildings: readonly Building[], flat: WallSp
   return doors;
 }
 
-export function availableEntrance(doors: readonly Door[], position: GroundPoint, completed: number) {
+/**
+ * The rooms behind the door at `position`: those of the weeks done and the current one; a room
+ * with a story step (Interior.step) only once `reached(step)` says the story got there.
+ */
+export function availableEntrance(doors: readonly Door[], position: GroundPoint, completed: number,
+  reached: (step: string) => boolean) {
   const door = doors.find(d => Math.hypot(d.at.x - position.x, d.at.z - position.z) < 1.65);
   if (!door) return null;
-  const ids = door.ids.filter(id => INTERIORS.some(r => r.id === id && r.week <= completed + 1));
+  const open = (room: Interior) =>
+    room.week <= completed + 1 && (room.step === undefined || reached(room.step));
+  const ids = door.ids.filter(id => INTERIORS.some(room => room.id === id && open(room)));
   return ids.length ? {name: door.name, ids} : null;
 }
 

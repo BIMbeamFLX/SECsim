@@ -3,6 +3,7 @@ import { createMissionProgress, VENUES } from '../src/missions/progress';
 import { STORY } from '../src/objectives/data';
 import { createQuestStore } from '../src/quests';
 import { COUNTER_KEY } from '../src/quests/saves.data';
+import { W1_CHAIN, W1_KEY } from '../src/week1/flags';
 import {
   bankShot,
   CARD_HAND,
@@ -14,8 +15,11 @@ import {
 
 describe('weekly missions', () => {
   it('offers six venues, unlocks weeks in order, and resumes after reloading', () => {
-    // A save in free time: the story is told, the Demo Day of week 1 is the current step.
-    const values = new Map<string, string>([[STORY.storageKey, 'free-time']]);
+    // A save of this build at Friday's show: the Demo Day of week 1 is the current step.
+    const values = new Map<string, string>([
+      [W1_KEY, JSON.stringify({ v: 1, chain: W1_CHAIN, flags: [] })],
+      [STORY.storageKey, 'demo-w1'],
+    ]);
     const storage = {
       getItem: (k: string) => values.get(k) ?? null,
       setItem: (k: string, v: string) => {
@@ -43,8 +47,10 @@ describe('weekly missions', () => {
     progress.finish(0);
     expect(progress.tracked).toBeNull();
     expect(progress.done).toBe(0);
-    // Week 1 ends with the show of the lock-in, a step of the quest log.
-    expect(store.finish('demo-w1', 'played')).toBe(true);
+    // Week 1 ends with Friday night's end card, the last step of the story.
+    for (let at = store.cursor(); at?.quest.week === 1; at = store.cursor()) {
+      expect(store.finish(at.step, 'played')).toBe(true);
+    }
     expect(progress.done).toBe(1);
     for (let i = 1; i < 6; i++) {
       expect(progress.hasReplacementPhone).toBe(i >= 4);

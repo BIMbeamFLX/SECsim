@@ -27,6 +27,7 @@ import {
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { fitNapfather } from '../npc/napfather';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { h } from './dom';
 
@@ -286,6 +287,7 @@ export function createViewer(container: HTMLElement): Viewer {
         throw abortError();
       }
       model = gltf.scene;
+      if (url.endsWith('#napfather')) fitNapfather(model);
       // Skinned bounds are those of the bind pose; never cull the animated figure.
       model.traverse((child) => {
         if ((child as Mesh).isMesh) child.frustumCulled = false;

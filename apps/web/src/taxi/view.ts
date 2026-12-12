@@ -45,12 +45,18 @@ function element<K extends keyof HTMLElementTagNameMap>(
 }
 
 /** Create the taxi's panels inside the HUD container; nothing shows until asked. */
-export function createTaxiView(container: HTMLElement): TaxiView {
+export function createTaxiView(container: HTMLElement, dayCut = false): TaxiView {
   const black = element('div', 'taxi-black', container);
   const picker = element('div', 'hud-panel taxi-picker', container);
   picker.hidden = true;
   const caption = element('div', 'hud-panel taxi-caption', container);
   caption.hidden = true;
+  if (dayCut) {
+    black.classList.add('day-cut-black');
+    caption.classList.add('day-cut');
+  }
+  let shownTitle: string | null = null;
+  let shownSub: string | undefined;
   // The picker keeps its plain head while the picture loads and for good when it fails.
   let ride: string | null = null;
   void withArt2d(TAXI_RIDE_ART, (url) => {
@@ -91,6 +97,10 @@ export function createTaxiView(container: HTMLElement): TaxiView {
       black.style.opacity = String(Math.min(Math.max(value, 0), 1));
     },
     setCaption(title, sub): void {
+      // Day cuts share this view. Keep the nodes alive while the same shot is on screen.
+      if (title === shownTitle && sub === shownSub) return;
+      shownTitle = title;
+      shownSub = sub;
       caption.hidden = title === null;
       caption.replaceChildren();
       if (title === null) return;

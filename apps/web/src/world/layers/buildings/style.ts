@@ -28,6 +28,9 @@ export const Surface = {
   Spire: 9,
   /** Dressed basalt: balcony slabs, cornices, merlons. */
   Stone: 10,
+  /** The Mercado's upper glazing and ground-floor fruit displays. */
+  MarketGlass: 11,
+  MarketStall: 12,
 } as const;
 
 /** Facade layout of a wall. */

@@ -1,4 +1,6 @@
 import { createPhoneMap } from './phone-map';
+import { createMessages } from './messages';
+import type { createInbox } from '../week1/inbox';
 import type { InteriorEntrance } from '../interiors/doors';
 import type { MissionProgress } from '../missions/progress';
 import './hud.css';
@@ -11,6 +13,7 @@ import {
   keyHints,
   parseHints,
   reshowHints,
+  type RideKind,
   toggleHints,
   UI_KEYS,
 } from './controls';
@@ -43,7 +46,7 @@ export interface HudState {
   seaLevel: number;
   /** Speed of the ridden vehicle, km/h; null or absent on foot. */
   vehicleKmh?: number | null;
-  /** Hint shown at the bottom centre, e.g. "E: ride scooter". */
+  /** Interaction hint above the goal on the lower right, e.g. "E: ride scooter". */
   prompt?: string | null;
   /**
    * Active objective; replaces the nearest place in the goal chip. x, z: where it is. With a
@@ -65,6 +68,8 @@ export interface HudState {
   heading?: GroundPoint | null;
   /** False while First Light waits for its week: no Tab key hint. Default true. */
   antennas?: boolean;
+  /** What the player rides; the kick has no boost and no trailer. Default 'scooter'. */
+  vehicleKind?: RideKind;
 }
 
 /** Heads-up display: goal chip, key hints, prompts, the map attribution and the menu. */
@@ -91,6 +96,8 @@ export interface Hud {
 export interface HudOptions {
   /** The weeks over the game's one quest log; there is no second instance. */
   missionProgress: MissionProgress;
+  inbox?: ReturnType<typeof createInbox>;
+  messagesBlocked?: () => boolean;
   onOuting?: MenuOptions['onOuting'];
   /** Called on the clock key (N): move the time of day on by one hour. */
   onSkipHour?: () => void;
@@ -258,7 +265,7 @@ export function createHud(
   slot('top', 'top');
   const bottom = slot('bottom', 'bottom');
 
-  const goal = el('div', 'hud-panel hud-goal', topLeft);
+  const goal = el('div', 'hud-panel hud-goal', bottom);
   const compass = el('div', 'hud-compass', goal);
   // The needle points up; the chip turns it towards the goal.
   const needle = icon('goal');
@@ -290,15 +297,27 @@ export function createHud(
   menuButton.title = `SicherPhone (${UI_KEYS.menuLabel})`;
   menuButton.setAttribute('aria-label', 'Open phone');
   menuButton.append(icon(MENU_BUTTON_ICON, { size: 'l' }));
+  const unread = el('span', 'hud-unread', menuButton);
+  const preview = el('button', 'hud-panel hud-message', container);
+  preview.type = 'button';
+  preview.setAttribute('aria-live', 'polite');
+  unread.hidden = preview.hidden = true;
+  const sender = el('strong', '', preview);
+  const excerpt = el('span', '', preview);
+  const inbox = options.inbox;
+  const messages = inbox && createMessages(inbox);
+  let previewUntil = 0;
   const hints = el('div', 'hud-panel hud-hints', topRight);
 
   const prompt = el('div', 'hud-panel hud-prompt', bottom);
   prompt.hidden = true;
 
-  const attribution = el('button', 'hud-attrib', container);
+  const attribution = el('button', 'hud-panel hud-attrib', topRight);
   attribution.type = 'button';
-  attribution.textContent = OSM_CREDIT;
+  topRight.insertBefore(attribution, hints);
+  attribution.textContent = 'ⓘ';
   attribution.title = 'Credits and data sources';
+  attribution.setAttribute('aria-label', attribution.title);
 
   let statsShown = options.stats ?? readStored(STATS_KEY) === '1';
   stats.hidden = !statsShown;
@@ -306,6 +325,8 @@ export function createHud(
   let mapPosition = { x: 0, z: 0 };
   const menu = createMenu(container, {
     progress: options.missionProgress,
+    messages,
+    onToggle: () => { preview.hidden = true; },
     onOuting: options.onOuting,
     hasVenue: nr => data.locations.some(place => place.nr === nr),
     map: createPhoneMap(data, () => mapPosition),
@@ -324,6 +345,32 @@ export function createHud(
       },
     },
   });
+  function canRead(): boolean {
+    return !!inbox && !menu.state.open && !blocked() && !options.messagesBlocked?.();
+  }
+  function readMessages(): void {
+    if (canRead()) menu.dispatch({ type: 'show', tab: 'messages' });
+  }
+  preview.addEventListener('click', readMessages);
+  function updateMail(now: number): void {
+    if (!inbox) return;
+    const count = inbox.unread();
+    unread.hidden = !count;
+    updateText(unread, String(count));
+    const incoming = inbox.preview();
+    if (!incoming || !canRead() || now < quietUntil) {
+      preview.hidden = true;
+      previewUntil = 0;
+      return;
+    }
+    if (!previewUntil || excerpt.textContent !== incoming.text) {
+      sender.textContent = incoming.from + '   ·   J to read';
+      excerpt.textContent = incoming.text;
+      previewUntil = now + 4700;
+    }
+    preview.hidden = now >= previewUntil;
+    if (preview.hidden) inbox.dismiss();
+  }
   menuButton.addEventListener('click', () => {
     if (!blocked()) menu.dispatch({ type: 'toggle' });
     menuButton.blur();
@@ -337,12 +384,14 @@ export function createHud(
   let shownPrompt = '';
   let shownRiding: boolean | null = null;
   let shownAntennas: boolean | null = null;
+  let shownKind: RideKind | null = null;
   let quietUntil = 0;
   let clock: HintClock = { mode: 'auto', untilMs: performance.now() + HINTS_SHOW_S * 1000 };
 
-  function drawHints(riding: boolean, antennas: boolean): void {
+  function drawHints(riding: boolean, antennas: boolean, kind: RideKind): void {
+    shownKind = kind;
     hints.replaceChildren(
-      ...keyHints(riding, antennas).map((hint) => {
+      ...keyHints(riding, antennas, kind).map((hint) => {
         const item = el('span', 'hud-hint');
         item.append(...keyCaps(hint.keys), hint.label);
         return item;
@@ -366,6 +415,9 @@ export function createHud(
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === UI_KEYS.menu) {
       if (menu.state.open || !blocked()) menu.dispatch({ type: 'toggle' });
+    } else if (event.code === UI_KEYS.messages) {
+      if (menu.state.open && menu.state.tab === 'messages') menu.dispatch({ type: 'close' });
+      else readMessages();
     } else if (event.code === UI_KEYS.map) {
       if (!menu.state.open && blocked()) return;
       event.preventDefault();
@@ -393,22 +445,26 @@ export function createHud(
       const now = performance.now();
       if (now - lastUpdate < UPDATE_INTERVAL_MS) return;
       lastUpdate = now;
+      updateMail(now);
 
       const riding = typeof state.vehicleKmh === 'number';
       // The hints start their time when the HUD first shows (after the intro), and get a
       // second showing whenever the way of moving changes.
       if (container.style.visibility === 'hidden') clock = reshowHints(clock, now, HINTS_SHOW_S);
       const antennas = state.antennas ?? true;
+      const kind = state.vehicleKind ?? 'scooter';
       if (riding !== shownRiding) {
         if (shownRiding !== null) clock = reshowHints(clock, now);
         shownRiding = riding;
         shownAntennas = antennas;
-        drawHints(riding, antennas);
+        drawHints(riding, antennas, kind);
       } else if (antennas !== shownAntennas) {
         // First Light opened: the Tab hint joins the line, shown once more.
         clock = reshowHints(clock, now);
         shownAntennas = antennas;
-        drawHints(riding, antennas);
+        drawHints(riding, antennas, kind);
+      } else if (kind !== shownKind) {
+        drawHints(riding, antennas, kind);
       }
       if (quietUntil > 0 && now >= quietUntil) {
         // The quiet after a handover is over: the first moment the keys matter.

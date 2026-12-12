@@ -7,9 +7,11 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:beta": "vite build --mode beta",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:quick": "vitest run --maxWorkers=4 gigi-release.test release-scan.test pablo-release.test kickoff.test gigi-voice.test deck2ts.test endcard.test",
     "fixture": "node scripts/make-fixture.mjs",
     "cde": "vite --config vite.cde.config.ts",
     "cde:build": "vite build --config vite.cde.config.ts",
@@ -20,6 +22,8 @@
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@noble/curves": "2.5.0",
+    "@scure/base": "2.5.1",
     "@types/node": "^24.19.2",
     "@types/three": "^0.187.0",
     "typescript": "^7.0.2",

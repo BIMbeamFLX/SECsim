@@ -11,6 +11,7 @@ import {
   Vector3,
 } from 'three';
 import { CONFIG, type Quality } from '../../config';
+import { dressStreetFronts } from './buildings/streets';
 import {
   drawingHeightPx,
   pixelsPerMetreAt1m,
@@ -314,6 +315,7 @@ function plannedTown(ctx: WorldContext): PlannedTown {
     if (plan) plans.push(plan);
   }
   linkNeighbours(plans);
+  dressStreetFronts(plans, ctx.data.roads);
   const chunks = groupByChunk(plans, (plan) => plan, CONFIG.world.chunkSizeM);
   const buckets = chunks.map((bucket) => {
     const far = buildBuildingMesh(bucket.items, 2, ctx.heightAt);

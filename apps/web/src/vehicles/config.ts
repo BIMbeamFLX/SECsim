@@ -104,7 +104,7 @@ export const SCOOTER = {
     /** Height of the hip joint of a rigged figure above the seat surface, metres. */
     hipAboveSeatM: 0.2,
     /** Offset of a rigged figure behind the seat point, metres, and its forward lean, radians. */
-    seatBackM: 0.2,
+    seatBackM: 0.1,
     seatLeanRad: 0.2,
     /** Vertical scale of the placeholder figure while seated. */
     seatedScaleY: 0.5,
@@ -187,7 +187,8 @@ export const TRAILER_KEY_LABEL = 'G';
 /**
  * Light rideables for the old town (CLAUDE.md: skateboard or kick scooter, good in a group):
  * faster than sprinting, slower than the scooter. Models in assets/models/monte-mercado/;
- * the props layer parks one of each at the cowork and the flat. Riding them is not wired yet.
+ * the props layer parks one of each at the cowork and the flat. The kick rides as KICK (the
+ * Monday Walk's rental); the skateboard is not wired yet.
  */
 export const RIDEABLES = {
   kickScooter: {
@@ -206,3 +207,68 @@ export const RIDEABLES = {
     deckM: 0.13,
   },
 } as const;
+
+/** A config with its literal numbers widened, so a second kind can hold other values. */
+type Widen<T> = T extends number
+  ? number
+  : T extends string
+    ? string
+    : T extends readonly (infer U)[]
+      ? readonly Widen<U>[]
+      : { readonly [K in keyof T]: Widen<T[K]> };
+
+/** What the dynamics and a scooter body read of a kind: SCOOTER or KICK. */
+export type VehicleTuning = Widen<
+  Pick<typeof SCOOTER, 'wheelbaseM' | 'groundClearanceM' | 'drive' | 'collision' | 'park'>
+>;
+
+/** How a figure stands on a kick: the deck, the feet along it and the lean into the bar. */
+export interface KickStance {
+  /** Height of the deck above the ground, metres. */
+  readonly deckM: number;
+  /** The front foot ahead of the deck's middle, the rear foot behind it, metres. */
+  readonly footFrontM: number;
+  readonly footRearM: number;
+  /** The feet this far apart sideways, metres. */
+  readonly footSideM: number;
+  /** Lean forward into the bar, radians. */
+  readonly leanRad: number;
+  /** The figure sways into a turn by this much of the kick's lean. */
+  readonly leanShare: number;
+}
+
+/**
+ * The rental kick e-scooter of the Monday Walk (TECH-WALK section 3): RIDEABLES.kickScooter's
+ * 10 m/s and accelerations, no boost, and the same top speed up the Passeio's 20 % ramps (the
+ * motor holds it: no slope pull) and on footways. 100 s for the 997 m route.
+ */
+export const KICK = {
+  wheelbaseM: 0.78,
+  groundClearanceM: 0.02,
+  drive: {
+    ...SCOOTER.drive,
+    maxSpeedMps: RIDEABLES.kickScooter.maxSpeedMps,
+    boostSpeedMps: RIDEABLES.kickScooter.maxSpeedMps,
+    reverseSpeedMps: 1.5,
+    accelMps2: RIDEABLES.kickScooter.accelMps2,
+    boostAccelFactor: 1,
+    brakeMps2: RIDEABLES.kickScooter.brakeMps2,
+    slopeGain: 0,
+    offRoadSpeedFactor: 1,
+    offRoadRollFactor: 1,
+    steerMaxRad: 0.7,
+    leanGain: 0.5,
+    leanMaxRad: 0.35,
+  },
+  collision: { ...SCOOTER.collision, radiusM: 0.3, noseM: 0.55 },
+  park: { ...SCOOTER.park, leanRad: -0.06, steerRad: -0.25 },
+  stance: {
+    deckM: RIDEABLES.kickScooter.deckM,
+    footFrontM: 0.1,
+    footRearM: -0.16,
+    // Keep the staggered soles inside the 15 cm deck.
+    footSideM: 0.022,
+    leanRad: 0.1,
+    leanShare: 0.6,
+  },
+} as const satisfies VehicleTuning & { stance: KickStance };

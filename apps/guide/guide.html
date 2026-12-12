@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080b0a">
+<meta name="description" content="An interactive pocket manual for your first contribution to SECsim. Pick a class, play a scene and bring one small change home.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>SECsim • Adventure Guide</title>
+<link rel="icon" href="data:,">
+<style>/*INK*/</style>
+</head>
+<body>
+<header class="strip">
+ <b><span class="flag" aria-hidden="true"></span> SECsim <i>//</i> GAME MANUAL</b>
+ <span class="issue">FUNCHAL, PT &nbsp; / &nbsp; VOL. 01</span>
+ <button type="button" id="motion" aria-pressed="true">Motion on</button>
+ <a href="https://github.com/labsBIMbeam/SECsim" target="_blank" rel="noreferrer">Source ↗</a>
+</header>
+<main>
+ <nav aria-label="Guide chapters">
+  <a href="#intro">01 <span>Story</span></a><a href="#crew">02 <span>Cast</span></a>
+  <a href="#pad">03 <span>Controls</span></a><a href="#start">04 <span>Class</span></a>
+  <a href="#pack">05 <span>Loadout</span></a><a href="#quest">06 <span>Quest</span></a>
+  <a href="#test">07 <span>Playtest</span></a><a href="#ship">08 <span>Ship</span></a>
+ </nav>
+ <article><div class="spine" aria-hidden="true"></div>
+  <section class="cover">
+   <div class="edition"><span>Player &amp; builder edition</span><span>WEEK 01</span></div>
+   <h1>SEC<span>sim</span></h1>
+   <div class="ribbon">Adventure Guide</div>
+   <div class="scene">
+    <img id="view" hidden src="@@harbour@@" alt="An orange scooter at the harbour in Funchal">
+    <button id="rabbit" type="button" aria-label="Follow the white rabbit and reclaim 21 seconds">
+     <canvas id="signal" width="480" height="340" aria-hidden="true"></canvas>
+     <span class="target" aria-hidden="true">+</span>
+     <span class="clock" id="timer">00:21</span>
+     <span id="chase">Follow the rabbit ↗</span>
+    </button>
+    <div class="place"><button id="feed" type="button">Game feed ↗</button>
+     <span id="location">Funchal · Marina</span></div>
+   </div>
+   <p class="motto">The game is what <br>your agent makes of it<span>_</span></p>
+   <div class="footer"><span id="transmission" role="status">384 &nbsp; / &nbsp; Time-Savings Bank</span><span class="barcode"></span></div>
+  </section>
+  <section class="leaf">
+   <div class="folio"><span id="pageNo">Page 01 / 08</span><span id="player">New game</span></div>
+   <div id="story" tabindex="-1" aria-live="polite"></div>
+   <noscript>Enable JavaScript to play through the guide. The plain-text version is in CONTRIBUTING.md.</noscript>
+   <footer><button id="back" type="button">← Back</button><button id="next" type="button">Open kit →</button></footer>
+  </section>
+ </article>
+ <div class="under"><span id="tips">Use ← → to turn pages</span><details><summary>About this edition</summary>
+ <p>This is a contributor guide for SECsim. Progress stays in this browser. Only the links you choose leave this page. The private game build and editor are separate.</p>
+ <p>Original procedural rabbit and screenshots from the game. Map data © <a href="https://www.openstreetmap.org/copyright" rel="noreferrer">OpenStreetMap contributors</a> (ODbL). Elevation from Terrain Tiles on AWS, USGS and other sources. Game code under MIT. Art and music have separate terms.</p>
+ <button type="button" id="reset">Reset guide progress</button></details></div>
+</main>
+<script>/*SIGNAL*/</script>
+<script>/*BOOKLET*/</script>
+<script>/*QUEST*/</script>
+</body>
+</html>

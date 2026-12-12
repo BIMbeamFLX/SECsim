@@ -47,7 +47,7 @@ import { createTrailerModel, TRAILER_NODES, type TrailerModel } from '../assets/
 import type { Anchor, CinematicContext, CinematicScene } from '../engine/types';
 import { dressExtra } from '../extras';
 import { lineText } from '../script/text';
-import { whenApproachSettled } from './approach';
+import { ensureArrivalIsland, whenApproachSettled } from './approach';
 import { arrivalIsland } from './approach/island';
 import { COAST, createCoastRoad } from './arrival/coastroad';
 import {
@@ -595,7 +595,7 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
   /** The bus and its cruise group: they get in one by one, then the bus pulls away. */
   function updateBus(t: number, dt: number): void {
     const dx = busOffsetX(t);
-    bus.position.set(MARK.bus.x + dx, 0, MARK.bus.z);
+    bus.position.set(MARK.bus.x + dx, FORECOURT.roadY, MARK.bus.z);
     bus.visible = t >= 5 && t < BEAT.busGone;
     TOURISTS.forEach((spot, i) => {
       const figure = tourists[i];
@@ -668,8 +668,10 @@ export function createArrivalScene(options: ArrivalSceneOptions = {}): ArrivalSc
     bowler.visible = t < 5;
     if (suitcase.object.parent !== forecourtAnchor) forecourtAnchor.add(suitcase.object);
     if (t < 5) {
-      const total = 2 * 6.4 + 2 * Math.PI * 1.15;
-      const u = (6.4 + 1.15 * Math.PI + 1.5 + t * 0.55) / total;
+      const total = forecourt.beltLengthM;
+      const travelled = t * FORECOURT.beltMps;
+      forecourt.moveBelt(travelled);
+      const u = 0.5 + (1.5 + travelled) / total;
       const point = forecourt.beltPoint(u);
       suitcase.object.position.set(point.x, point.y, point.z);
       suitcase.object.rotation.set(0, point.heading + Math.PI / 2, 0);
@@ -892,6 +894,8 @@ export function createScene(): CinematicScene {
     },
     update(timeS: number, dt: number): void {
       if (!act || !context) return;
+      // Only switch when filming. This scene also loads during the real-island flyover.
+      ensureArrivalIsland();
       // Act time from the shot on the timeline (one table, arrival/script.ts). The clips run on
       // the frame time, slowed with the act, so a held act still breathes.
       const { shot, localS } = context.locate(timeS);

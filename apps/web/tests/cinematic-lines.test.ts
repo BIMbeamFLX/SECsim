@@ -122,8 +122,22 @@ describe('intro lines (script/lines.ts)', () => {
     expect(lineText('office.s02.poster')).toBe('Saved time is double time!');
     expect(lineCredit('office.s02.poster')).toBe('Michael Ende, Momo (1973) · own translation');
     expect(lineYields('office.s02.poster.fine')).toBe(true);
-    expect(lineText('zine.z1.stamp')).toBe(line('zine.z1.stamp').text);
-    expect(lineCredit('zine.z1.stamp')).toBeNull();
+    // The manifesto is filled: the stamp and page Z2 quote it verbatim, with its author.
+    const hughes = "Eric Hughes, A Cypherpunk's Manifesto (1993)";
+    expect(lineText('zine.z1.stamp')).toBe('Cypherpunks write code.');
+    expect(lineCredit('zine.z1.stamp')).toBe(hughes);
+    expect(lineText('zine.z2.text')).toBe('Privacy is not secrecy.');
+    expect(lineCredit('zine.z2.text')).toBe(hughes);
+    // Q2 is open (Felix decides): the first card shows our riddle, "inspired by" Ende.
+    expect(isFilled('quote.momo.q2')).toBe(false);
+    expect(lineText('card.c00.riddle.1')).toBe('Everyone has some.');
+    expect(lineCredit('card.c00.riddle.1')).toBeNull();
+    for (const key of ['card.c00.riddle.2', 'card.c00.riddle.3', 'card.c00.credit']) {
+      expect(lineYields(key), key).toBe(false);
+    }
+    expect(lineText('card.c00.credit')).toBe('inspired by Michael Ende, Momo (1973)');
+    // Our own riddle never names Ende as its author, even as a fallback.
+    expect(line('card.c00.credit').text).not.toMatch(/^after /i);
     expect(quoteText('quote.momo.q1')).toBe('For time is life. And life dwells in the heart.');
     expect(quoteCredit('quote.momo.q1')).toBe('Michael Ende, Momo (1973) · own translation');
   });
@@ -147,7 +161,15 @@ describe('quote slots (script/quotes.ts)', () => {
       expect(quote).not.toBeNull();
       if (!quote) continue;
       expect(sentenceCount(quote.en), slot.id).toBeLessThanOrEqual(2);
-      expect(sentenceCount(quote.original), slot.id).toBeLessThanOrEqual(2);
+      if (quote.ownTranslation) {
+        expect(quote.credit, slot.id).toContain('own translation');
+        expect(quote.originalLanguage, slot.id).toBe('de');
+        expect(quote.originalSha256, slot.id).toMatch(/^[0-9a-f]{64}$/);
+        expect(quote.originalSentences, slot.id).toBe(sentenceCount(quote.en));
+      } else {
+        expect(quote.originalLanguage, slot.id).toBe('en');
+        expect(quote.original, slot.id).toBe(quote.en);
+      }
       for (const field of [
         quote.author,
         quote.work,
@@ -162,7 +184,6 @@ describe('quote slots (script/quotes.ts)', () => {
       }
       expect(quote.checkedOn, slot.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(quote.sourceUrl, slot.id).toMatch(/^https:\/\//);
-      if (quote.ownTranslation) expect(quote.credit, slot.id).toContain('own translation');
     }
   });
 
@@ -264,11 +285,11 @@ describe('the intro script against the shot list', () => {
     }
   });
 
-  it('keeps chapter 1 at its planned 107.7 s with the shipped texts', () => {
+  it('keeps chapter 1 at its planned 121.7 s with the shipped texts (c00 is 21 s)', () => {
     const chapter1 = timeline.shots.filter((item) => item.chapter === 1);
     const total = chapter1.reduce((sum, item) => sum + item.durationS, 0);
-    expect(total).toBeCloseTo(107.7, 1);
-    expect(formatTime(chapter1.find((item) => item.id === 'mg1')?.startS ?? 0)).toBe('0:46');
+    expect(total).toBeCloseTo(121.7, 1);
+    expect(formatTime(chapter1.find((item) => item.id === 'mg1')?.startS ?? 0)).toBe('1:00');
   });
 
   it('lists every line of chapter 1 in a shot of chapter 1', () => {

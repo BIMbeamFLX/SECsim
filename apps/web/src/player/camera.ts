@@ -324,6 +324,13 @@ export function createCameraRig(
     target.lerp(guideLook, w);
   }
 
+  /** Lift the camera to clearanceM above the ground or the sea beneath it. */
+  function keepAboveGround(): void {
+    const { x, z } = camera.position;
+    const floor = Math.max(heightAt(grid, x, z), grid.seaLevel) + cfg.clearanceM;
+    if (camera.position.y < floor) camera.position.y = floor;
+  }
+
   function setFov(degrees: number): void {
     const fov = MathUtils.clamp(degrees, CONFIG.photo.fovMinDeg, CONFIG.photo.fovMaxDeg);
     if (camera.fov === fov) return;
@@ -398,12 +405,11 @@ export function createCameraRig(
       }
 
       camera.position.copy(target).addScaledVector(offset, currentDistance);
-      const floor = Math.max(
-        heightAt(grid, camera.position.x, camera.position.z),
-        grid.seaLevel,
-      );
-      if (camera.position.y < floor + cfg.clearanceM) camera.position.y = floor + cfg.clearanceM;
+      keepAboveGround();
       blendGuide(dt, feet);
+      // A story shot's eye stands where the orbit does not go, e.g. by the hill around a staged
+      // set (world/stage): it keeps the same floor.
+      keepAboveGround();
       camera.lookAt(target);
     },
     forward(): { x: number; z: number } {

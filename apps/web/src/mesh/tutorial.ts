@@ -130,9 +130,10 @@ export function reduceTutor(state: TutorState, event: TutorEvent): TutorState {
       return lookS >= TUTOR_LOOK_S ? to(next, 'plant') : { ...next, lookS };
     }
     case 'plant':
-      // Hands empty without a plant (dropped it on the scooter, say): back to the crate.
-      if (!facts.carrying && !facts.aiming && state.note === null && next.stepS > 0.5) return to(next, 'take');
-      return next;
+      // Q let go without a plant: hands empty (dropped it on the scooter, say) go back to the
+      // crate; an antenna in hand (picked up after a dark plant) goes back to the roof.
+      if (facts.aiming || state.note !== null || next.stepS <= 0.5) return next;
+      return to(next, facts.carrying ? 'roof' : 'take');
     case 'onair':
     case 'goal': {
       const read = TUTOR_READ_S[state.step] ?? 0;

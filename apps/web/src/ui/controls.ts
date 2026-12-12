@@ -1,5 +1,5 @@
 /** Every key of the game in one place: the short hints on screen and the full list in the menu. */
-import { RADIO } from '../audio/theme.data';
+import { RADIO } from '../audio/radio.data';
 import { TRAILER_KEY_LABEL } from '../vehicles/config';
 import { HOWTO, HOWTO_IDS, type HowtoId } from './howto.data';
 import type { IconName } from './icons';
@@ -22,6 +22,7 @@ export interface ControlGroup {
 export const UI_KEYS = {
   menu: 'Escape',
   map: 'KeyM',
+  messages: 'KeyJ',
   menuLabel: 'Esc',
   credits: 'KeyC',
   creditsLabel: 'C',
@@ -31,16 +32,20 @@ export const UI_KEYS = {
   skipHourLabel: 'N',
 } as const;
 
+/** What the player rides: the scooter, or the Walk's rental kick (no boost, no hitch). */
+export type RideKind = 'scooter' | 'kick';
+
 /**
  * The few keys worth showing while playing: how to move right now, and where the rest is.
  * `antennas` is false while First Light waits for its week (quests/gates.ts).
  */
-export function keyHints(riding: boolean, antennas = true): KeyHint[] {
+export function keyHints(riding: boolean, antennas = true, kind: RideKind = 'scooter'): KeyHint[] {
+  const scooter = kind === 'scooter';
   const move: KeyHint[] = riding
     ? [
         { keys: ['W', 'A', 'S', 'D'], label: 'ride and steer' },
-        { keys: ['Shift'], label: 'boost' },
-        { keys: [TRAILER_KEY_LABEL], label: 'trailer' },
+        ...(scooter ? [{ keys: ['Shift'], label: 'boost' }] : []),
+        ...(scooter ? [{ keys: [TRAILER_KEY_LABEL], label: 'trailer' }] : []),
         { keys: [RADIO.keyLabel], label: 'radio' },
       ]
     : [
@@ -76,6 +81,7 @@ export function controlGroups(): ControlGroup[] {
         { keys: ['E'], label: 'Get off' },
         { keys: [TRAILER_KEY_LABEL], label: 'Hitch or drop the trailer' },
         { keys: [RADIO.keyLabel], label: `Radio ${RADIO.station} on or off` },
+        { keys: [RADIO.nextKeyLabel], label: `Next track on ${RADIO.station}` },
       ],
     },
     // mesh hook: the antenna keys of src/mesh, from the how-to data like every game below.
@@ -95,6 +101,7 @@ export function controlGroups(): ControlGroup[] {
       hints: [
         { keys: [UI_KEYS.menuLabel], label: 'Take out or put away the phone' },
         { keys: ['M'], label: 'Open or close the map in the world' },
+        { keys: ['J'], label: 'Read messages while exploring' },
         { keys: [UI_KEYS.hintsLabel], label: 'Show or hide the key hints' },
         { keys: [UI_KEYS.creditsLabel], label: 'Credits and data sources' },
         { keys: [UI_KEYS.skipHourLabel], label: 'Hyperfocus: skip one hour' },

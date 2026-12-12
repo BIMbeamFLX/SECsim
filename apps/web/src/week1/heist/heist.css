@@ -1,0 +1,98 @@
+/* The crate's dial panel (week1/heist/dial.ts); tokens from style.css (:root). */
+.heist-dial {
+  top: 50%;
+  left: 50%;
+  width: min(380px, calc(100vw - 32px));
+  padding: 14px 18px 12px;
+  border-top: 3px solid var(--ui-orange);
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  text-align: center;
+}
+
+.heist-dial[hidden] {
+  display: none;
+}
+
+.heist-dial-title {
+  margin: 0 0 6px;
+  font-family: var(--ui-font-display);
+  font-size: var(--ui-fs-l);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.heist-dial-how {
+  margin: 0 0 12px;
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+}
+
+.heist-dial-wheels {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+/* One wheel of the lock: a dot until its digit is set, then orange. */
+.heist-dial-wheel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 64px;
+  border: 1.5px solid var(--ui-line);
+  border-radius: var(--ui-radius-s);
+  background: var(--ui-raised);
+  color: var(--ui-dim);
+  font-family: var(--ui-font-display);
+  font-size: 40px;
+  font-weight: 700;
+}
+
+.heist-dial-wheel.is-set {
+  border-color: var(--ui-orange);
+  color: var(--ui-orange);
+}
+
+.heist-dial-note {
+  min-height: 1.35em;
+  margin: 10px 0 8px;
+}
+
+.heist-dial-keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  justify-content: center;
+  font-size: var(--ui-fs-xs);
+}
+
+/* The ticket machine's display in the FIAT LUX room (interiors/encounters.ts): the branch's
+   green lettering (cityStory.ts) on a dark screen. */
+.heist-bank-display {
+  display: block;
+  margin-top: 4px;
+  padding: 6px 10px;
+  border-radius: var(--ui-radius-s);
+  background: #141a17;
+  color: #afceab;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  letter-spacing: 0.06em;
+}
+
+/* The speaker's face above the subtitle box (week1/heist/badge.ts), ringed like a name plate. */
+.heist-badge {
+  align-self: center;
+  width: 64px;
+  height: 64px;
+  border: 2px solid var(--ui-ink);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ui-orange);
+  object-fit: cover;
+}
+
+.heist-badge[hidden] {
+  display: none;
+}

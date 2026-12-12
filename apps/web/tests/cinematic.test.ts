@@ -18,17 +18,26 @@ import {
   buildTimeline,
   chapterStarts,
   fadeAt,
+  FILM_MAX_DT_S,
+  filmStepS,
   formatTime,
   LETTERBOX_SLIDE_S,
   letterboxAt,
   locate,
+  MAX_DT_S,
+  SLOW_FRAME_S,
+  SLOW_RUN,
+  slowRun,
   nextChapterS,
   saturationAt,
   sceneIds,
+  TICK_PHASE_S,
+  tickDelayS,
+  tierPath,
   subtitleAt,
 } from '../src/cinematic/engine/timeline';
 import type { ShotSpec, TimedShot } from '../src/cinematic/engine/types';
-import { INTRO_HANDOVER, INTRO_SHOTS } from '../src/cinematic/shots';
+import { CARD_S, INTRO_HANDOVER, INTRO_SHOTS } from '../src/cinematic/shots';
 
 function shot(id: string, durationS: number, extra: Partial<ShotSpec> = {}): ShotSpec {
   return {
@@ -159,6 +168,144 @@ describe('timeline', () => {
 describe('intro shot list', () => {
   const timeline = buildTimeline(INTRO_SHOTS);
 
+  it('opens on the riddle clock for 21 s, its captions on the stretched beats', () => {
+    const card = timeline.shots[0];
+    expect(card.id).toBe('c00');
+    expect(CARD_S).toBe(21);
+    expect(card.durationS).toBe(CARD_S);
+    expect(timeline.shots[1].startS).toBe(CARD_S);
+    const at = (key: string): number | undefined =>
+      card.cues.find((cue) => cue.key === key)?.atS;
+    expect(at('card.c00.riddle.1')).toBeCloseTo(0.6, 9);
+    expect(at('card.c00.riddle.2')).toBeCloseTo(6.15, 9);
+    expect(at('card.c00.riddle.3')).toBeCloseTo(12.3, 9);
+    expect(card.needS).toBeLessThanOrEqual(CARD_S);
+    for (const cue of card.cues) expect(cue.untilS).toBe(CARD_S);
+    // The clock ticks on the audio clock, not as frame-fired sfx: 21 ticks in the card.
+    expect(card.ticking).toBe(true);
+    expect(card.sfx?.some(sound => sound.name === 'tick')).toBe(false);
+    expect(at('card.c00.bank')).toBeCloseTo(at('card.c00.riddle.3')!, 9);
+    expect(at('card.c00.stamp')).toBe(card.sfx?.find(sound => sound.name === 'stamp')?.at);
+    let ticks = 0;
+    for (let t = tickDelayS(0); t < CARD_S; t += 1) ticks += 1;
+    expect(ticks).toBe(CARD_S);
+  });
+
+  it('keeps the tick on the shot beat from any frame', () => {
+    expect(TICK_PHASE_S).toBe(0.5);
+    expect(tickDelayS(0)).toBeCloseTo(0.5, 9);
+    expect(tickDelayS(0.5)).toBe(0);
+    expect(tickDelayS(0.7)).toBeCloseTo(0.8, 9);
+    expect(tickDelayS(20.9)).toBeCloseTo(0.6, 9);
+    for (let s = 0; s < 30; s += 0.37) {
+      const d = tickDelayS(s);
+      expect(d).toBeGreaterThanOrEqual(0);
+      expect(d).toBeLessThan(1);
+      expect((s + d - TICK_PHASE_S) % 1).toBeCloseTo(0, 6);
+    }
+  });
+
+  it('runs the card on the wall clock through stalled frames, then caps the step again', () => {
+    // Frames as measured on a cold start: the world load stalls the main thread for 1 to 4 s.
+    const frames = [0.016, 1.466, 0.016, 3.9, 0.25, 0.016, 1.2];
+    const cardS = timeline.shots[0].durationS;
+    expect(timeline.shots[0].realTime).toBe(true);
+    let filmS = 0;
+    let wallS = 0;
+    for (let i = 0; filmS < cardS; i += 1) {
+      const raw = frames[i % frames.length];
+      const { shot } = locate(timeline, filmS);
+      filmS += filmStepS(raw, shot, filmS);
+      wallS += raw;
+    }
+    // The card ends on the wall clock within one frame, and the next shot starts at its start.
+    expect(filmS).toBeCloseTo(cardS, 9);
+    expect(wallS - cardS).toBeLessThan(1.5);
+    expect(wallS).toBeGreaterThanOrEqual(cardS);
+    const next = timeline.shots[1];
+    expect(next.realTime).toBeFalsy();
+    expect(filmStepS(1.466, next, next.startS)).toBe(FILM_MAX_DT_S);
+    // A slow frame up to the cap moves the film by its real time; a play shot keeps MAX_DT_S.
+    expect(filmStepS(0.2, next, next.startS + 1)).toBeCloseTo(0.2, 9);
+    const play = timeline.shots.find((item) => item.kind === 'play') as TimedShot;
+    expect(filmStepS(0.2, play, play.startS + 1)).toBe(MAX_DT_S);
+    // A long upload during the card consumes wall time without advancing past the cut.
+    expect(filmStepS(8.9, timeline.shots[0], 0.5)).toBeCloseTo(8.9, 9);
+    expect(filmStepS(30, timeline.shots[0], 0.5)).toBe(CARD_S - 0.5);
+    expect(filmStepS(0.2, timeline.shots[0], 20.98)).toBeCloseTo(0.02, 9);
+  });
+
+  it('leaves the riddle at 21 s even if the island is still loading', () => {
+    let officeReady = false;
+    const core = createCore(timeline, {
+      isReady: s => s.scene === 'card' || (s.scene === 'office' && officeReady),
+      worldReady: () => false,
+    });
+    core.start();
+    core.advance(CARD_S);
+    expect(core.shot.id).toBe('s01');
+    expect(core.phase).toBe('holding');
+    officeReady = true;
+    core.advance(1);
+    expect(core.phase).toBe('playing');
+    expect(core.timeS).toBe(CARD_S);
+    core.advance(0.1);
+    expect(core.timeS).toBeCloseTo(21.1);
+  });
+
+  it('takes the game tier only under the black cut into the bay', () => {
+    const tier = timeline.shots.filter((item) => item.gameTier);
+    expect(tier.map((item) => item.id)).toEqual(['s26']);
+    const before = timeline.shots[tier[0].index - 1];
+    expect(before.fadeOut?.color).toBe('black');
+    expect(fadeAt(timeline, tier[0].startS)).toEqual({ color: 'black', alpha: 1 });
+  });
+
+  it('rides through the tunnel while the game rebuilds, not on a black hold', () => {
+    const tier = timeline.shots.find((item) => item.gameTier) as TimedShot;
+    expect(tier.holdArt).toBe('tunnel');
+    expect(tier.hold).toBe('hold.tunnel');
+    expect(timeline.shots.filter((item) => item.holdArt).map((item) => item.id)).toEqual(['s26']);
+  });
+
+  it('warms the way from the tier cut to the handover, one view a film second', () => {
+    const views = tierPath(timeline);
+    const ids = [...new Set(views.map((view) => view.shot.id))];
+    expect(ids).toEqual(['s26', 's26b']);
+    for (const id of ids) {
+      const shot = timeline.shots.find((item) => item.id === id) as TimedShot;
+      const local = views.filter((view) => view.shot.id === id).map((view) => view.localS);
+      expect(local[0]).toBe(0);
+      expect(local.at(-1)).toBe(shot.durationS);
+      expect(local).toHaveLength(Math.ceil(shot.durationS) + 1);
+    }
+    expect(views.some((view) => view.shot.handover)).toBe(false);
+    expect(tierPath(buildTimeline([shot('a', 2, { stage: 'world' })]))).toEqual([]);
+  });
+
+  it('gets the game tier ready ahead in the arrival, before the cut that takes it', () => {
+    const ready = timeline.shots.filter((item) => item.prepareTier);
+    const tier = timeline.shots.find((item) => item.gameTier);
+    expect(ready.map((item) => item.id)).toEqual(['s20']);
+    expect(ready[0].chapter).toBe(7);
+    expect(ready[0].index).toBeLessThan(tier?.index ?? -1);
+  });
+
+  it('keeps only the opening card on the wall clock (the world loads behind it)', () => {
+    expect(timeline.shots.filter((item) => item.realTime).map((item) => item.id)).toEqual([
+      'c00',
+    ]);
+  });
+
+  it('drops the tier only after a run of slow world frames, not on one stall', () => {
+    let run = 0;
+    for (const raw of [0.016, 1.5, 0.016, 0.3, 0.016]) run = slowRun(run, raw);
+    expect(run).toBe(0);
+    for (let i = 0; i < SLOW_RUN; i += 1) run = slowRun(run, SLOW_FRAME_S * 1.5);
+    expect(run).toBe(SLOW_RUN);
+    expect(slowRun(run, SLOW_FRAME_S)).toBe(0);
+  });
+
   it('runs seven chapters in order, the first one the comic of floor 4', () => {
     const chapters = chapterStarts(timeline);
     expect(chapters.map((item) => item.chapter)).toEqual([1, 2, 3, 4, 5, 6, 7]);
@@ -181,9 +328,9 @@ describe('intro shot list', () => {
     const first = timeline.shots.find((item) => item.kind === 'play') as TimedShot;
     expect(first.id).toBe('mg1');
     expect(first.startS).toBeGreaterThanOrEqual(35);
-    // The bridge out of the office opens chapter 2; packing follows it.
-    expect(formatTime(timeline.shots.find((item) => item.id === 't10')?.startS ?? 0)).toBe('1:48');
-    expect(formatTime(timeline.shots.find((item) => item.id === 's10')?.startS ?? 0)).toBe('1:51');
+    // The bridge out of the office opens chapter 2 (after the 21 s riddle card); packing follows.
+    expect(formatTime(timeline.shots.find((item) => item.id === 't10')?.startS ?? 0)).toBe('2:02');
+    expect(formatTime(timeline.shots.find((item) => item.id === 's10')?.startS ?? 0)).toBe('2:05');
   });
 
   it('keeps act 1 grey with orange as its only colour and reaches full colour over Madeira', () => {

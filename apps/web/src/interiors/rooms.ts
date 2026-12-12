@@ -1,4 +1,4 @@
-/** Authored room dressing from ARRIVAL-V3 and DREHBUCH-DETAIL. Coordinates are local metres. */
+/** Room dressing for the arrival and story scenes. Coordinates are local metres. */
 export type Prop =
   | 'dinner' | 'bed' | 'capsules' | 'notice' | 'guest' | 'reader' | 'pingpong'
   | 'bulb' | 'cards' | 'till' | 'pool' | 'phone' | 'ridge' | 'radio' | 'basket'
@@ -15,6 +15,8 @@ export interface Station {
 export interface Interior {
   id: string;
   week: number;
+  /** A room of week 1 opens once the story has reached this step, its day (spec 2.6). */
+  step?: string;
   name: string;
   finish: 'tile' | 'timber' | 'basalt' | 'office';
   trim: number;
@@ -30,11 +32,21 @@ export const INTERIORS: readonly Interior[] = [
     stations: [station('fungi', 'Two mushrooms', 'Both grew beside the window after a coolant leak.'),
       station('sensor', 'Sensor dial', 'A wire from the window terminates here. Turn the dial and compare the two readings.')] },
   { id: 'dawn-courtyard', week: 1, name: 'Cowork courtyard · 06:00', finish: 'tile', trim: 0x808f92,
+    step: 'notices-0600',
     stations: [station('pingpong', '06:00 table', 'One paddle. One ball. The cat has the whole table.'),
-      station('signed-board', 'Captain’s notices', 'Two notices with the same captain’s name and picture.')] },
+      station('signed-board', 'Captain’s notices',
+        'Pinned up overnight. Same captain’s name, same picture. Same seal?')] },
+  // Thursday's number (spec 3.6); the ticket and its wait are in encounters.ts.
+  { id: 'fiat-bank', week: 1, name: 'FIAT LUX · Customer Patience Centre', finish: 'office',
+    trim: 0x5f6b63, step: 'bank-ticket',
+    stations: [station('tickets', 'Take a number',
+      'A red button and a display that has said 0001 all morning.'),
+      station('till', 'Counter', 'Closed for lunch. Since 1987.')] },
+  // The two messages name nobody: week 6 stays a secret (spec 0.6).
   { id: 'friday-bedroom', week: 1, name: 'Friday night · bedside messages', finish: 'tile', trim: 0x697d72,
+    step: 'bedside-notes',
     stations: [station('bed', 'Bedside lamp', 'Outside the dark window, only the surf.'),
-      station('messages', 'Read Rudi’s messages', 'Two identical messages carry Rudi’s name.')] },
+      station('messages', 'Read the messages', 'Two identical messages. One seal fits.')] },
   { id: 'tube-post', week: 2, name: 'The pneumatic post', finish: 'timber', trim: 0x717953,
     stations: [station('capsules', 'Capsule rack', 'Four tubes connect the house boards. The same invitation fits each capsule.'),
       station('notice', 'Reading lists', 'BrainOrb and Shadrach read different boards. Both check who signed.')] },

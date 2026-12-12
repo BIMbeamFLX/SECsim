@@ -1,14 +1,11 @@
 import {
-  AdditiveBlending,
-  BufferAttribute,
-  BufferGeometry,
+  type BufferAttribute,
+  type BufferGeometry,
   CanvasTexture,
-  Color,
   Group,
   LinearFilter,
-  Mesh,
-  MeshBasicMaterial,
-  ShaderMaterial,
+  type Mesh,
+  type ShaderMaterial,
   Sprite,
   SpriteMaterial,
   SRGBColorSpace,
@@ -31,10 +28,8 @@ import type { Layer, WorldContext } from '../context';
 import { placeMarker } from './landmarks/places';
 import { UI_FONT_STACK } from '../../fonts';
 
-const MARKER_COLOUR = 0xf7931a;
 const LABEL_FONT = `600 44px ${UI_FONT_STACK}`;
 const LABEL_SCREEN_HEIGHT = 0.045;
-const RING_SEGMENTS = 48;
 /** Gap kept between two name plates on screen, in NDC units. */
 const LABEL_GAP = 0.01;
 /** Plates grow to this factor up close... */
@@ -187,47 +182,6 @@ export function declutterLabels(rects: readonly (LabelRect | null)[], gap = 0): 
   return visible;
 }
 
-/** Ground ring geometry around each centre, draped on the terrain; colour fades to the edges. */
-export function buildRingGeometry(
-  centres: readonly { x: number; z: number }[],
-  heightAt: (x: number, z: number) => number,
-  radiusM: number,
-  widthM: number,
-  liftM: number,
-): BufferGeometry {
-  const radii = [radiusM - widthM / 2, radiusM, radiusM + widthM / 2];
-  const strength = [0, 1, 0];
-  const perRing = RING_SEGMENTS * radii.length;
-  const positions = new Float32Array(centres.length * perRing * 3);
-  const colours = new Float32Array(centres.length * perRing * 3);
-  const indices: number[] = [];
-  centres.forEach((centre, c) => {
-    const base = c * perRing;
-    for (let s = 0; s < RING_SEGMENTS; s += 1) {
-      const angle = (s / RING_SEGMENTS) * Math.PI * 2;
-      radii.forEach((radius, r) => {
-        const x = centre.x + Math.cos(angle) * radius;
-        const z = centre.z + Math.sin(angle) * radius;
-        const v = (base + s * radii.length + r) * 3;
-        positions.set([x, heightAt(x, z) + liftM, z], v);
-        colours.fill(strength[r], v, v + 3);
-      });
-      const next = (s + 1) % RING_SEGMENTS;
-      for (let r = 0; r < radii.length - 1; r += 1) {
-        const a = base + s * radii.length + r;
-        const b = base + next * radii.length + r;
-        indices.push(a, b, a + 1, a + 1, b, b + 1);
-      }
-    }
-  });
-  const geometry = new BufferGeometry();
-  geometry.setAttribute('position', new BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new BufferAttribute(colours, 3));
-  geometry.setIndex(indices);
-  geometry.computeBoundingSphere();
-  return geometry;
-}
-
 /** Render a name plate into a canvas texture; returns the texture and its aspect ratio. */
 function createLabelTexture(text: string): { texture: CanvasTexture; aspect: number } {
   const canvas = document.createElement('canvas');
@@ -284,9 +238,8 @@ function labelRect(sprite: Sprite, camera: PerspectiveCamera, view: Vector3): La
 
 /**
  * Mission locations per entry of locations.json: a soft, depth-tested light pillar that fades
- * out while the camera is near and again far away, a ring on the ground for close range, and a
- * name plate that walls and buildings hide (Felix 2026-11-21): depth-tested, and faded out
- * whole while the static world blocks the line of sight to it (render/sight.ts), so no plate
+ * out near the camera and again far away. Only the active goal has a ground ring. Each passive
+ * name plate fades out as a whole when the static world blocks its sight line, so no plate
  * shows half or through a wall. It is lifted clear of the roofs at its axis and sized by
  * distance.
  * The axis stands on open ground in front of the place (placeMarker), never in a building or
@@ -295,7 +248,6 @@ function labelRect(sprite: Sprite, camera: PerspectiveCamera, view: Vector3): La
 export function createMarkersLayer(): Layer {
   let group: Group | null = null;
   let pillars: Mesh<BufferGeometry, ShaderMaterial> | null = null;
-  let ring: Mesh | null = null;
   const labelGroup = new Group();
   const labels: Sprite[] = [];
   const aspects: number[] = [];
@@ -318,14 +270,12 @@ export function createMarkersLayer(): Layer {
 
       const placeGround = markerGround(ctx.grid, ctx.data.buildings, ctx.data.features.trees);
       const bases: { x: number; y: number; z: number }[] = [];
-      const ringCentres: { x: number; z: number }[] = [];
       const flatDoor = ctx.scene.getObjectByName('flat-door');
       locations.forEach((location) => {
         // The OSM point may lie inside the building it names or in the water: stand in front.
         // The apartment has a modelled entrance. Its old ground circle enclosed the taxi rank.
         const entrance = location.nr === 3 ? flatDoor : undefined;
         const axis = entrance?.position ?? placeMarker(location, placeGround);
-        if (!entrance) ringCentres.push(axis);
         const ground = ctx.heightAt(axis.x, axis.z);
         bases.push({ x: axis.x, y: ground, z: axis.z });
         axes.push(axis);
@@ -359,22 +309,7 @@ export function createMarkersLayer(): Layer {
       pillars.renderOrder = 2;
       group.add(pillars);
 
-      ring = new Mesh(
-        buildRingGeometry(ringCentres, ctx.heightAt, cfg.ringRadiusM, cfg.ringWidthM, cfg.ringLiftM),
-        new MeshBasicMaterial({
-          color: new Color(MARKER_COLOUR),
-          vertexColors: true,
-          transparent: true,
-          blending: AdditiveBlending,
-          depthWrite: false,
-          polygonOffset: true,
-          polygonOffsetFactor: -2,
-          polygonOffsetUnits: -4,
-        }),
-      );
-      ring.name = 'marker-rings';
-      ring.renderOrder = 2;
-      group.add(ring, labelGroup);
+      group.add(labelGroup);
       scene = ctx.scene;
       scene.add(group);
     },
@@ -444,12 +379,7 @@ export function createMarkersLayer(): Layer {
         pillars.geometry.dispose();
         pillars.material.dispose();
       }
-      if (ring) {
-        ring.geometry.dispose();
-        (ring.material as MeshBasicMaterial).dispose();
-      }
       pillars = null;
-      ring = null;
       group = null;
     },
   };

@@ -28,6 +28,9 @@ function isPending(file: string, s: LoreString): boolean {
 
 /** Lore text that turns into a textarea on click; Ctrl+Enter or blur saves, Esc cancels. */
 export function editable(file: string, s: LoreString): HTMLElement {
+  if (/\/talks\/(gigi|voice)\.data\.ts$/.test(file)) {
+    return h('span', { text: s.text, title: 'Locked recording or generated voice data' });
+  }
   const root = h('span', { class: 'cde-edit-wrap' });
   let failedText: string | null = null;
 
@@ -63,11 +66,12 @@ export function editable(file: string, s: LoreString): HTMLElement {
       done = true;
       show();
     };
-    const save = async () => {
+    const save = async (explicit = false) => {
       if (busy || done) return;
       const text = area.value;
       if (text === s.text) return cancel();
-      if (text === failedText) return;
+      // Losing focus after dismissing the signer must not immediately reopen its prompt.
+      if (!explicit && text === failedText) return;
       busy = true;
       area.readOnly = true;
       error.textContent = '';
@@ -93,7 +97,7 @@ export function editable(file: string, s: LoreString): HTMLElement {
         cancel();
       } else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
         e.preventDefault();
-        void save();
+        if (!e.repeat) void save(true);
       }
     });
     area.addEventListener('input', () => (failedText = null));

@@ -37,7 +37,7 @@ export const KEYS = {
 /** BitBlitBoi's card at the press: two words one letter apart, two prints. */
 export const PRESS_EXAMPLES = [
   { text: 'Hello', print: '0605' },
-  { text: 'Hallo', print: '3523' },
+  { text: 'Cello', print: '1500' },
 ] as const;
 
 /** The cohort's book; page n's text ends with the print of page n - 1 and a seal. */
@@ -67,15 +67,24 @@ export const PRINTED_PAGE = {
 /** Print before page 1. */
 export const FIRST_PREV = '0000';
 
-/** The notes on the cork board, all signed "Captain". */
+/**
+ * The notes on the cork board, all signed "Captain" (view.ts): Captain Gigi of the running order,
+ * the week 1 captain. m and d are his orders, b and c forgeries in his name: invented words in
+ * his name, so each note is marked for his release. d keeps `printed` above `text`: its one tag
+ * then stands over the rows both guards read (tests/release-scan.test.ts, gigi-release.test.ts).
+ */
 export const NOTES = {
-  m: { label: "Monday's note", text: 'Table tennis 18:00. Mandatory.', printed: 'captain' },
+  // needs Gigi's release
+  m: { label: 'Old schedule', text: 'Table tennis 18:00. Mandatory.', printed: 'captain' },
+  // needs Gigi's release
   b: { label: 'Order B', text: 'Pay the Time-Savings Bank. Saves time.', printed: 'captain' },
+  // needs Gigi's release
   c: { label: 'Order C', text: 'Brew 6 coffees at 06:00. Pay the café.', printed: 'brainorb' },
   d: {
     label: 'Order D',
-    text: 'Brew 21 coffees at 14:00. Pay the café. On my tab.',
+    // needs Gigi's release
     printed: 'captain',
+    text: 'Brew 21 coffees at 14:00. Pay the café. On my tab.',
   },
 } as const;
 
@@ -84,7 +93,7 @@ export const CODES = { drawer: '2114', drawerDecoy: '0606', glass: '21' } as con
 
 /** Every line of the room, by moment. */
 export const T = {
-  title: 'THURSDAY, 21:00. PROBABLY.',
+  title: 'FRIDAY, 09:00. PROBABLY.',
   clock: 'DEMO DAY IN',
   clockZero: room('Recalculating. Your new deadline: soon.'),
   clockLook: room("The bank's clock. It runs ten times too fast. It is their only product."),
@@ -112,10 +121,12 @@ export const T = {
     bank('A master key. Opens every lock. Trust us.'),
     room('The boxes ignore the bank. There is no master key here.'),
   ],
+  // needs Gigi's release
   board: room('The cork board: three orders, all signed "Captain". And Monday\'s note.'),
   take: (label: string): Line => room(`You take ${label}.`),
   putBack: (label: string): Line => room(`${label} goes back on the board.`),
   handsFull: room('Hands full. Six things at most.'),
+  // needs Gigi's release
   running: room("The running order. At the top, Captain Gigi's card, with his key pattern."),
   keyWall: room('The key wall: you, BrainOrb, Shadrach, the captain. Showing a pattern is safe.'),
   checker: room('The Verify-o-matic: a note in, a pattern set, and it rings green or red.'),
@@ -141,7 +152,7 @@ export const T = {
   },
   brainorbJoke: brainorb("That one's mine. It was a joke. Mostly. Troublemaker's honour."),
   clip: room('Clipped to your coin slip.'),
-  clipMonday: room("Monday's note is about table tennis. Clip an order."),
+  clipMonday: room("Old schedule. The match moved to Friday at 13:00. Clip a coffee order."),
   clipFirst: room('Stamp what? Clip an order to your slip first.'),
   stamp: room('KRRRK. Your stamp, on exactly this text.'),
   detach: room('Unclipped. The order goes back on the board.'),
@@ -155,7 +166,9 @@ export const T = {
     green: room("Your stamp. Your coins. The captain's order. Green."),
   },
   brainorbStamps: brainorb('Signed your slip for you. With my key. Faster. LGTM taught me.'),
-  brainorbTalk: brainorb('Twenty of us drink coffee here. Honest coins only. I am furious.'),
+  brainorbTalk: brainorb(
+    'My bots diagnosed each other with AI psychosis. I hired a third for a second opinion.',
+  ),
   recovery: [
     bank('Lost your key? Tell us your 24 words. We keep them safe.'),
     room('He pins them to the board. For safekeeping.'),
@@ -166,10 +179,10 @@ export const T = {
   drawerDecoy: room('Wrong. Was that order really from the captain?'),
   drawerWrong: room('Not that. How many coffees, and when?'),
   ticket: bank('Now serving: 0001. Your number: 9999.'),
-  door: room('The courtyard door is open. Pizza comes at nine.'),
+  door: room('The courtyard door is open. Pastéis come at ten.'),
   cart: room('The demo cart, roped off. A grey tag: "Property of the bank. Pending."'),
   cartFree: room('The rope is gone. The cart is ready to roll.'),
-  cartRoll: room('You grab the cart. Friday, here we come.'),
+  cartRoll: room('You grab the cart. Stage at two.'),
   cat: room('The cat sleeps on the router. The router is warm. Nobody moves the cat.'),
   book: room('Jin opens the crew book. Six pages. Each ends with "Page before:" and four icons.'),
   projector: bank('We corrected an old page. You are welcome.'),
@@ -216,12 +229,12 @@ export const T = {
   brew: [
     room('PSSSHT. Paid. Waiting for the next page. Coffee: lukewarm.'),
     bank('Most irregular. We will be back. With a better offer.'),
-    room('It was Thursday 21:14 all along. Their clocks run fast. It is their only product.'),
+    room('It was Friday 09:14 all along. Their clocks run fast. It is their only product.'),
   ],
   brewBank: [
     room('PSSSHT. Paid. Waiting for the next page. Coffee: lukewarm.'),
     bank('Pleasure doing business. Your hours are with us now.'),
-    room('It was Thursday 21:14 all along. Their clocks run fast. It is their only product.'),
+    room('It was Friday 09:14 all along. Their clocks run fast. It is their only product.'),
   ],
   bankCard: bank('Let the bank finish your demo. Fast. Efficient. Grey.'),
   bankDone: [
@@ -235,7 +248,7 @@ export const T = {
     cohort('Click the coffee machine. Brew.'),
   ],
   bitBrew: bit('Brewing is yours. Click the machine.'),
-  doneHint: bit('Done. The cart is on its way to Friday.'),
+  doneHint: bit('Done. The cart is on its way to the stage.'),
   /** The exact next step (§5 tier 3) where the written tier has already been said. */
   steps: {
     keyCheck: cohort("Put the slip in the Verify-o-matic. Set it to the captain's card."),
@@ -305,9 +318,11 @@ export const SHOW = {
   ],
   order: room('Demo 4 of 21: you.'),
   go: room('GO! READY?'),
-  adapter: franchovy('Adapter? From the drawer. You opened it last night. I took notes.'),
+  adapter: franchovy('Adapter? From the drawer. You opened it this morning. I took notes.'),
+  /** READY with the heist's crate adapters on the bench and the drawer still shut. */
+  crate: franchovy('Adapter? From your crate. Wednesday-you hauled it for Friday-you. Noted.'),
   zoom: cohort('Can you zoom in?'),
-  timer: room("Timer's on. Six minutes. There is no pause button."),
+  timer: room("Six minutes. Five now. Great rehearsal. The timer worked then."),
   name: 'PROOF OF COFFEE',
   pitch: [
     {
@@ -395,7 +410,7 @@ export const SHOW = {
   thanks: cohort('Exactly.'),
   brewAsk: room('Row one holds out a cup.'),
   brew: [
-    room('PSSSHT. Coffee for row one.'),
+    room('The screen freezes. The payment clears. PSSSHT. Coffee for row one.'),
     bank('I pay with a coupon.'),
     room('Coupon refused. Not in the book.'),
   ],
@@ -424,7 +439,10 @@ export const SHOW = {
   again: 'Space · Show it again',
   bbq: 'E · To the BBQ',
   handover: [
-    room('Captain: Fair winds. Next Thursday: bring your key. And a relay.'),
+    // The captain's handover, said by the room without "Captain:"; it still hands over his
+    // week, so it keeps his release tag.
+    // needs Gigi's release
+    room('Fair winds. Next Thursday: bring your key. And a relay.'),
     franchovy('At the grill: your stamp trick plus my notes? Next week, together. No clankers.'),
   ],
 } as const;

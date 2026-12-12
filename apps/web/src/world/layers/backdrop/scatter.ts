@@ -4,9 +4,11 @@
  * World-anchored cells with a hash, so the same clump stands in the same spot whenever the
  * camera comes back. No DOM, no three.
  */
+import type { Rect } from '../../heightfield';
 import { COVER, type CollageRoads, SECTION } from './collage';
 import type { BackdropGrid, TownGrid } from './format';
 import { sampleBackdrop } from './surface';
+import { nearFocus, TILE_FOCI } from './tiles';
 
 /** Clump kinds; each has its own models, colour range and size (see CLUMP_LOOK). */
 export const CLUMP = {
@@ -270,9 +272,13 @@ export function roadClearance(
   };
 }
 
+/** Clumps keep this far off a staged set (TILE_FOCI): nothing grows on or through it, metres. */
+export const CLUMP_FOCUS_CLEAR_M = 3;
+
 /**
- * Clump kind at (x, z) on the island: -1 in the bay (widened by clearBayM), in built-up town
- * cells, off the raster and next to roads; otherwise by the landcover node and the slope.
+ * Clump kind at (x, z) on the island: -1 in the bay (widened by clearBayM), on a staged set
+ * (foci), in built-up town cells, off the raster and next to roads; otherwise by the landcover
+ * node and the slope.
  */
 export function clumpKindAt(
   grid: BackdropGrid,
@@ -281,10 +287,12 @@ export function clumpKindAt(
   bay: { halfX: number; halfZ: number },
   clearBayM: number,
   nearRoad: (x: number, z: number) => boolean,
+  foci: readonly Rect[] = TILE_FOCI,
 ): (x: number, z: number) => number {
   const raster = (x: number, z: number): number => sampleBackdrop(grid, x, z);
   return (x, z) => {
     if (Math.abs(x) < bay.halfX + clearBayM && Math.abs(z) < bay.halfZ + clearBayM) return -1;
+    if (nearFocus(x, z, CLUMP_FOCUS_CLEAR_M, foci)) return -1;
     const col = Math.round((x - grid.x0) / grid.cellM);
     const row = Math.round((z - grid.z0) / grid.cellM);
     if (col < 1 || row < 1 || col >= grid.cols - 1 || row >= grid.rows - 1) return -1;

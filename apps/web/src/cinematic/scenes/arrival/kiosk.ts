@@ -5,6 +5,8 @@
  * it) and the paper note on the scooter seat. Frame of each prop: y = 0 on the paving.
  */
 import { BoxGeometry, CylinderGeometry, DoubleSide, Group, PlaneGeometry } from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeStaticMeshes } from './merge';
 import { ART2D, type Art2dKey, withArt2d } from '../../../art2d';
 import { AIRPORT_ART, paintedCanvas, paintTourBand, TOUR_CANVAS } from './airport-art';
 import type { Kit } from './kit';
@@ -12,7 +14,7 @@ import type { Kit } from './kit';
 /** Size of the kiosk, metres: the counter faces -x. */
 export const KIOSK = { widthM: 1.5, depthM: 1.9, heightM: 2.35, counterY: 1.05 } as const;
 
-/** Size of the tour bus, metres: its nose points to -x, the door on the +z side. */
+/** Size of the tour bus, metres: its nose points to -x, the door on the kerb (-z) side. */
 export const TOUR_BUS = { lengthM: 11.5, widthM: 2.5, heightM: 3.2, doorX: -4.2 } as const;
 
 /** Dona Graça's painted roof board (art2d.ts): teal wood, icons at both ends, empty middle. */
@@ -90,11 +92,39 @@ export function createKiosk(kit: Kit, signText: string): Group {
   // Counter top and the dark inside.
   kit.mesh(root, new BoxGeometry(0.5, 0.05, d - 0.1), trim, -w / 2 + 0.1, counterY + 0.025, 0);
   kit.mesh(root, new PlaneGeometry(d - 0.16, h - counterY - 0.15).rotateY(-Math.PI / 2), dark,
-    -0.05, counterY + (h - counterY) / 2, 0);
-  // Awning over the window: a flat sheet 0.7 m out, tilted down to the front.
-  const awning = kit.mesh(root, new PlaneGeometry(0.7, d + 0.2).rotateX(-Math.PI / 2), orange,
-    -w / 2 - 0.32, h - 0.12, 0);
-  awning.rotation.z = 0.35;
+    -0.08, counterY + (h - counterY) / 2, 0);
+  // Linen stripes, folded valance and box frame inset around the service window.
+  const front = -w / 2;
+  const stripe = (d + 0.2) / 11;
+  for (let i = -5; i <= 5; i++) {
+    const cloth = i % 2 ? orange : trim;
+    kit.mesh(root, new BoxGeometry(0.7, 0.018, stripe), cloth,
+      front - 0.32, h - 0.12, i * stripe).rotation.z = 0.35;
+    kit.mesh(root, new BoxGeometry(0.018, 0.09, stripe), cloth,
+      front - 0.647, h - 0.28, i * stripe);
+  }
+  for (const side of [-1, 1]) {
+    kit.mesh(root, new BoxGeometry(0.06, h, 0.075), trim, front, h / 2,
+      side * (d / 2 - 0.04));
+    kit.mesh(root, new BoxGeometry(0.04, 0.04, 0.7), trim, front - 0.31, h - 0.22,
+      side * (d / 2 - 0.08)).rotation.y = Math.PI / 2;
+  }
+  for (let i = 1; i <= 7; i++) {
+    kit.mesh(root, new BoxGeometry(0.016, 0.012, d - 0.15), dark, front, i * 0.13, 0);
+  }
+  // Stamp packs in partitioned shelves behind the counter. Keep the middle clear.
+  for (const side of [-1, 1]) {
+    for (const y of [1.25, 1.55, 1.85]) {
+      kit.mesh(root, new BoxGeometry(0.15, 0.03, 0.39), trim, -0.15, y, side * 0.655);
+      for (let i = -1; i <= 1; i++) {
+        const pack = i === 0 ? orange : wall;
+        kit.mesh(root, new BoxGeometry(0.06, 0.16, 0.095), pack,
+          -0.14, y + 0.095, side * 0.655 + i * 0.12);
+        kit.mesh(root, new BoxGeometry(0.005, 0.06, 0.072), trim,
+          -0.171, y + 0.1, side * 0.655 + i * 0.12);
+      }
+    }
+  }
   // Sign board on the roof, facing -x: the painted board once it loads, the text over it.
   const sign = KIOSK_BOARD;
   const map = kit.canvas(sign.widthPx, sign.heightPx, (g) => paintKioskBoard(g, signText, null));
@@ -120,10 +150,11 @@ export function createKiosk(kit: Kit, signText: string): Group {
   kit.mesh(root, new BoxGeometry(0.12, 0.04, 0.18), dark, -w / 2 + 0.2, counterY + 0.07, 0.4);
   kit.mesh(root, new BoxGeometry(0.16, 0.06, 0.11), kit.material({ color: 0xd9c9a0 }),
     -w / 2 + 0.22, counterY + 0.08, -0.45);
+  mergeStaticMeshes(root, (geometry) => kit.track(geometry));
   return root;
 }
 
-/** The tour bus: a white box with a teal band, dark windows, a door and four wheels. */
+/** The bus pulls away from camera, so the rear window and tail lamps get the detail. */
 export function createTourBus(kit: Kit, sideText: string): Group {
   const root = new Group();
   root.name = 'arrival-tour-bus';
@@ -132,25 +163,48 @@ export function createTourBus(kit: Kit, sideText: string): Group {
   const teal = kit.material({ color: 0x1f8a8a, roughness: 0.5 });
   const glass = kit.material({ color: 0x1b2730, roughness: 0.15, metalness: 0.3 });
   const tyre = kit.material({ color: 0x18191b, roughness: 0.9 });
-  kit.mesh(root, new BoxGeometry(l, h - 0.45, w), white, 0, 0.45 + (h - 0.45) / 2, 0);
+  kit.mesh(root, new RoundedBoxGeometry(l, h - 0.45, w, 2, 0.15), white,
+    0, 0.45 + (h - 0.45) / 2, 0);
+  const lamps = kit.material({ color: 0xbb2415, emissive: 0xd43512, emissiveIntensity: 0.65 });
+  kit.mesh(root, new BoxGeometry(0.03, 1.1, w - 0.3), glass, l / 2, 2.18, 0);
+  kit.mesh(root, new BoxGeometry(0.045, 0.18, w - 0.3), tyre, l / 2, 0.61, 0);
+  for (let i = 0; i < 5; i++) {
+    kit.mesh(root, new BoxGeometry(0.025, 0.028, 1.34), glass, l / 2, 1.26 + 0.056 * i, 0);
+  }
+  for (const side of [-1, 1]) {
+    kit.mesh(root, new BoxGeometry(0.045, 0.62, 0.15), lamps, l / 2, 1.06, side * 1.01);
+    for (let i = -3; i <= 4; i++) {
+      kit.mesh(root, new BoxGeometry(0.055, 0.98, 0.024), tyre,
+        i * 1.18, 2.2, side * (w / 2 + 0.014));
+    }
+  }
   kit.mesh(root, new BoxGeometry(l + 0.02, 0.32, w + 0.02), teal, 0, 1.05, 0);
   for (const side of [-1, 1]) {
     kit.mesh(root, new BoxGeometry(l - 1.2, 0.95, 0.02), glass, 0.3, 2.2, side * (w / 2 + 0.005));
   }
   kit.mesh(root, new BoxGeometry(0.02, 1.4, w - 0.3), glass, -l / 2 - 0.005, 2.0, 0);
-  // Door on the +z side, near the nose.
-  kit.mesh(root, new BoxGeometry(1.0, 2.3, 0.03), glass, doorX, 1.6, w / 2 + 0.01);
+  // The three passengers approach from -z.
+  kit.mesh(root, new BoxGeometry(1.0, 2.3, 0.04), glass, doorX, 1.6, -w / 2 - 0.012);
+  kit.mesh(root, new BoxGeometry(0.045, 2.3, 0.04), tyre, doorX, 1.6, -w / 2 - 0.02);
   const map = paintedCanvas(kit, AIRPORT_ART.tour, TOUR_CANVAS.width, TOUR_CANVAS.height,
     paintTourBand(sideText));
-  kit.mesh(root, new PlaneGeometry(4.2, 0.3), kit.material({ color: 0xffffff, map }),
-    1.6, 1.05, w / 2 + 0.02);
+  const lettering = kit.material({ color: 0xffffff, map });
+  for (const side of [-1, 1]) {
+    kit.mesh(root, new PlaneGeometry(4.2, 0.3), lettering, 1.6, 1.05,
+      side * (w / 2 + 0.02)).rotation.y = side < 0 ? Math.PI : 0;
+  }
   for (const x of [-l / 2 + 2.1, l / 2 - 2.4]) {
     for (const side of [-1, 1]) {
       const wheel = kit.mesh(root, new CylinderGeometry(0.5, 0.5, 0.3, 18).rotateX(Math.PI / 2),
         tyre, x, 0.5, side * (w / 2 - 0.12));
       wheel.castShadow = false;
+      kit.mesh(root, new CylinderGeometry(0.28, 0.28, 0.05, 16).rotateX(Math.PI / 2),
+        white, x, 0.5, side * (w / 2 + 0.04));
+      kit.mesh(root, new CylinderGeometry(0.13, 0.13, 0.04, 12).rotateX(Math.PI / 2),
+        glass, x, 0.5, side * (w / 2 + 0.065));
     }
   }
+  mergeStaticMeshes(root, (geometry) => kit.track(geometry));
   return root;
 }
 

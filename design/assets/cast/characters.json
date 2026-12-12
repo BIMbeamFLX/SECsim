@@ -348,7 +348,7 @@
     "name": "Rudi Ransom",
     "kind": "story-design",
     "reference": "rudi-ransom.png",
-    "source": "docs/DREHBUCH-DETAIL.md",
+    "source": "Original screenplay notes (Git blob 972e18821ca5685658b90a66dbde6ca446df515b)",
     "direction": "Approved visible face, orange camp shirt and petrol deck jacket.",
     "status": "approved visual"
   },
@@ -357,7 +357,7 @@
     "name": "Senhor Sicher",
     "kind": "story-design",
     "reference": "funchal-week-one.png",
-    "source": "docs/DREHBUCH-DETAIL.md",
+    "source": "Original screenplay notes (Git blob 972e18821ca5685658b90a66dbde6ca446df515b)",
     "direction": "Grey suit, flat green tie, headset and a chained pen.",
     "status": "concept"
   },
@@ -366,7 +366,7 @@
     "name": "Dona Graça",
     "kind": "story-design",
     "reference": "funchal-week-one.png",
-    "source": "docs/DREHBUCH-DETAIL.md",
+    "source": "Original screenplay notes (Git blob 972e18821ca5685658b90a66dbde6ca446df515b)",
     "direction": "Dark curls, flowered apron and long receipt.",
     "status": "concept"
   },
@@ -375,7 +375,7 @@
     "name": "Avó Lurdes",
     "kind": "story-design",
     "reference": "funchal-week-one.png",
-    "source": "docs/DREHBUCH-DETAIL.md",
+    "source": "Original screenplay notes (Git blob 972e18821ca5685658b90a66dbde6ca446df515b)",
     "direction": "Grey bun, black cardigan, small gold earrings.",
     "status": "concept"
   },
@@ -587,94 +587,6 @@
     "kind": "side-quest-proposal",
     "reference": null,
     "source": "docs/FUNCHAL-AFTER-DARK.md"
-  },
-  {
-    "id": "michael-sailor",
-    "name": "Michael Sailor",
-    "kind": "cameo-proposal",
-    "reference": null,
-    "source": "docs/SCREENPLAY.md",
-    "weeks": "W2"
-  },
-  {
-    "id": "adam-front",
-    "name": "Adam Front",
-    "kind": "cameo-proposal",
-    "reference": null,
-    "source": "docs/SCREENPLAY.md",
-    "weeks": "W1"
-  },
-  {
-    "id": "btc-lessons",
-    "name": "BTC Lessons",
-    "kind": "cameo-proposal",
-    "reference": null,
-    "source": "docs/SCREENPLAY.md",
-    "weeks": "W1, W4, W6"
-  },
-  {
-    "id": "jack-doorsey",
-    "name": "Jack Doorsey",
-    "kind": "cameo-proposal",
-    "reference": null,
-    "source": "docs/SCREENPLAY.md",
-    "weeks": "W2"
-  },
-  {
-    "id": "matt-oddell",
-    "name": "Matt Oddell",
-    "kind": "cameo-proposal",
-    "reference": null,
-    "source": "docs/SCREENPLAY.md",
-    "weeks": "W4"
-  },
-  {
-    "id": "saif-the-dean",
-    "name": "Saif-the-Dean",
-    "kind": "cameo-proposal",
-    "reference": null,
-    "source": "docs/SCREENPLAY.md",
-    "weeks": "W1"
-  },
-  {
-    "id": "max-kaiser",
-    "name": "Max Kaiser",
-    "kind": "cameo-proposal",
-    "reference": null,
-    "source": "docs/SCREENPLAY.md",
-    "weeks": "W5"
-  },
-  {
-    "id": "jimmy-sung",
-    "name": "Jimmy Sung",
-    "kind": "cameo-proposal",
-    "reference": null,
-    "source": "docs/SCREENPLAY.md",
-    "weeks": "W3"
-  },
-  {
-    "id": "andreas-anotherpoulos",
-    "name": "Andreas Anotherpoulos",
-    "kind": "cameo-proposal",
-    "reference": null,
-    "source": "docs/SCREENPLAY.md",
-    "weeks": "W2"
-  },
-  {
-    "id": "peter-mccormick",
-    "name": "Peter McCormick",
-    "kind": "cameo-proposal",
-    "reference": null,
-    "source": "docs/SCREENPLAY.md",
-    "weeks": "W6"
-  },
-  {
-    "id": "blocktrainer-roman",
-    "name": "Blocktrainer-Roman",
-    "kind": "cameo-proposal",
-    "reference": null,
-    "source": "docs/SCREENPLAY.md",
-    "weeks": "W5"
   },
   {
     "id": "protom",
