@@ -1,6 +1,8 @@
 import { Group, Scene } from 'three';
 import { describe, expect, it, vi } from 'vitest';
-import { loadAirportPatch } from '../src/cinematic/scenes/approach/airport';
+import { type AirportPatch, loadAirportPatch } from '../src/cinematic/scenes/approach/airport';
+import { DEFAULT_RUNWAY } from '../src/cinematic/scenes/approach/flight';
+import { createRng } from '../src/util/random';
 import type { CinematicContext } from '../src/cinematic/engine/types';
 import type { IslandKind } from '../src/world/layers/backdrop/island';
 import { type IslandControl, registerIslandControl } from '../src/world/layers/backdrop/switch';
@@ -13,7 +15,7 @@ vi.mock('../src/cinematic/scenes/approach/airport', async (importOriginal) => {
   };
 });
 
-const { createScene } = await import('../src/cinematic/scenes/approach');
+const { createScene, ensureArrivalIsland } = await import('../src/cinematic/scenes/approach');
 
 /** An island control whose real island finishes building only when the test says so. */
 function slowControl(): {
@@ -81,6 +83,33 @@ describe('approach set skipped early', () => {
     expect(signal?.aborted).toBe(true);
     await init;
     await expect(waiting).resolves.toBeNull();
+  });
+
+  it('moves the runway with the island when a chapter jump bypasses the banking turn', async () => {
+    const scene = new Scene();
+    const { control, finishReal } = slowControl();
+    control.patchOffset = () => [-5875, 3225];
+    registerIslandControl(scene, control);
+    const place = vi.fn();
+    vi.mocked(loadAirportPatch).mockResolvedValueOnce({
+      object: new Group(), runway: DEFAULT_RUNWAY, bounds: [12000, -5000, 14500, -3000],
+      place, dispose: vi.fn(),
+    } as unknown as AirportPatch);
+    const set = createScene();
+    try {
+      const init = set.init({ ...contextFor(scene), rng: createRng });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      finishReal();
+      await init;
+      expect(control.shown).toBe('real');
+      ensureArrivalIsland();
+      ensureArrivalIsland();
+      expect(control.shown).toBe('collage');
+      expect(place).toHaveBeenCalledExactlyOnceWith(-5875, 3225);
+    } finally {
+      set.dispose();
+      registerIslandControl(scene, null);
+    }
   });
 
   it('leaves the game on the collage when skipped while the real island builds', async () => {

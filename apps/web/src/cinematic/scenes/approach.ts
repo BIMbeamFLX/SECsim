@@ -49,7 +49,13 @@ export interface ApproachShared {
   patch: AirportPatch;
 }
 
-let shared: ApproachShared | null = null;
+let shared: (ApproachShared & { useFrame(collage: boolean): void }) | null = null;
+
+/** A chapter skip can bypass the approach shots that move the airport onto the collage. */
+export function ensureArrivalIsland(): void {
+  shared?.useFrame(true);
+}
+
 let failed = false;
 const waiting: ((value: ApproachShared) => void)[] = [];
 const settling: ((value: ApproachShared | null) => void)[] = [];
@@ -338,7 +344,7 @@ export function createScene(): CinematicScene {
       context.root.add(sprite);
       smoke.push(sprite);
     }
-    shared = { flight, patch: shiftedPatch(patch, offsetX, offsetZ) };
+    shared = { flight, patch: shiftedPatch(patch, offsetX, offsetZ), useFrame };
     for (const resolve of waiting.splice(0)) resolve(shared);
     for (const resolve of settling.splice(0)) resolve(shared);
   }

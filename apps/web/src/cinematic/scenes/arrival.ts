@@ -47,7 +47,7 @@ import { createTrailerModel, TRAILER_NODES, type TrailerModel } from '../assets/
 import type { Anchor, CinematicContext, CinematicScene } from '../engine/types';
 import { dressExtra } from '../extras';
 import { lineText } from '../script/text';
-import { whenApproachSettled } from './approach';
+import { ensureArrivalIsland, whenApproachSettled } from './approach';
 import { arrivalIsland } from './approach/island';
 import { COAST, createCoastRoad } from './arrival/coastroad';
 import {
@@ -894,6 +894,8 @@ export function createScene(): CinematicScene {
     },
     update(timeS: number, dt: number): void {
       if (!act || !context) return;
+      // Only switch when filming. This scene also loads during the real-island flyover.
+      ensureArrivalIsland();
       // Act time from the shot on the timeline (one table, arrival/script.ts). The clips run on
       // the frame time, slowed with the act, so a held act still breathes.
       const { shot, localS } = context.locate(timeS);
