@@ -17,6 +17,7 @@ import type { WorldContext } from '../../context';
 import type { Vec2, WorldLocation } from '../../format';
 import { MeshBuilder } from '../landmarks/geometry';
 import { drape } from '../landmarks/furniture';
+import { lidoBaths } from '../landmarks/lidoBaths';
 import type { LampPost, PropBox } from './posts';
 import { lidoLocal } from './lidoLocals';
 import { buildZarco, ZARCO_STEPS } from './zarco';
@@ -502,6 +503,7 @@ function geometryOf(builder: MeshBuilder): BufferGeometry {
 /** Ground-hugging finishes use the very same height sampler as the player's feet. */
 function lidoSurfaces(ctx: CityContext, material: MeshStandardMaterial): Mesh {
   const b = new MeshBuilder();
+  lidoBaths(b, ctx.heightAt, ctx.data.features.areas);
   const terrace: Vec2[] = [
     [-1683, 2353],
     [-1668, 2349],
@@ -792,6 +794,7 @@ export function createCityStory(ctx: CityContext) {
   const dynamic = new Map<Placement, Group>();
   const readWeek = () => Math.max(1, Math.min(6, ctx.chapter?.() ?? 1));
   let week = readWeek();
+  let lido: Mesh | undefined;
   let clerks: Mesh | undefined;
   let slip: Group | undefined;
   let pen: Mesh | undefined;
@@ -810,7 +813,8 @@ export function createCityStory(ctx: CityContext) {
       const [x, z] = transformPoint(p, sx, sz);
       solids.push({ x, z, y: ctx.heightAt(p.x, p.z), rot: p.yaw, half: [w / 2, h, d / 2] });
     }
-    root.add(lidoSurfaces(ctx, shared));
+    lido = lidoSurfaces(ctx, shared);
+    root.add(lido);
     clerks = root.getObjectByName('moonlit-bank-clerks') as Mesh | undefined;
     slip = root.getObjectByName('atm-printed-slip') as Group | undefined;
     pen = root.getObjectByName('released-pen') as Mesh | undefined;
@@ -821,6 +825,10 @@ export function createCityStory(ctx: CityContext) {
     solids,
     steps,
     update() {
+      if (lido && ctx.focus) {
+        const dx = ctx.focus.x + 1697, dz = ctx.focus.z - 2340;
+        lido.visible = dx * dx + dz * dz < 310 * 310;
+      }
       const next = readWeek();
       if (next !== week) {
         week = next;

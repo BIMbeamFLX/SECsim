@@ -136,10 +136,10 @@ export const STAGE_BOATS: readonly {
   readonly widthM: number;
   readonly paint: number;
 }[] = [
-  { x: -3764, z: 856, lengthM: 5.6, widthM: 2, paint: 0x315b78 },
-  { x: -3754, z: 857.5, lengthM: 6.4, widthM: 2.3, paint: 0xab503c },
-  { x: -3740, z: 856.5, lengthM: 5.2, widthM: 1.9, paint: 0x3d7766 },
-  { x: -3729, z: 858, lengthM: 6, widthM: 2.2, paint: 0xc69545 },
+  { x: -3764, z: 856, lengthM: 5.6, widthM: 2, paint: 0x267ed1 },
+  { x: -3754, z: 857.5, lengthM: 6.4, widthM: 2.3, paint: 0xd44126 },
+  { x: -3740, z: 856.5, lengthM: 5.2, widthM: 1.9, paint: 0x139275 },
+  { x: -3729, z: 858, lengthM: 6, widthM: 2.2, paint: 0xffbd2e },
 ];
 
 /** Rectangles inside the deck where nobody stands: the corner blocks and the furniture. */

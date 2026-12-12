@@ -900,6 +900,7 @@ it('moves an overhanging crown to free ground and leaves a clear tree in place',
 it.each([
   ['w166623143', 3],
   ['w26737163', 2],
+  ['w410367785', 2], // Passeio Público Marítimo behind the Lido.
 ] as const)('clears low branches on %s while keeping high shade', (roadId, branchHeight) => {
   const grid = makeGrid(101, 101, 1, 1, () => 8);
   const data: Pick<WorldData, 'buildings' | 'locations' | 'roads'> = {

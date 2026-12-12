@@ -3,8 +3,8 @@
  * tables, smoke column"; later a Blender patch of place 10). White houses with basalt corner
  * stones and open shutters close the deck on the north, the tunnel the Walk came through opens
  * in the west wall, the quay wall drops to the basin where the boats lie, and the calçada carries
- * an orange B by the portal. Five draw calls: the solid parts in one merged geometry with vertex
- * colours, the bulbs, the coals, the smoke and the glow the string lights leave on the deck.
+ * an orange B by the portal. Six draw calls for the solid parts, the bulbs, the coals, the smoke,
+ * the glow the lights leave on the deck and the chalkboard at the grill.
  * stageBoxes() gives the colliders from the same numbers (data.ts), so what blocks is what shows.
  *
  * No light of its own: the game warms its programs up for a fixed count of lights, and one more
@@ -14,28 +14,33 @@ import {
   AdditiveBlending,
   BoxGeometry,
   BufferGeometry,
-  CircleGeometry,
   Color,
   CylinderGeometry,
+  DataTexture,
   Float32BufferAttribute,
   Group,
   IcosahedronGeometry,
   InstancedBufferAttribute,
   InstancedMesh,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
   PlaneGeometry,
   Quaternion,
+  RepeatWrapping,
   SphereGeometry,
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { extendMaterial, insertAfter, replaceChunk } from '../../render/shader';
 import { inRect, type Rect } from '../heightfield';
+import { signGlyphs } from '../layers/buildings/signGlyphs';
 import { grillBoard } from './board';
 import { STAGE, STAGE_BOATS, STAGE_POLES, STAGE_PROPS } from './data';
+import { fishingBay, SLIPWAY } from './harbour';
 
 /** One collider box: the deck (walkable), a building or wall, or furniture. */
 export interface StageBox {
@@ -60,6 +65,8 @@ interface House {
   /** Shutters and doors. */
   readonly trim: number;
   readonly fronts: readonly Side[];
+  readonly cafe?: number;
+  readonly barSign?: boolean;
   /** An iron balcony on the first floor. */
   readonly balcony?: boolean;
 }
@@ -69,7 +76,7 @@ const TILE = [0x9b4936, 0xb76044, 0xa8563a] as const;
 const GREEN = 0x3f6b4f;
 const TEAL = 0x2f5f6b;
 const OXBLOOD = 0x8c3b2e;
-const BASALT = 0x403d3d;
+const BASALT = 0x645e5b;
 const STONE = 0xbdb6a8;
 
 /** The corner blocks on the deck and the row along the north edge, with the alley in it. */
@@ -77,21 +84,21 @@ const HOUSES: readonly House[] = [
   { x0: -3775, z0: 815, x1: -3765, z1: 827.5, base: D, top: 13, plaster: 0xf1ebdf,
     roof: TILE[0], trim: GREEN, fronts: ['south'], balcony: true },
   { x0: -3765, z0: 815, x1: -3755, z1: 827.5, base: D, top: 14.6, plaster: 0xe6c9a0,
-    roof: TILE[1], trim: TEAL, fronts: ['south'] },
+    roof: TILE[1], trim: TEAL, fronts: ['south'], cafe: 0xe68026 },
   { x0: -3755, z0: 815, x1: -3745, z1: 827.5, base: D, top: 12.4, plaster: 0xdfe6d8,
     roof: TILE[2], trim: OXBLOOD, fronts: ['south', 'east'], balcony: true },
   { x0: -3715, z0: 815, x1: -3705, z1: 825, base: D, top: 13.6, plaster: 0xe8c6b6,
     roof: TILE[0], trim: TEAL, fronts: ['west'] },
   { x0: -3715, z0: 825, x1: -3705, z1: 835, base: D, top: 12, plaster: 0xf3eee4,
-    roof: TILE[1], trim: GREEN, fronts: ['west', 'south'], balcony: true },
+    roof: TILE[1], trim: GREEN, fronts: ['west', 'south'], balcony: true, cafe: 0x328575 },
   { x0: -3765, z0: 806, x1: -3745, z1: 815, base: 0, top: 12.5, plaster: 0xe9e1cf,
     roof: TILE[2], trim: GREEN, fronts: [] },
   { x0: -3743, z0: 807, x1: -3736, z1: 815, base: 0, top: 12.8, plaster: 0xebd59f,
-    roof: TILE[0], trim: TEAL, fronts: ['south'] },
+    roof: TILE[0], trim: TEAL, fronts: ['south'], cafe: 0xe68026, barSign: true },
   { x0: -3736, z0: 807, x1: -3729.5, z1: 815, base: 0, top: 14.2, plaster: 0xf2ede3,
     roof: TILE[1], trim: OXBLOOD, fronts: ['south'], balcony: true },
   { x0: -3729.5, z0: 807, x1: -3722, z1: 815, base: 0, top: 12.2, plaster: 0xcbdade,
-    roof: TILE[2], trim: GREEN, fronts: ['south'] },
+    roof: TILE[2], trim: GREEN, fronts: ['south'], cafe: 0xd8583b },
   { x0: -3722, z0: 807, x1: -3715, z1: 815, base: 0, top: 13.4, plaster: 0xe9c3a2,
     roof: TILE[0], trim: TEAL, fronts: ['south'] },
 ];
@@ -141,12 +148,12 @@ function paint(geometry: BufferGeometry, color: number): void {
   const c = new Color(color);
   const count = geometry.getAttribute('position').count;
   const colors = new Float32Array(count * 3);
-  for (let i = 0; i < count; i += 1) colors.set([c.r, c.g, c.b], i * 3);
+  for (let i = 0; i < count; i += 1) c.toArray(colors, i * 3);
   geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
 }
 
 /** Parts of one merged mesh: non-indexed, a colour per vertex, no uv. */
-class Parts {
+export class Parts {
   private readonly list: BufferGeometry[] = [];
   private readonly matrix = new Matrix4();
   private readonly turn = new Quaternion();
@@ -191,7 +198,7 @@ class Parts {
    * Flat-shaded triangles from xyz triples, each turned to face away from inside (convex
    * solids) or along a normal (flat faces).
    */
-  facets(points: readonly number[], color: number, away: { inside?: Vector3; normal?: Vector3 }):
+  facets(points: readonly number[], color: number, away: { inside?: Vector3; normal?: Vector3; inward?: boolean }):
     void {
     const positions: number[] = [];
     const a = new Vector3();
@@ -206,7 +213,7 @@ class Parts {
       n.subVectors(b, a).cross(mid.subVectors(c, a));
       if (n.lengthSq() < 1e-12) continue;
       const out = away.normal ?? mid.addVectors(a, b).add(c).divideScalar(3).sub(away.inside ?? a);
-      const flip = n.dot(out) < 0;
+      const flip = (n.dot(out) < 0) !== !!away.inward;
       positions.push(...a.toArray(), ...(flip ? c : b).toArray(), ...(flip ? b : c).toArray());
     }
     const geometry = new BufferGeometry();
@@ -265,6 +272,69 @@ function onFront(parts: Parts, h: House, side: Side, u: number, y: number, width
   else parts.place(new BoxGeometry(proud, height, width), color, h.x0 - proud / 2, y, h.z0 + u);
 }
 
+/** Striped canvas shades over the ground-floor bars, kept above head height. */
+function cafe(parts: Parts, h: House, length: number, paint: number): void {
+  const centre = h.x0 + length / 2;
+  const z = h.z1;
+  const width = (length - 1.2) / 15;
+  for (let i = 0; i < 15; i += 1) {
+    const x = centre + (i - 7) * width;
+    const color = i % 2 ? 0xffeed0 : paint;
+    const canvas = new BoxGeometry(width, 0.055, 1.54).rotateX(0.26);
+    parts.place(canvas, color, x, D + 2.73, z + 0.73);
+    parts.span(x - width / 2, D + 2.32, z + 1.45, x + width / 2, D + 2.55, z + 1.5, color);
+  }
+  if (!h.barSign) return;
+  // Raised enamel lettering, readable on foot in the grill conversation.
+  const y = D + 3.19;
+  onFront(parts, h, 'south', length / 2, y, 1.56, 0.58, 0.12, 0xf6d296);
+  onFront(parts, h, 'south', length / 2, y, 1.49, 0.51, 0.13, 0x15414a);
+  const letters: number[] = [];
+  for (const [k, letter] of Array.from('BAR').entries()) {
+    signGlyphs[letter].forEach((row, j) => {
+      for (let i = 0; i < row.length; i += 1) {
+        if (row[i] !== '1') continue;
+        const x0 = centre + (7 * k + i - 9.5) * 0.062;
+        const y0 = y + (2.5 - j) * 0.052;
+        const a = [x0, y0, z + 0.145];
+        const b = [x0 + 0.062, y0, z + 0.145];
+        const c = [x0 + 0.062, y0 + 0.052, z + 0.145];
+        const d = [x0, y0 + 0.052, z + 0.145];
+        letters.push(...a, ...b, ...c, ...a, ...c, ...d);
+      }
+    });
+  }
+  parts.facets(letters, 0xffdf9b, { normal: ALONG });
+}
+
+/** An open iron rail with flowers outside the top edge. */
+function balcony(parts: Parts, h: House, side: Side, u: number, y: number): void {
+  const rail = 0x34343a;
+  const bar = (a: number, b: number, offset: number, c: number, d: number, depth: number) => {
+    const point = (dx: number, dy: number, dz: number) => side === 'east'
+      ? new Vector3(h.x1 + dz, y + dy, h.z0 + u + dx)
+      : side === 'west' ? new Vector3(h.x0 - dz, y + dy, h.z0 + u + dx)
+        : new Vector3(h.x0 + u + dx, y + dy, h.z1 + dz);
+    parts.beam(point(a, b, offset), point(c, d, depth), 0.043, rail);
+  };
+  onFront(parts, h, side, u, y - 0.68, 2.2, 0.12, 0.78, STONE);
+  for (const v of [-1, 1]) bar(v, 0.2, 0, v, 0.2, 0.73);
+  bar(-1, 0.2, 0.73, 1, 0.2, 0.73);
+  bar(-1, -0.5, 0.73, 1, -0.5, 0.73);
+  for (let i = -6; i <= 6; i += 1) bar(i / 6, -0.64, 0.73, i / 6, 0.2, 0.73);
+  if (side !== 'south') return;
+  const x = h.x0 + u;
+  const z = h.z1 + 0.84;
+  parts.span(x - 0.69, y - 0.03, z - 0.14, x + 0.69, y + 0.18, z + 0.14, 0xb95233);
+  for (let i = 0; i <= 6; i += 1) {
+    const px = x + 0.2 * (i - 3);
+    const py = y + 0.23 + Math.sin(i * 4) * 0.057;
+    parts.place(new IcosahedronGeometry(0.21, 0), i % 2 ? 0x557833 : 0x458040, px, py, z);
+    parts.place(new IcosahedronGeometry(0.105, 0), i % 2 ? 0xf73e5a : 0xff9985,
+      px, py + 0.1, z + 0.13);
+  }
+}
+
 /** Doors, windows with open shutters, basalt corner stones, plinth and balcony on one front. */
 function front(parts: Parts, h: House, side: Side): void {
   const length = side === 'south' || side === 'north' ? h.x1 - h.x0 : h.z1 - h.z0;
@@ -279,22 +349,31 @@ function front(parts: Parts, h: House, side: Side): void {
       if (k === 0 && i === door) {
         onFront(parts, h, side, u, D + 1.22, 1.4, 2.45, 0.04, BASALT);
         onFront(parts, h, side, u, D + 1.1, 1.1, 2.2, 0.07, h.trim);
+        onFront(parts, h, side, u, D + 1.52, 0.91, 1.12, 0.09, 0x354e59);
+        onFront(parts, h, side, u, D + 1.52, 0.05, 1.12, 0.11, 0xefe5d0);
+        onFront(parts, h, side, u, D + 1.52, 0.91, 0.05, 0.11, 0xefe5d0);
+        onFront(parts, h, side, u + 0.4, D + 0.9, 0.1, 0.12, 0.14, 0xe2a53f);
         continue;
       }
       const y = D + storey * k + storey * 0.55;
-      onFront(parts, h, side, u, y, 0.9, 1.25, 0.05, 0x2c3236);
+      onFront(parts, h, side, u, y, 1.04, 1.39, 0.05, 0xf8f2dd);
+      const glass = (k + i + Math.floor(length)) % 5 === 0 ? 0xe9b871 : 0x3b5863;
+      onFront(parts, h, side, u, y, 0.9, 1.25, 0.064, glass);
+      onFront(parts, h, side, u, y, 0.04, 1.25, 0.09, 0xf8f2dd);
+      onFront(parts, h, side, u, y + 0.12, 0.9, 0.04, 0.09, 0xf8f2dd);
       onFront(parts, h, side, u - 0.68, y, 0.42, 1.25, 0.08, h.trim);
       onFront(parts, h, side, u + 0.68, y, 0.42, 1.25, 0.08, h.trim);
       onFront(parts, h, side, u, y - 0.68, 1.15, 0.09, 0.16, STONE);
       if (k === 1 && i === door && h.balcony) {
-        onFront(parts, h, side, u, y - 0.68, 1.9, 0.1, 0.75, BASALT);
-        onFront(parts, h, side, u, y - 0.12, 1.9, 0.06, 0.78, 0x2a2b2d);
+        balcony(parts, h, side, u, y);
       }
     }
   }
+  if (h.cafe && side === 'south') cafe(parts, h, length, h.cafe);
+  onFront(parts, h, side, length / 2, h.top - 0.15, length, 0.17, 0.18, 0xfff5df);
   const height = h.top - D;
-  for (const u of [0.22, length - 0.22]) {
-    onFront(parts, h, side, u, D + height / 2, 0.44, height, 0.06, BASALT);
+  for (const u of [0.16, length - 0.16]) {
+    onFront(parts, h, side, u, D + height / 2, 0.32, height, 0.06, BASALT);
   }
   onFront(parts, h, side, length / 2, D + 0.28, length, 0.56, 0.05, BASALT);
 }
@@ -324,7 +403,7 @@ const CALCADA = {
    * As bright as the town's calçada (roads/materials.ts, mean 0.42 linear), not near white: the
    * whiter stone glared under the evening sky.
    */
-  lime: 0xb0aa9c,
+  lime: 0xc3bcae,
 } as const;
 
 /** One cell colour under the waves, or null under a house: limestone, the coin, a border. */
@@ -370,6 +449,49 @@ function waveNorth(x: number): number {
   if (x > northWest[0] && x < northWest[2]) return Math.max(north, northWest[3]);
   if (x > northEast[0] && x < northEast[2]) return Math.max(north, northEast[3]);
   return north;
+}
+
+/**
+ * One repeating 128² linear mask for limestone, basalt and the coin. The same UVs run
+ * across the different strips. Mips soften the joints at grazing angles along the quay.
+ */
+const MASK_SIZE = 128;
+function calcadaMask(solid: BufferGeometry): DataTexture {
+  const rgba = new Uint8Array(MASK_SIZE * MASK_SIZE * 4);
+  for (let j = 0; j < MASK_SIZE; j += 1) {
+    const row = j >> 3;
+    for (let i = 0; i < MASK_SIZE; i += 1) {
+      const x = (i + (row % 2) * 4) % MASK_SIZE;
+      const stone = (row * 16 + (x >> 3)) * 2654435761;
+      const joint = (x & 7) === 0 || (j & 7) === 0;
+      const value = (joint ? 135 : 198) + ((stone >>> 16) & 47);
+      const at = (j * MASK_SIZE + i) * 4;
+      rgba[at] = rgba[at + 1] = rgba[at + 2] = value;
+      rgba[at + 3] = 255;
+    }
+  }
+  // Non-paving faces sample a single white texel in the centre of the first stone.
+  const white = 4 * MASK_SIZE + 4;
+  rgba.fill(255, 4 * white, 4 * white + 4);
+  const points = solid.getAttribute('position');
+  const uv = new Float32Array(points.count * 2).fill(4.5 / MASK_SIZE);
+  // Every paving triangle is horizontal and in the thin band immediately above deck level.
+  for (let i = 0; i < points.count; i += 3) {
+    const y = points.getY(i);
+    if (y < D || y > D + 0.021 || points.getY(i + 1) !== y || points.getY(i + 2) !== y) continue;
+    for (let k = i; k < i + 3; k += 1) {
+      uv[k * 2] = (points.getX(k) - STAGE.rect[0]) / 2;
+      uv[k * 2 + 1] = (points.getZ(k) - STAGE.rect[1]) / 2;
+    }
+  }
+  solid.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+  const texture = new DataTexture(rgba, MASK_SIZE, MASK_SIZE);
+  texture.wrapS = texture.wrapT = RepeatWrapping;
+  texture.magFilter = LinearFilter;
+  texture.minFilter = LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
+  texture.needsUpdate = true;
+  return texture;
 }
 
 /** The deck top: limestone, border and coin as runs of equal cells, the waves as strips. */
@@ -430,7 +552,16 @@ function quay(parts: Parts): void {
   const kerb = z1 + STAGE.kerbM;
   parts.span(x0, STAGE.skirtBottomY, z0, x1, D - 0.02, kerb, 0x3d3b3c);
   parts.raw(paving());
-  parts.span(x0, D - 0.02, z1, x1, D + 0.24, kerb, 0x5a5755);
+  const { left, right } = SLIPWAY;
+  parts.span(x0, D - 0.02, z1, left, D + 0.24, kerb, 0x5a5755);
+  parts.span(right, D - 0.02, z1, x1, D + 0.24, kerb, 0x5a5755);
+  // Close the launch ramp to pedestrians without carrying the kerb across the slipway.
+  for (const x of [left, right]) {
+    parts.place(new CylinderGeometry(0.08, 0.09, 1.1, 6), 0xcb6033, x, D + 0.55, kerb - 0.2);
+  }
+  const rope = sagging(new Vector3(left, D + 1, kerb - 0.2),
+    new Vector3(right, D + 1, kerb - 0.2), 0.42, 8);
+  for (let i = 1; i < rope.length; i += 1) parts.beam(rope[i - 1], rope[i], 0.04, 0xd6bc8e);
   for (const boat of STAGE_BOATS) {
     const post = new Vector3(boat.x + 0.6, D + 0.6, z1 + STAGE.kerbM / 2);
     parts.place(new CylinderGeometry(0.15, 0.2, 0.55, 8), 0x2b2b2e, post.x, D + 0.5, post.z);
@@ -453,6 +584,18 @@ function walls(parts: Parts): void {
   const e = EAST_WALL;
   parts.span(e.x0, STAGE.skirtBottomY, e.z0, e.x1, e.top, e.z1, 0x8f877b);
   parts.span(e.x0 - 0.15, e.top, e.z0, e.x1 + 0.1, e.top + 0.35, e.z1, STONE);
+  // Boat stores set into the retaining wall beside the slip. Recessed green slats and a
+  // basalt lintel break up the once blank wall directly ahead of the tunnel exit.
+  for (const z of [837.7, 842.8, 847.9]) {
+    parts.span(e.x0 - 0.045, D, z - 1.97, e.x0, D + 3.75, z + 1.97, BASALT);
+    for (let i = 0; i < 10; i++) {
+      const start = z - 1.72 + 0.345 * i;
+      parts.span(e.x0 - 0.065, D + 0.04, start, e.x0 - 0.04, D + 3.39, start + 0.33,
+        z === 842.8 ? TEAL : GREEN);
+    }
+    parts.span(e.x0 - 0.09, D + 2.8, z - 1.71, e.x0 - 0.06, D + 2.94, z + 1.71, 0xe5e2d0);
+    parts.span(e.x0 - 0.13, D + 3.75, z - 2.04, e.x0, D + 3.96, z + 2.04, STONE);
+  }
   const { z, widthM, heightM } = STAGE.portal;
   const face = w.x1;
   const arch = (half: number, rise: number, x: number): number[] => {
@@ -573,26 +716,6 @@ function stringLights(parts: Parts, bulbs: Parts): void {
     for (const point of sagging(a, b, sag, count).slice(1, -1)) {
       bulbs.place(new IcosahedronGeometry(0.075, 0), 0xffffff, point.x, point.y - 0.09, point.z);
     }
-  }
-}
-
-/** Wooden fishing boats below the quay: painted hull, white band, cream inside, an outboard. */
-function boats(parts: Parts): void {
-  for (const boat of STAGE_BOATS) {
-    const rx = boat.widthM / 2;
-    const rz = boat.lengthM / 2;
-    parts.place(new SphereGeometry(1, 16, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
-      boat.paint, boat.x, 0.3, boat.z, rx, 0.75, rz);
-    parts.place(new CylinderGeometry(1, 1, 0.14, 16, 1, true), 0xeee6d6, boat.x, 0.31, boat.z,
-      rx * 1.005, 1, rz * 1.005);
-    parts.place(new CircleGeometry(1, 16).rotateX(-Math.PI / 2), 0xf0ddab, boat.x, 0.24, boat.z,
-      rx * 0.97, 1, rz * 0.97);
-    for (const dz of [-0.3, 0.25]) {
-      parts.span(boat.x - rx * 0.9, 0.24, boat.z + dz * rz - 0.12, boat.x + rx * 0.9, 0.31,
-        boat.z + dz * rz + 0.12, 0x815939);
-    }
-    parts.span(boat.x - 0.18, 0.2, boat.z + rz - 0.5, boat.x + 0.18, 0.75, boat.z + rz - 0.15,
-      0x2a2b2d);
   }
 }
 
@@ -787,10 +910,31 @@ export function buildStageSet(): StageSet {
   parts.span(ALLEY.x0, D, ALLEY.z0, ALLEY.x1, ALLEY.top, ALLEY.z1, 0x1c1b1d);
   furniture(parts, coalParts);
   stringLights(parts, bulbParts);
-  boats(parts);
+  fishingBay(parts);
+  // The return of the waterfront seen beyond the slip, entirely outside the playable quay.
+  parts.span(-3706.4, 2.32, 864, -3702, D, 887, BASALT);
+  for (let step = 0; step < 9; step++) {
+    const x = -3706.4 - (9 - step) * 0.29;
+    parts.span(x, 2.35, 875.4, x + 0.29, 2.36 + (step + 1) * (D - 2.36) / 9, 877.2, STONE);
+  }
+  for (const [i, top] of [10.8, 13.8, 10.2].entries()) {
+    const z0 = 864.4 + i * 7.4;
+    const h: House = {
+      x0: -3705.4, x1: -3702, z0, z1: z0 + 7.4, base: D, top,
+      plaster: [0xf1ddaf, 0xfff5df, 0xe7baa0][i], roof: TILE[i],
+      trim: [TEAL, GREEN, OXBLOOD][i], fronts: i === 2 ? ['west', 'south'] : ['west'],
+    };
+    parts.span(h.x0, D, h.z0, h.x1, h.top, h.z1, h.plaster);
+    hipRoof(parts, h);
+    for (const side of h.fronts) front(parts, h, side);
+  }
 
-  const solidMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
-  const solid = new Mesh(parts.merge(), solidMaterial);
+  const solidGeometry = parts.merge();
+  const pavingMask = calcadaMask(solidGeometry);
+  const solidMaterial = new MeshStandardMaterial({
+    vertexColors: true, roughness: 0.88, map: pavingMask,
+  });
+  const solid = new Mesh(solidGeometry, solidMaterial);
   solid.name = 'stage:set';
   solid.castShadow = true;
   solid.receiveShadow = true;
@@ -886,6 +1030,7 @@ export function buildStageSet(): StageSet {
     dispose(): void {
       for (const mesh of meshes) mesh.geometry.dispose();
       boardMaterial.map?.dispose();
+      pavingMask.dispose();
       for (const material of materials) material.dispose();
       smoke.dispose();
     },

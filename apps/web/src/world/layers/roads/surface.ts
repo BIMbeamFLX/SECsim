@@ -35,7 +35,7 @@ export interface SurfaceArrays {
    * 1 / ROAD_UNITS_PER_M metres, distance along the road in 1 / ALONG_UNITS_PER_M metres
    * (wrapped every ALONG_WRAP_M), and feature + 8 * priority + 64 * surface index. On asphalt
    * the feature is the lane count (1..5), FEATURE_ZEBRA or FEATURE_WORN; on pavements 1 draws
-   * the kerb, FEATURE_ZEBRA the flush landing; 0 is plain.
+   * the kerb, FEATURE_ZEBRA the flush landing; 0 is plain. Features 2 and 3 dress the walking routes with stone inlays.
    */
   road: Int16Array;
   /** Triangles of the base roads first, then the detail that is only drawn close up. */
@@ -59,9 +59,22 @@ export const FEATURE_ZEBRA = 6;
 /** Feature value of unpainted asphalt that still shows wear and dusty edges. */
 export const FEATURE_WORN = 7;
 
+/** Reuse the stone ribbon and its metre coordinates, including on curves and steep grades. */
+export const FEATURE_WAVE = 2;
+export const FEATURE_BORDER = 3;
+
 /** Feature of one segment of a road, see SurfaceArrays.road. */
 export function segmentFeature(plan: RoadPlan, segment: number): number {
-  if (plan.style.surface !== 'asphalt' || !plan.style.vehicle) return 0;
+  const { road, style } = plan;
+  if (plan.mode === 'surface' && (style.surface === 'cobble' || style.surface === 'calcada')) {
+    if (road.kind === 'pedestrian' && road.name === 'Avenida Arriaga') return FEATURE_WAVE;
+    if (road.kind === 'footway' && road.name === 'Promenade do Funchal') return FEATURE_BORDER;
+    if (road.id === 'cowork-descent' || (road.kind === 'pedestrian' &&
+      (road.name === 'Rua da Carreira' || road.name === 'Rua Doutor Fernão de Ornelas'))) {
+      return FEATURE_BORDER;
+    }
+  }
+  if (style.surface !== 'asphalt' || !style.vehicle) return 0;
   const mark = plan.marked[segment];
   if (mark === MARK_NONE) return 0;
   if (mark === MARK_ZEBRA) return FEATURE_ZEBRA;

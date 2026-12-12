@@ -38,6 +38,8 @@ machine the clock keeps ticking until the world is ready. Press **Esc** to skip 
 
 ## The week in pictures
 
+[Explore the Madeira locations and their photographic references](docs/W1-MADEIRA.md)
+
 | Sunday · The invitation | Sunday night · Old Town |
 | --- | --- |
 | ![A bright orange message appears beside the printer in a grey office](docs/img/readme/intro-office.jpg) | ![Cutaway of the shared flat with three bedrooms, two laptops and a table set in the tiled courtyard](docs/img/readme/housewarming.jpg) |

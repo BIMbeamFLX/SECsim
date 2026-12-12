@@ -51,6 +51,8 @@ export interface PlacementInput {
    * the story frames figures in front of a door.
    */
   clearings?: readonly PlantClearing[];
+  /** The two gardens flanking the fictional south gate, on the full playable map. */
+  coworkGarden?: boolean;
 }
 
 /** A circle on the ground without scattered plants, metres. */
@@ -352,6 +354,25 @@ export function* placePlantsInSteps(input: PlacementInput): Generator<void, Plan
     push(x, z, species, index, 7, MAPPED_CHANNEL, true);
     taken.add(takenKey(x, z));
   });
+
+  if (input.coworkGarden) {
+    // Leave the stunt approach (z=765.5), both downhill lanes and the cross street unobstructed.
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 8; i++) {
+        const x = 159.25 + side * (4.25 + 0.6 * rand(i, side, 150));
+        const z = 773.5 + i * 2.25;
+        const shrub = i % 3 === 0 ? 'hydrangea' : 'strelitzia';
+        if (!occ.blocked(x, z, Occ.Building | Occ.Path | Occ.Road, 0.9)) {
+          push(x, z, shrub, i, side, 151, true);
+        }
+        if (i !== 1 && i !== 6) continue;
+        const tx = x + side * 3.1;
+        if (taken.has(takenKey(tx, z)) || occ.blocked(tx, z, Occ.Building | Occ.Path | Occ.Road, 2.1)) continue;
+        push(tx, z, i === 1 ? 'palm' : 'jacaranda', i, side, 158, true);
+        taken.add(takenKey(tx, z));
+      }
+    }
+  }
 
   /** Visit a jittered lattice over the whole world; yields after every row. */
   function* scatter(

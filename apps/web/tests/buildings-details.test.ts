@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Building, Vec2 } from '../src/world/format';
 import { buildingGeometry, buildingTextures, outlineKey } from '../src/world/layers/buildings';
+import { dressStreetFronts } from '../src/world/layers/buildings/streets';
 import { findSentryBoxes, hasBalconyGeometry } from '../src/world/layers/buildings/extras';
 import {
   Balcony,
@@ -70,6 +71,35 @@ function search(make: (i: number) => Building, accept: (p: BuildingPlan) => bool
   }
   throw new Error('no building of the wanted kind in 400 seeds');
 }
+
+describe('Madeira street fronts', () => {
+  it('selects the exposed wall only, preserves party walls and skips tunnels', () => {
+    const p = search(i => house('front' + i, rectangle(4000, 0, 9, 4)),
+      candidate => candidate.style.facade === Facade.Traditional);
+    const points: Vec2[] = [[3999, 2], [4010, 2]];
+    const road = { id: 1, name: 'Rua de Santa Maria', kind: 'pedestrian', points,
+      width_m: 3.2, tunnel: false, bridge: false };
+    dressStreetFronts([p], [{ ...road, tunnel: true }]);
+    expect(p.layouts.some(w => w.street)).toBe(false);
+    const front = p.outline.findIndex((a, i) => a[1] === 0 && p.outline[(i + 1) % 4][1] === 0);
+    p.layouts[front].shared = true;
+    dressStreetFronts([p], [road]);
+    expect(p.layouts.some(w => w.street)).toBe(false);
+    p.layouts[front].shared = false;
+    dressStreetFronts([p], [road]);
+    expect(p.layouts.filter(w => w.street)).toHaveLength(1);
+    expect(p.layouts[front].front).toBe(true);
+    expect(p.layouts[front].doorBay).toBeGreaterThanOrEqual(0);
+    p.layouts[front].balcony = Balcony.All;
+    const near = buildBuildingMesh([p], 0, flat);
+    const mid = buildBuildingMesh([p], 1, flat);
+    p.layouts[front].street = false;
+    const plain = buildBuildingMesh([p], 0, flat);
+    expect(near.indices.length).toBeGreaterThan(plain.indices.length);
+    expect(near.indices.length - plain.indices.length).toBeLessThanOrEqual(3 * 120 * 3);
+    expect(buildBuildingMesh([p], 1, flat).indices.length).toBe(mid.indices.length);
+  });
+});
 
 describe('wall layout', () => {
   it('drops the vertices on straight walls and keeps the corners', () => {

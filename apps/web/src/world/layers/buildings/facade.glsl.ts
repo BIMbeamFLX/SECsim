@@ -432,6 +432,24 @@ void secWall(float along, float y, vec2 fw) {
         float inset = smoothstep(0.4, 0.34, max(panel.x, panel.y));
         float split = secSpan(pg.x, -0.012, 0.012, fw.x);
         inner = accent * (0.7 + 0.3 * r2) * mix(1.0, 0.7 + 0.3 * inset, detail);
+        if (front) {
+          // Original painted doors on Rua de Santa Maria. Position the seascape on the
+          // recessed timber, so its grain, central seam, doorknob and transom stay intact.
+          vec2 uv = vec2(q.x, q.y / 0.84);
+          float aa = clamp(px / ww, 0.003, 0.06);
+          vec3 sky = mix(vec3(0.99, 0.55, 0.17), vec3(0.055, 0.28, 0.56), wr);
+          vec3 mural = mix(vec3(1.0, 0.77, 0.41), sky, smoothstep(0.3, 1.0, uv.y));
+          float u = mix(uv.x, 1.0 - uv.x, step(0.5, wr2));
+          float disc = length(vec2(u - 0.73, (uv.y - 0.74) * 1.7));
+          mural = mix(mural, vec3(1.0, 0.88, 0.52), 1.0 - smoothstep(0.14-aa, 0.14+aa, disc));
+          float cape = 0.71 - u * 0.43 - 0.08 * abs(u - 0.32) + 0.035 * sin(20.0 * u + wr);
+          mural = mix(mural, vec3(0.034, 0.155, 0.14), 1.0 - smoothstep(cape-aa, cape+aa, uv.y));
+          float wave = uv.y + 0.028 * sin(u * 8.0 + uv.y * 12.0 + wr3 * 5.0);
+          float foam = smoothstep(0.74, 0.94, fract(wave * 9.0));
+          vec3 water = mix(vec3(0.015, 0.08, 0.24), vec3(0.08, 0.68, 0.65), wave * 2.1);
+          mural = mix(mural, water + foam * 0.23, 1.0 - smoothstep(0.42-aa, 0.42+aa, wave));
+          inner = mix(inner, mural * mix(0.8, 1.0, inset), detail);
+        }
         inner = mix(inner, accent * 0.3, split * detail);
         float knob = step(length(vec2(pg.x - 0.07, pg.y - sill - 1.02)), 0.035) * detail;
         inner = mix(inner, vec3(0.7, 0.55, 0.25), knob);

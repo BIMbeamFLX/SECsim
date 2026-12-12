@@ -291,7 +291,10 @@ describe('the Câmara stage', () => {
       expect(solid.min.x).toBeGreaterThanOrEqual(-3778.5);
       expect(solid.max.x).toBeLessThanOrEqual(-3701.5);
       expect(solid.min.z).toBeGreaterThanOrEqual(805);
-      expect(solid.max.z).toBeLessThanOrEqual(862);
+      // The moorings and rubble mole extend into the basin, beyond the navigable deck.
+      expect(solid.max.z).toBeGreaterThan(900);
+      expect(solid.max.z).toBeLessThanOrEqual(905);
+      expect(stageBoxes().every((box) => box.max[2] <= STAGE.rect[3] + 1)).toBe(true);
       expect(solid.min.y).toBeCloseTo(STAGE.skirtBottomY, 3);
       expect(solid.max.y).toBeLessThan(20);
       // String lights hang over the deck, the coals lie on the grill.

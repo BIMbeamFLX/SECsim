@@ -196,13 +196,16 @@ export function validateBuildings(value: unknown): Building[] {
   return list.map((entry, i) => {
     const path = `buildings[${i}]`;
     const o = asObject(entry, path);
+    const height = asPositive(o.height_m, `${path}.height_m`);
+    // The Lido entrance has two low storeys. Honour any later survey over the bake's fallback.
+    const isLido = o.id === 'w1470235859' && o.height_source === 'default';
     return {
       id: asId(o.id, `${path}.id`),
       ring: asRing(o.ring, `${path}.ring`),
       holes: optional(o.holes, `${path}.holes`, (v, p) =>
         asArray(v, p).map((hole, h) => asRing(hole, `${p}[${h}]`)),
       ),
-      height_m: asPositive(o.height_m, `${path}.height_m`),
+      height_m: isLido ? 6.8 : height,
       levels: optional(o.levels, `${path}.levels`, asNumber),
       roof_shape: optional(o.roof_shape, `${path}.roof_shape`, asString),
       colour: optional(o.colour, `${path}.colour`, asString),
