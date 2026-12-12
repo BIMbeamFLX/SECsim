@@ -1,4 +1,5 @@
 /** A single message at the stall. No mesh mission state, unlock or inventory item. */
+import { RELAY } from './market-relay.data';
 import './market-relay.css';
 
 export interface MarketRelay {
@@ -27,10 +28,9 @@ export function createMarketRelay(container: HTMLElement, boxed: boolean): Marke
   const panel = add(container, 'section');
   panel.className = 'hud-panel market-relay';
   panel.dataset.phase = 'ready';
-  panel.setAttribute('aria-label', 'Market mesh');
-  add(panel, 'h3', 'Market mesh');
-  add(panel, 'strong', boxed ? '“Coffee on the way. Wake the clankers.”' :
-    '“One kilo for the flat. Can you pick it up?”');
+  panel.setAttribute('aria-label', RELAY.title);
+  add(panel, 'h3', RELAY.title);
+  add(panel, 'strong', boxed ? RELAY.boxed : RELAY.nephew);
   const route = add(panel, 'div');
   route.className = 'market-relay-route';
   add(route, 'span', 'Stall');
@@ -39,13 +39,13 @@ export function createMarketRelay(container: HTMLElement, boxed: boolean): Marke
   const second = add(route, 'i');
   add(route, 'span', boxed ? 'Flat' : 'Nephew');
 
-  const status = add(panel, 'p', 'No direct signal. Pass the message along.');
+  const status = add(panel, 'p', RELAY.hint);
   status.setAttribute('role', 'status');
   const button = add(panel, 'button');
   button.className = 'market-relay-send';
   button.type = 'button';
   add(button, 'kbd', 'E').className = 'ui-key';
-  add(button, 'span', 'Relay message');
+  add(button, 'span', RELAY.send);
 
   // Use the game clock so opening the menu also pauses the relay.
   let waiting = AUTO_SEND_S;
@@ -62,7 +62,7 @@ export function createMarketRelay(container: HTMLElement, boxed: boolean): Marke
 
   return {
     get prompt() {
-      return button.disabled ? button.textContent! : 'E · Relay message';
+      return button.disabled ? button.textContent! : 'E · ' + RELAY.send;
     },
     update(dt, interact) {
       const step = Math.max(0, dt);
@@ -78,9 +78,8 @@ export function createMarketRelay(container: HTMLElement, boxed: boolean): Marke
       }
       if (elapsed >= 2 * HOP_S && panel.dataset.phase !== 'delivered') {
         panel.dataset.phase = 'delivered';
-        status.textContent = boxed ? 'Clanker awake. It brewed the receipt.' :
-          'Nephew on foot. Proof of walk.';
-        button.textContent = 'Delivered in 2 hops';
+        status.textContent = boxed ? RELAY.flatReply : RELAY.nephewReply;
+        button.textContent = RELAY.delivered;
       }
       return elapsed >= 2 * HOP_S + RECEIPT_S;
     },

@@ -123,7 +123,7 @@ function reasonOf(index: CdeIndex, l: StoryLine): string {
   return `Appears ${n} times in ${short(l.file)}: edit it in the lore file view`;
 }
 
-function screenplay(index: CdeIndex, u: StoryUnit): HTMLElement {
+export function screenplay(index: CdeIndex, u: StoryUnit): HTMLElement {
   if (!u.lines.length) return h('p', { class: 'cde-muted', text: 'No lines.' });
   return h('div', { class: 'cde-mis-script' }, u.lines.map((l) => {
     const isCaption = l.speaker === null;
@@ -350,6 +350,7 @@ export function render(root: HTMLElement, args: string[]): () => void {
       route && !story.byRef.has(route) ? h('p', {
         class: 'cde-warn cde-mono', text: `No unit '${route}' in the story: showing all units.`,
       }) : '',
+      h('a', { class: 'cde-btn', href: href('screenplay'), text: 'Review the Week 1 screenplay' }),
       toolbar(story, names, refill),
       lanes);
     refill();

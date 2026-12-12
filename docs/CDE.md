@@ -57,7 +57,7 @@ node scripts/cde.ts apply cde-changes.json
 
 ## Views
 
-Keys 1 to 8 switch tabs. Routes are hashes, `#/<view>/<args>`.
+Keys 1 to 9 switch tabs. Routes are hashes, `#/<view>/<args>`.
 
 1. **Open** `#/open/<filter>`: tiles, the board, open points in CLAUDE.md, checks, GitHub.
 2. **Map** `#/map/<world>/<place>`: the baked worlds as a 2D map with places, NPCs and counts.
@@ -69,6 +69,22 @@ Keys 1 to 8 switch tabs. Routes are hashes, `#/<view>/<args>`.
    documents, both editable.
 7. **Media** `#/media/...`: voice-over and video work lists.
 8. **Structure** `#/structure`: git as CDE states, the pipeline, modules, documents, commits.
+
+9. **Screenplay** `#/screenplay/01` opens the Week 1 scene desk. Use `CDE-W1.cmd` from
+   a development checkout on Windows, then open the local link it prints.
+
+### Reviewing Week 1
+
+- Select a scene in the left column. The middle column reads `docs/W1-SCREENPLAY.md`.
+  **Edit scene** opens just its Markdown body. **Ctrl+S** or **Save scene** updates the
+  draft. An asterisk marks unsaved edits while you switch scenes in this tab. Save before
+  closing it. Open **Full draft** for titles, performance notes and the production handoff.
+- The right column shows the current game, including hints and alternative replies. The
+  count measures linked sources, not production readiness. Additional scripts can span
+  multiple days. Click an editable line to change it in the game source. Leaving the field
+  saves it, **Esc** cancels. The original kick-off remains locked. Rebuild to update a demo.
+- Use **Scene notes** for tasks, discussion and asset requests. Hosted edits stay in the
+  export queue. Local changes remain in the development checkout for the next PR.
 
 ## For bots
 

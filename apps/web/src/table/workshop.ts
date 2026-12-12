@@ -2,6 +2,7 @@ import type { HeistHaul } from '../lockin/rooms/w1.heist';
 import type { TapeSlot } from '../minigames/pingpong/tape';
 import { SLOTS, tableLink } from './model';
 import { mountTable } from './portable';
+import { WORKSHOP } from './workshop.data';
 import './workshop.css';
 
 interface WorkshopOptions {
@@ -48,13 +49,11 @@ export function mountWorkshop(container: HTMLElement, options: WorkshopOptions):
   const chat = add(copy, 'div', 'stt-chat');
   chat.setAttribute('aria-live', 'polite');
   const who = add(chat, 'b', '', 'SCARF  /  OFFICE CHAT');
-  const line = add(chat, 'p', '', build
-    ? 'Dude. I’m at work. I opened your game and now I’m at work. Can you send JUST the table?'
-    : 'It fits on my phone. Even the dodgy bit of tape. Did you leave that in on purpose?');
+  const line = add(chat, 'p', '', build ? WORKSHOP.request : WORKSHOP.demo);
   const intro = line.textContent;
   const instruction = add(copy, 'p', 'stt-task', build
-    ? 'Pick a tape spot. Serve once to test the bounce.'
-    : replay ? 'Play a round or take a copy home.' : 'Show the crowd one serve. Watch the tape.');
+    ? WORKSHOP.practice
+    : replay ? 'Play a round or take a copy home.' : WORKSHOP.serve);
   const right = add(sheet, 'div', 'stt-board');
   const board = add(right, 'div', 'stt-host');
   const rack = add(copy, 'div', 'stt-row stt-rack');
@@ -71,7 +70,7 @@ export function mountWorkshop(container: HTMLElement, options: WorkshopOptions):
       button.onclick = () => select(position);
       picks.push(button);
     }
-    const alt = add(actions, 'button', 'stt-text', 'Optional escape room · Proof of Coffee');
+    const alt = add(actions, 'button', 'stt-text', WORKSHOP.alternative);
     alt.onclick = options.onCoffee;
     add(right, 'div', 'stt-kit', [
       haul?.coffee === 'nephew' ? 'Coffee via nephew' : haul?.coffee ? 'Market coffee' : 'Borrowed coffee',
@@ -125,7 +124,7 @@ export function mountWorkshop(container: HTMLElement, options: WorkshopOptions):
     if (build) {
       who.textContent = 'SCARF  /  OFFICE CHAT';
       line.textContent = intro;
-      instruction.textContent = 'Pick a tape spot. Serve once to test the bounce.';
+      instruction.textContent = WORKSHOP.practice;
       shareStatus.textContent = '';
     }
     dispose = mountTable(board, position, {
@@ -137,14 +136,14 @@ export function mountWorkshop(container: HTMLElement, options: WorkshopOptions):
         next.disabled = false;
         if (build) {
           who.textContent = 'LGTM  /  COMPATIBILITY CHECK';
-          line.textContent = '“Gamepad required.” Scarf replies, “I have a thumb.”';
-          instruction.textContent = 'Keep this bounce and let Scarf play by touch.';
-          shareStatus.textContent = 'Same tape for the courtyard match at 13:00.';
-          next.textContent = 'E  ·  Enable touch & play';
+          line.textContent = WORKSHOP.compatibility;
+          instruction.textContent = WORKSHOP.touch;
+          shareStatus.textContent = WORKSHOP.match;
+          next.textContent = WORKSHOP.enable;
         } else {
-          line.textContent = 'That hit the edge btw. The boss just asked for the file. He’s losing 2–0.';
-          instruction.textContent = 'LGTM wants to post your score to the office chat.';
-          next.textContent = 'E  ·  Decline & head to the BBQ';
+          line.textContent = WORKSHOP.score;
+          instruction.textContent = WORKSHOP.post;
+          next.textContent = WORKSHOP.decline;
         }
       },
     });

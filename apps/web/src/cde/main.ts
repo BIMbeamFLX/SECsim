@@ -11,7 +11,7 @@
  *   view has focus, so typing is never cut off. Keep UI state (selection, filters, scroll)
  *   in module variables so a re-render restores it.
  * - The shell wraps `root` in a `.cde-panel` titled `~/secsim/<view>/<args> $`; views add
- *   their own `.cde-panel`s inside. Keys 1-8 switch tabs while no input has focus.
+ *   their own `.cde-panel`s inside. Keys 1-9 switch tabs while no input has focus.
  * - Each view imports only its own stylesheet `./<name>.css`; shared classes and tokens are
  *   listed at the top of cde.css: use them, do not invent new colours or panel looks.
  * - Link between views with router.ts (`go`, `href`), never by importing main.
@@ -37,6 +37,7 @@ const VIEWS: Record<ViewName, () => Promise<View>> = {
   lore: () => import('./views/lore'),
   media: () => import('./views/media'),
   structure: () => import('./views/structure'),
+  screenplay: () => import('./views/screenplay'),
 };
 
 const LABELS: Record<ViewName, string> = {
@@ -48,6 +49,7 @@ const LABELS: Record<ViewName, string> = {
   lore: 'Lore',
   media: 'Media',
   structure: 'Structure',
+  screenplay: 'Screenplay',
 };
 
 const app = document.getElementById('cde') ?? document.body.appendChild(h('div', { id: 'cde' }));
