@@ -231,6 +231,8 @@ export function createBbq(
         holdCrowd();
       } else if (action === 'slip') {
         ctx.flags.set('slip');
+      } else if (action === 'frame-photo') {
+        grey.aim(ctx.player());
       } else if (action === 'photo') {
         grey.photo();
         ctx.flags.set('photo');

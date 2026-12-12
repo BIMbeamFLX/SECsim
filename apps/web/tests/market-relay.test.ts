@@ -4,6 +4,8 @@ import { createMarketRelay } from '../src/week1/heist/market-relay';
 class Node extends EventTarget {
   children: Node[] = [];
   dataset: Record<string, string> = {};
+  props = new Map<string, string>();
+  style = { setProperty: (name: string, value: string) => this.props.set(name, value) };
   className = '';
   textContent = '';
   disabled = false;
@@ -45,6 +47,22 @@ describe('the market mesh teaser', () => {
     expect(relay.update(2.5, true)).toBe(true);
     relay.dispose();
     expect(panel.removed).toBe(true);
+  });
+
+  it('carries the packet across both links on game time, including a pause mid-hop', () => {
+    const { relay, route } = open(false);
+    const [a, b] = route.children.filter((node) => node.tag === 'i');
+    relay.update(0, true);
+    relay.update(0.25, false);
+    relay.update(0, false);
+    expect(a.props.get('--hop')).toBe('0.5');
+    expect(b.props.has('--hop')).toBe(false);
+    relay.update(0.5, false);
+    expect(a.props.get('--hop')).toBe('1');
+    expect(b.props.get('--hop')).toBe('0.5');
+    relay.update(2, false);
+    expect(b.props.get('--hop')).toBe('1');
+    relay.dispose();
   });
 
   it('delivers and exits on its own if the player takes no action', () => {

@@ -44,6 +44,7 @@
 }
 
 .market-relay-route i {
+  position: relative;
   height: 3px;
   background: var(--ui-line);
 }
@@ -57,14 +58,27 @@
   transform-origin: left;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  .market-relay-route i::after {
-    transition: transform 0.5s linear;
-  }
+.market-relay-route i.live::after {
+  transform: scaleX(var(--hop, 0));
 }
 
-.market-relay-route i.live::after {
-  transform: scaleX(1);
+@media (prefers-reduced-motion: no-preference) {
+  .market-relay[data-phase='relaying'] .market-relay-route i.live::before {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    top: 50%;
+    left: calc(var(--hop, 0) * 100%);
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--ui-phosphor);
+    box-shadow: 0 0 9px var(--ui-phosphor);
+    transform: translate(-50%, -50%);
+  }
+  .market-relay-route i.live:has(~ i.live)::before {
+    display: none;
+  }
 }
 
 .market-relay-route span:first-child,

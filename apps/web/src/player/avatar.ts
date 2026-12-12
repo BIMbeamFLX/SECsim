@@ -128,6 +128,8 @@ export interface AvatarInfo {
 
 /** Options of createCharacterAvatar. */
 export interface CharacterAvatarOptions {
+  /** Follow the player's acceleration and turns on foot. */
+  playerMotion?: boolean;
   /** Decorative walkers keep moving at constant speed while their rig is distance-culled. */
   constantWalk?: boolean;
   /** Named story actors use their registered art during model loading or pack outages. */
@@ -263,7 +265,7 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
       }
       model = loaded;
       if (options.tint) tintCharacter(loaded.object, options.tint);
-      animator = createAnimator(loaded);
+      animator = createAnimator(loaded, options.playerMotion);
       animator.setStance(stance, true);
       animator.setHeadYaw(headYaw);
       placeholder?.dispose();
@@ -308,7 +310,7 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
         if (pendingWalkS < 0.2) return;
         animator.update(pendingWalkS, walkSpeed);
       } else {
-        animator?.update(dt + pendingWalkS, walkSpeed);
+        animator?.update(dt + pendingWalkS, walkSpeed, pose);
       }
       pendingWalkS = 0;
     },
@@ -389,6 +391,7 @@ export function createBuilderAvatar(
 ): CharacterAvatar {
   return createCharacterAvatar({
     name: 'builder',
+    playerMotion: true,
     storyActor: true,
     url: `${baseUrl}${BUILDER_FILE}`,
     onError,

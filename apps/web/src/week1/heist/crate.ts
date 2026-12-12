@@ -120,7 +120,7 @@ export function createCrate(
     if (crate) return;
     const prop = buildCrate();
     const unsolid = solidBox(ctx, CRATE_AT, placeAt(ctx, prop.object, CRATE_AT), CRATE_HALF);
-    prop.setOpen(ctx.flags.has('adapters'));
+    prop.setOpen(ctx.flags.has('adapters'), true);
     crate = { prop, unsolid };
   }
 
@@ -197,6 +197,7 @@ export function createCrate(
   function lgtm(): void {
     phase = 'solving';
     closePanel();
+    crate?.prop.scan();
     queue.say('LGTM', CRATE.lgtm);
     queue.then(() => solve('lgtm'));
   }
@@ -216,6 +217,7 @@ export function createCrate(
       return true;
     }
     fails += 1;
+    crate?.prop.reject();
     digits = '';
     note = result === 'decoy' ? '' : CRATE.wrong;
     render();
@@ -248,6 +250,7 @@ export function createCrate(
       raise();
       // The lid follows the flag, also when it is set or cleared from outside.
       crate?.prop.setOpen(ctx.flags.has('adapters'));
+      crate?.prop.tick(dt);
       if (phase === 'locked' && ctx.flags.has('adapters')) phase = 'open';
       if (phase === 'open') {
         // Open already (just now, or before a reload): the step ends once nothing is said.

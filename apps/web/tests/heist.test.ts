@@ -571,6 +571,30 @@ describe('the crate on the mole', () => {
 });
 
 describe('the coffee at the Market Hall', () => {
+  it('runs the coffee mill on a sale and releases it with the stall', () => {
+    const world = heist();
+    world.start('market-coffee');
+    world.at(AT_COUNTER.x, AT_COUNTER.z);
+    world.run(0.2);
+    const wheel = world.scene.getObjectByName('coffee-flywheel')!;
+    const drawer = world.scene.getObjectByName('ground-coffee')!;
+    const closed = drawer.position.z;
+    expect(wheel.rotation.z).toBe(0);
+    world.e();
+    world.press('Digit2');
+    world.run(0.5);
+    expect(wheel.rotation.z).toBeLessThan(-1);
+    expect(drawer.position.z).toBe(closed);
+    world.run(2.1);
+    expect(drawer.position.z).toBeGreaterThan(closed + 0.1);
+    const rest = wheel.rotation.z;
+    world.run(0.4);
+    expect(wheel.rotation.z).toBe(rest);
+    world.start('sleep-tue');
+    world.run(0.2);
+    expect(world.scene.getObjectByName('coffee-flywheel')).toBeUndefined();
+  });
+
   it('lets the nephew deliver when no scooter stands near: 2 for just the coffee', () => {
     const world = heist();
     world.start('market-coffee');

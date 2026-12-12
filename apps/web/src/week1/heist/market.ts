@@ -14,6 +14,7 @@ import { PRICES } from '../../wallet/prices.data';
 import type { Week1Context } from '../types';
 import { VENDOR_ART } from './badge';
 import { type Cargo, createCargo } from './cargo';
+import { installCoffeeMill } from './coffee-mill';
 import { MARKET, VENDOR } from './lines.data';
 import { createMarketRelay, type MarketRelay } from './market-relay';
 import { MARKET_STALL, TOURIST_FLAGS, VENDOR_SPOT } from './places';
@@ -64,7 +65,12 @@ export function createMarket(
   options: MarketOptions = {},
 ): Market {
   /** The counter, its solid box and the flags while they stand; null otherwise. */
-  let stall: { props: HeistProp[]; unsolid: () => void } | null = null;
+  let stall: {
+    counter: HeistProp;
+    pennants: ReturnType<typeof buildTouristFlags>;
+    mill: ReturnType<typeof installCoffeeMill>;
+    unsolid: () => void;
+  } | null = null;
   // Where the vehicles say the bag rides (spec 3.3): a scooter's rack or the trailer it tows.
   const cargo = options.cargo ?? createCargo(ctx.scene, ctx.cargoAnchor);
   const keys = options.keys === undefined ? windowKeys() : options.keys;
@@ -120,14 +126,15 @@ export function createMarket(
     const unsolid = solidBox(ctx, MARKET_STALL, placeAt(ctx, counter.object, MARKET_STALL),
       COUNTER_HALF);
     placeAt(ctx, pennants.object, TOURIST_FLAGS);
-    stall = { props: [counter, pennants], unsolid };
+    stall = { counter, pennants, mill: installCoffeeMill(counter.object), unsolid };
   }
 
   /** Take the stall down: its box out of the physics world, the counter and flags freed. */
   function lowerStall(): void {
     if (!stall) return;
     stall.unsolid();
-    for (const prop of stall.props) prop.dispose();
+    stall.counter.dispose();
+    stall.pennants.dispose();
     stall = null;
   }
 
@@ -160,6 +167,7 @@ export function createMarket(
   function sell(fob: boolean, box?: boolean): void {
     closeChoice();
     phase = 'sold';
+    stall?.mill.grind();
     ctx.wallet.pay('coffee', PRICES.coffeeBag.value);
     ctx.flags.set('coffee');
     const at = ctx.player();
@@ -232,6 +240,8 @@ export function createMarket(
       // Staged at the step's start; here too, should the step have begun before this part.
       raiseStall();
       stage();
+      stall?.mill.tick(dt);
+      if (playerTo(ctx, TOURIST_FLAGS) < 40) stall?.pennants.tick(dt);
       if (phase === 'sold') {
         if (queue.busy) return false;
         if (relay === 'pending') relay = createMarketRelay(ctx.container, ctx.flags.has('coffee-box'));

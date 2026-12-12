@@ -537,7 +537,7 @@ describe('interactive exchanges', () => {
     run(story, 30, at);
     expect(prompts).toHaveLength(1);
     expect(story.skipBeat()).toBe(true);
-    expect(log.filter((line) => line.startsWith('act '))).toEqual(['act slip', 'act photo']);
+    expect(log.filter((line) => line.startsWith('act '))).toEqual(['act slip', 'act frame-photo', 'act photo']);
     expect(story.objective()?.id).toBe('pay-poncha');
   });
 

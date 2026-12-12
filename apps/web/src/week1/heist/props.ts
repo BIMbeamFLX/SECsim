@@ -8,14 +8,16 @@ import {
   BoxGeometry,
   BufferGeometry,
   CanvasTexture,
-  CircleGeometry,
   CylinderGeometry,
   DoubleSide,
   Float32BufferAttribute,
   Group,
   type Material,
+  MathUtils,
   Mesh,
   MeshStandardMaterial,
+  SphereGeometry,
+  TorusGeometry,
   SRGBColorSpace,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -28,8 +30,11 @@ export interface HeistProp {
 
 /** The crate: a prop whose lid opens. */
 export interface CrateProp extends HeistProp {
-  /** Swing the lid back (true) or shut it. */
-  setOpen(open: boolean): void;
+  /** Restores and reduced motion go straight to the matching pose. */
+  setOpen(open: boolean, immediate?: boolean): void;
+  reject(): void;
+  scan(): void;
+  tick(dt: number): void;
 }
 
 const ORANGE = 0xf7931a;
@@ -86,7 +91,7 @@ function signTexture(): CanvasTexture | null {
   return texture;
 }
 
-/** The vendor's coffee counter: 1.4 m long, two open sacks of beans, a sign, a sats sticker. */
+/** The vendor's coffee counter: 1.4 m long, two open sacks of beans, a sign and a brass cup emblem. */
 export function buildCoffeeStall(): HeistProp {
   const wood = new MeshStandardMaterial({ color: 0x7a4e2c, roughness: 0.85 });
   const burlap = new MeshStandardMaterial({ color: 0xa3825a, roughness: 1 });
@@ -103,16 +108,32 @@ export function buildCoffeeStall(): HeistProp {
   ];
   const sacks = [-0.38, 0.38].map((x) =>
     new CylinderGeometry(0.15, 0.17, 0.32, 14).translate(x, 1.08, -0.06));
-  const tops = [-0.38, 0.38].map((x) =>
+  const tops: BufferGeometry[] = [-0.38, 0.38].map((x) =>
     new CylinderGeometry(0.13, 0.13, 0.02, 14).translate(x, 1.245, -0.06));
   const sign = new Mesh(new BoxGeometry(0.56, 0.28, 0.03).translate(-0.68, 2.4, -0.2), board);
-  const sticker = new Mesh(new CircleGeometry(0.11, 20).translate(0.42, 0.56, 0.277), orange);
+  // Keep the sacks and the beans batched. Staggered rings leave the burlap rim clear.
+  for (const x of [-0.38, 0.38]) {
+    for (let i = 0; i < 38; i++) {
+      const r = 0.019 * Math.sqrt(i);
+      const a = i * 2.4;
+      tops.push(new SphereGeometry(1, 6, 4).scale(0.024, 0.014, 0.015)
+        .rotateY(a * 0.45).translate(x + r * Math.cos(a), 1.28 - 0.24 * r, r * Math.sin(a) - 0.06));
+    }
+  }
+  // A cup and saucer in relief. A blank orange disc here looked like an objective marker.
+  const cup = solid([
+    new CylinderGeometry(0.104, 0.07, 0.123, 14).scale(1, 1, 0.22).translate(0, 0.55, 0.277),
+    new TorusGeometry(0.046, 0.011, 5, 14).translate(0.093, 0.56, 0.285),
+    new BoxGeometry(0.247, 0.012, 0.027).translate(0, 0.477, 0.28),
+    ...[-0.042, 0.01, 0.062].map((x) =>
+      new BoxGeometry(0.01, 0.05, 0.015).rotateZ(-0.22).translate(x, 0.661, 0.28)),
+  ], orange);
   return prop('heist-coffee-stall', [
     solid(timber, wood),
     solid(sacks, burlap),
     solid(tops, beans),
     sign,
-    sticker,
+    cup,
   ], texture ? [texture] : []);
 }
 
@@ -129,7 +150,7 @@ function pennant(x: number, y: number): BufferGeometry {
 }
 
 /** The tourist stall's little flags: two poles 3.2 m apart and eleven flags in three colours. */
-export function buildTouristFlags(): HeistProp {
+export function buildTouristFlags(): HeistProp & { tick(dt: number): void } {
   const pole = new MeshStandardMaterial({ color: 0xdedad2, roughness: 0.6 });
   const colours = [0xd62828, 0x2a9d3c, 0xf2c230].map(
     (color) => new MeshStandardMaterial({ color, roughness: 0.8, side: DoubleSide }),
@@ -147,48 +168,161 @@ export function buildTouristFlags(): HeistProp {
     mesh.castShadow = false;
     meshes.push(mesh);
   });
-  return prop('heist-tourist-flags', meshes);
+  const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const cloth = meshes.slice(1).map((m) => m.geometry);
+  let time = 0;
+  return {
+    ...prop('heist-tourist-flags', meshes),
+    tick(dt) {
+      if (reduced?.matches || dt <= 0) return;
+      time += dt;
+      // Bend each triangle around its stitched edge. A gust travels down the string.
+      for (const geometry of cloth) {
+        const { position, normal } = geometry.attributes;
+        for (let tip = 2; tip < position.count; tip += 3) {
+          const x = position.getX(tip);
+          const angle = 0.27 + 0.24 * Math.sin(3 * time - x * 2) + 0.11 * Math.sin(7 * time - x);
+          const c = Math.cos(angle);
+          const s = Math.sin(angle);
+          position.setXYZ(tip, x, 2.675 - 0.22 * c, 0.22 * s);
+          for (let i = tip - 2; i <= tip; i++) normal.setXYZ(i, 0, s, c);
+        }
+        position.needsUpdate = normal.needsUpdate = true;
+      }
+    },
+  };
 }
 
-/** The crate: 0.9 × 0.62 × 0.62 m of planks, the lock on its front, adapters under the lid. */
+/** A two-digit lock on a shipping crate, with twelve adapters in a fitted tray. */
 export function buildCrate(): CrateProp {
   const wood = new MeshStandardMaterial({ color: 0x9a6b3c, roughness: 0.9 });
   const planks = new MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
   const orange = new MeshStandardMaterial({ color: ORANGE, roughness: 0.4, metalness: 0.3 });
   const dark = new MeshStandardMaterial({ color: 0x1d1d20, roughness: 0.5 });
   const white = new MeshStandardMaterial({ color: 0xeeeeea, roughness: 0.6 });
-  const body = [new BoxGeometry(0.9, 0.6, 0.62).translate(0, 0.3, 0)];
+  const steel = new MeshStandardMaterial({ color: 0xb3b8bd, roughness: 0.38, metalness: 0.55 });
+  const box = (w: number, h: number, d: number, x: number, y: number, z: number) =>
+    new BoxGeometry(w, h, d).translate(x, y, z);
+  const body = [box(0.9, 0.49, 0.62, 0, 0.245, 0)];
   const slats: BufferGeometry[] = [];
-  for (const y of [0.12, 0.48]) {
-    slats.push(new BoxGeometry(0.92, 0.07, 0.64).translate(0, y, 0));
+  for (const side of [-1, 1]) {
+    body.push(box(0.9, 0.11, 0.04, 0, 0.545, side * 0.29),
+      box(0.04, 0.11, 0.54, side * 0.43, 0.545, 0));
+    slats.push(box(0.06, 0.6, 0.64, side * 0.42, 0.3, 0));
   }
-  for (const x of [-0.42, 0.42]) slats.push(new BoxGeometry(0.06, 0.6, 0.64).translate(x, 0.3, 0));
-  // Adapters in the open top: little white blocks, seen once the lid is up.
-  const adapters: BufferGeometry[] = [];
-  for (let i = 0; i < 6; i += 1) {
-    adapters.push(new BoxGeometry(0.09, 0.06, 0.07)
-      .translate(-0.28 + (i % 3) * 0.28, 0.605, i < 3 ? -0.12 : 0.12));
+  for (const y of [0.12, 0.435]) slats.push(box(0.92, 0.07, 0.64, 0, y, 0));
+
+  // The recess keeps the sockets below the lid even when the crate is closed.
+  const foam: BufferGeometry[] = [box(0.81, 0.012, 0.53, 0, 0.496, 0)];
+  const cases: BufferGeometry[] = [];
+  const pins: BufferGeometry[] = [];
+  for (const z of [-0.19, -0.02, 0.15]) {
+    for (const x of [-0.3, -0.1, 0.1, 0.3]) {
+      cases.push(box(0.112, 0.079, 0.098, x, 0.5415, z));
+      for (const dx of [-0.022, 0.022]) {
+        foam.push(new CylinderGeometry(0.011, 0.011, 0.003, 8).translate(x + dx, 0.581, z));
+        pins.push(box(0.012, 0.012, 0.044, x + dx, 0.54, z + 0.071));
+      }
+    }
   }
-  const lock = [new BoxGeometry(0.24, 0.15, 0.03).translate(0.2, 0.36, 0.32)];
-  const wheels = [0.15, 0.25].map((x) =>
-    new BoxGeometry(0.06, 0.09, 0.02).translate(x, 0.36, 0.34));
+  const adapters = solid(cases, white);
+  adapters.name = 'crate-adapters';
+
+  // The catch stays on the front. Its tongue and two straps travel with the lid.
+  const lock = solid([box(0.24, 0.15, 0.035, 0.12, 0.36, 0.327),
+    ...[0.04, 0.2].map((x) => box(0.024, 0.063, 0.043, x, 0.474, 0.341))], orange);
+  lock.name = 'crate-lock';
+  const bolt = solid([box(0.2, 0.026, 0.022, 0, 0, 0)], steel);
+  bolt.name = 'crate-bolt';
+  bolt.position.set(0.12, 0.474, 0.355);
+  const wheels = [0.072, 0.168].map((x, i) => {
+    const dial = solid([new CylinderGeometry(0.039, 0.039, 0.061, 10).rotateZ(Math.PI / 2)], dark);
+    dial.name = 'crate-wheel-' + i;
+    dial.position.set(x, 0.36, 0.336);
+    const marks = Array.from({ length: 10 }, (_, k) =>
+      box(k === 0 ? 0.05 : 0.028, 0.005, 0.003, 0, 0, 0.039).rotateX(k * Math.PI / 5));
+    dial.add(solid(marks, steel));
+    return dial;
+  });
   const lid = new Group();
   lid.name = 'crate-lid';
-  // The hinge runs along the back edge of the top.
-  lid.position.set(0, 0.6, -0.31);
-  lid.add(solid([new BoxGeometry(0.92, 0.05, 0.64).translate(0, 0.025, 0.31)], planks));
-  const crate = prop('heist-crate', [
-    solid(body, wood),
-    solid(slats, planks),
-    solid(adapters, white),
-    solid(lock, orange),
-    solid(wheels, dark),
-  ]);
-  crate.object.add(lid);
+  lid.position.set(0, 0.6, -0.32);
+  lid.add(solid(Array.from({ length: 5 }, (_, i) =>
+    box(0.92, 0.05, 0.126, 0, 0.025, 0.064 + i * 0.128)), planks));
+  lid.add(solid([box(0.08, 0.2, 0.012, 0.12, -0.075, 0.645),
+    ...[-0.335, 0.335].map((x) => box(0.047, 0.011, 0.64, x, 0.055, 0.32))], steel));
+  const tray = new Group();
+  tray.name = 'crate-tray';
+  tray.add(solid(foam, dark), adapters, solid(pins, steel));
+  tray.visible = false;
+  const crate = prop('heist-crate', [solid(body, wood), solid(slats, planks), lock, bolt, ...wheels]);
+  crate.object.add(lid, tray);
+
+  const motion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let open = false;
+  let action: 'reject' | 'scan' | 'release' | null = null;
+  let time = 0;
+  const start = [0, 0];
+  function rest(): void {
+    action = null;
+    bolt.position.x = open ? 0.28 : 0.12;
+    lid.rotation.x = open ? -1.9 : 0;
+    tray.visible = open;
+    orange.color.setHex(open ? 0x44dc9b : ORANGE);
+    for (const wheel of wheels) wheel.rotation.x = 0;
+  }
   return {
     ...crate,
-    setOpen(open: boolean): void {
-      lid.rotation.x = open ? -1.9 : 0;
+    setOpen(value, immediate = false) {
+      if (value === open && !immediate) return;
+      open = value;
+      if (!open || immediate || motion?.matches) return rest();
+      wheels.forEach((wheel, i) => { start[i] = wheel.rotation.x; });
+      orange.color.setHex(ORANGE);
+      action = 'release';
+      time = 0;
+    },
+    reject() {
+      if (open) return;
+      action = 'reject';
+      time = 0;
+      orange.color.setHex(0xf23c28);
+    },
+    scan() {
+      if (open) return;
+      rest();
+      action = 'scan';
+      time = 0;
+    },
+    tick(dt) {
+      if (!action) return;
+      time += Math.max(0, dt);
+      if (action === 'reject') {
+        const t = Math.min(1, time / 0.38);
+        if (!motion?.matches) bolt.position.x = 0.12 + 0.014 * Math.sin(5 * Math.PI * t) * (1 - t);
+        if (t === 1) rest();
+      } else if (action === 'scan') {
+        if (!motion?.matches) {
+          wheels[0].rotation.x = time * 3;
+          wheels[1].rotation.x = time * 30;
+        }
+      } else if (motion?.matches || time >= 1.08) {
+        rest();
+      } else {
+        // Stop the drums in sequence, retract the bolt, then let the lid rebound on its stop.
+        wheels.forEach((wheel, i) => {
+          const turn = Math.ceil(start[i] / (2 * Math.PI)) * 2 * Math.PI + (i + 1) * Math.PI * 2;
+          const progress = MathUtils.smoothstep(time, 0, 0.22 + i * 0.08);
+          wheel.rotation.x = MathUtils.lerp(start[i], turn, progress);
+        });
+        bolt.position.x = 0.12 + 0.16 * MathUtils.smoothstep(time, 0.26, 0.42);
+        if (time >= 0.42 && !tray.visible) {
+          orange.color.setHex(0x44dc9b);
+          tray.visible = true;
+        }
+        lid.rotation.x = -1.98 * MathUtils.smoothstep(time, 0.42, 0.95)
+          + 0.08 * MathUtils.smoothstep(time, 0.95, 1.08);
+      }
     },
   };
 }

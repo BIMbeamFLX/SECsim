@@ -102,7 +102,7 @@ export const beats: readonly BeatDef[] = [
         text: "Friday. Coffee and a game with Scarf before the bank calls your number. The list.",
       },
       { atS: 3.3, action: 'slip' },
-      { atS: 5.1, look: 'photographer' },
+      { atS: 5.1, look: 'photographer', action: 'frame-photo' },
       // The flash, the word CLICK and the flyer's toast (week1/monday/grey.ts).
       { atS: 6.9, action: 'photo' },
       // A caption, no speaker: the grey gentleman never says a word.

@@ -350,6 +350,31 @@ describe('the slip shot', () => {
 });
 
 describe('the grey gentleman', () => {
+  it('raises the viewfinder on cue, then plants one foot through each stride', () => {
+    const scene = new Scene();
+    const grey = createGreyGentleman(scene, {} as HTMLElement);
+    open.push(grey);
+    grey.show();
+    const camera = scene.getObjectByName('press-camera')!;
+    expect(camera.position.y).toBeLessThan(1.2);
+    grey.aim(STAGE_SPOTS.franchovy);
+    grey.update(0.7);
+    expect(camera.position.y).toBeGreaterThan(1.28);
+    expect(camera.position.y).toBeLessThan(1.48);
+    grey.update(0.8);
+    expect(camera.position.y).toBeCloseTo(1.57);
+    expect(grey.photo()).toBe(true);
+    grey.update(GREY.turnS + 1.2 / GREY.stepsPerS);
+    expect(camera.position.y).toBeLessThan(1.2);
+    const shoe = scene.getObjectByName('right-shoe')!;
+    const planted = shoe.getWorldPosition(new Vector3());
+    grey.update(0.3 / GREY.stepsPerS);
+    expect(shoe.getWorldPosition(new Vector3()).distanceTo(planted)).toBeLessThan(0.001);
+    expect(scene.getObjectByName('left-shoe')!.position.y).toBeGreaterThan(0.19);
+    grey.hide();
+    expect(scene.children).toHaveLength(0);
+  });
+
   it('waits, photographs once, turns, walks off to the alley and fades out there', () => {
     const scene = new Scene();
     const grey = createGreyGentleman(scene, {} as HTMLElement);

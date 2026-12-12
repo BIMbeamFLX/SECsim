@@ -50,6 +50,11 @@ export function createMarketRelay(container: HTMLElement, boxed: boolean): Marke
   // Use the game clock so opening the menu also pauses the relay.
   let waiting = AUTO_SEND_S;
   let elapsed = 0;
+  const reduced = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  function drawHop(link: HTMLElement, progress: number) {
+    const t = reduced?.matches ? Number(progress >= 1) : Math.min(progress, 1);
+    link.style.setProperty('--hop', String(t));
+  }
   function send(): void {
     if (button.disabled) return;
     button.disabled = true;
@@ -71,7 +76,10 @@ export function createMarketRelay(container: HTMLElement, boxed: boolean): Marke
         if (interact || waiting <= 0) send();
         return false;
       }
+      const before = elapsed;
       elapsed += step;
+      if (before < HOP_S) drawHop(first, elapsed / HOP_S);
+      if (elapsed >= HOP_S && before < 2 * HOP_S) drawHop(second, elapsed / HOP_S - 1);
       if (elapsed >= HOP_S && !second.className) {
         second.className = 'live';
         status.textContent = boxed ? 'You → Flat' : 'You → Nephew';

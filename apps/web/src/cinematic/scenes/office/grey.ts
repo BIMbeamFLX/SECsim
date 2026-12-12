@@ -9,9 +9,7 @@
 import {
   type BufferGeometry,
   CapsuleGeometry,
-  Color,
   CylinderGeometry,
-  Float32BufferAttribute,
   InstancedMesh,
   LatheGeometry,
   Matrix4,
@@ -20,7 +18,7 @@ import {
   TorusGeometry,
   Vector2,
 } from 'three';
-import { boxAt, merge, placeMatrix } from './kit';
+import { boxAt, merge, placeMatrix, tint } from './kit';
 
 /** Greys of the figure (linear factors of the material colour). */
 const TONES = {
@@ -35,20 +33,6 @@ const TONES = {
   ledger: 0x3a3b3c,
   page: 0xd8d8d4,
 } as const;
-
-/** Paint every vertex of a geometry one colour. */
-function tint(geometry: BufferGeometry, hex: number): BufferGeometry {
-  const c = new Color(hex);
-  const count = geometry.attributes.position.count;
-  const colours = new Float32Array(count * 3);
-  for (let i = 0; i < count; i += 1) {
-    colours[i * 3] = c.r;
-    colours[i * 3 + 1] = c.g;
-    colours[i * 3 + 2] = c.b;
-  }
-  geometry.setAttribute('color', new Float32BufferAttribute(colours, 3));
-  return geometry;
-}
 
 /** Bowler hat at a head top height: dome, band and a brim curled at the sides. */
 function bowler(y: number): BufferGeometry[] {
@@ -73,10 +57,11 @@ function bowler(y: number): BufferGeometry[] {
 }
 
 /** Head without a face, with the unlit cigar in front of where a mouth would be. */
-function head(y: number): BufferGeometry[] {
+function head(y: number, withCigar = true): BufferGeometry[] {
   const skull = new SphereGeometry(0.1, 18, 12);
   skull.scale(0.9, 1.1, 0.98);
   skull.translate(0, y, 0);
+  if (!withCigar) return [tint(skull, TONES.skin), ...bowler(y + 0.085)];
   const cigar = new CylinderGeometry(0.011, 0.012, 0.12, 8);
   cigar.rotateX(Math.PI / 2 - 0.25);
   cigar.translate(0.02, y - 0.05, 0.13);
@@ -100,6 +85,9 @@ function coat(hem: number, shoulder: number): BufferGeometry {
   geometry.scale(1, 1, 0.68);
   return tint(geometry, TONES.coat);
 }
+
+/** Share the office wardrobe with the articulated street photographer. */
+export const greyWardrobe = { coat, head, tones: TONES };
 
 /** Standing Grey Gentleman facing +z, feet on y = 0, with his briefcase in the right hand. */
 export function standingGeometry(): BufferGeometry {

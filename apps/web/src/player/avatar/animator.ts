@@ -9,6 +9,8 @@ import {
   Quaternion,
   Vector3,
 } from 'three';
+import type { AvatarPose } from '../avatar';
+import { createFootMotion } from './footMotion';
 import {
   type BlendSpeeds,
   type ClipWeights,
@@ -50,7 +52,7 @@ export interface AnimatorInfo {
 /** Drives the clips of one character. */
 export interface Animator {
   /** Advance by dt seconds at the given ground speed, m/s. */
-  update(dt: number, speed: number): void;
+  update(dt: number, speed: number, pose?: AvatarPose): void;
   /** Switch stance; immediate skips the blend. */
   setStance(stance: Stance, immediate?: boolean): void;
   /** Extra head turn about the vertical axis, radians; positive turns towards +x. */
@@ -117,7 +119,8 @@ function upperBodyLife(model: CharacterModel, idle: AnimationClip | null): Anima
 }
 
 /** Create the animator for a loaded model; missing clips are simply never played. */
-export function createAnimator(model: CharacterModel): Animator {
+export function createAnimator(model: CharacterModel, playerMotion = false): Animator {
+  const motion = playerMotion ? createFootMotion(model) : null;
   const mixer = new AnimationMixer(model.scene);
   const { joints, object } = model;
   const play = (clip: AnimationClip | null): AnimationAction | null => {
@@ -259,7 +262,7 @@ export function createAnimator(model: CharacterModel): Animator {
   }
 
   const animator: Animator = {
-    update(dt: number, speed: number): void {
+    update(dt: number, speed: number, pose?: AvatarPose): void {
       const moving = stance === 'stand' ? speed : 0;
       weights = easeWeights(weights, locomotionWeights(moving, speeds), AVATAR.blendRate, dt);
       const k = 1 - Math.exp(-AVATAR.blendRate * Math.max(dt, 0));
@@ -278,7 +281,8 @@ export function createAnimator(model: CharacterModel): Animator {
       walk?.setEffectiveTimeScale(rates.walk);
       run?.setEffectiveTimeScale(rates.run);
       rate = rates.common;
-      // Undo the accents before the head turn. Mixers skip tracks whose values did not change.
+      // Undo the overlays in reverse order. Mixers skip tracks whose values did not change.
+      motion?.restore();
       restoreGesture();
       gestureT += dt;
       if (head && headTurned) head.quaternion.copy(headAnimated);
@@ -286,11 +290,13 @@ export function createAnimator(model: CharacterModel): Animator {
       mixer.update(dt);
       applyHeadYaw();
       applyGesture();
+      motion?.apply(dt, stance === 'stand' ? pose : undefined);
     },
     gesture(): void {
       if (stance === 'stand') gestureT = 0;
     },
     setStance(next: Stance, immediate = false): void {
+      motion?.reset();
       if (next !== 'stand') {
         restoreGesture();
         gestureT = Infinity;
@@ -318,6 +324,7 @@ export function createAnimator(model: CharacterModel): Animator {
       applyWeights();
     },
     withIdlePose<T>(build: () => T): T {
+      motion?.reset();
       restoreGesture();
       if (head && headTurned) head.quaternion.copy(headAnimated);
       headTurned = false;
@@ -344,6 +351,7 @@ export function createAnimator(model: CharacterModel): Animator {
       };
     },
     dispose(): void {
+      motion?.reset();
       restoreGesture();
       mixer.stopAllAction();
       mixer.uncacheRoot(model.scene);
