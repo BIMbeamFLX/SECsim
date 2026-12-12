@@ -6,6 +6,7 @@ import { safeStorage } from './collectibles/store';
 import { CONFIG } from './config';
 import { installDebugApi, parseUrlOptions } from './debug';
 import { installUiFonts, within } from './fonts';
+import { replaySession } from './util/gameStorage';
 import { createGame } from './game';
 import { detectGpu } from './render/gpu';
 import { planQuality, type QualityPlan, takeGameTier } from './render/introQuality';
@@ -25,6 +26,11 @@ async function start(): Promise<void> {
   // Inter and Chakra Petch, preloaded from the asset base; the system font stands in until then.
   const fonts = installUiFonts(document, ASSET_BASE);
   const params = new URLSearchParams(window.location.search);
+  // Never fall through to the persistent game if an embedded replay lost its host.
+  if (params.has('replay') && window.parent !== window && !replaySession) {
+    overlay.textContent = 'Reopen this mission from the logbook.';
+    return;
+  }
   const options = parseUrlOptions(window.location.search);
   // The address wins, then the tier chosen in the menu. With neither the game decides: it
   // starts on the tier that fits the GPU (or the one it settled on last time) and adapts.
@@ -48,7 +54,7 @@ async function start(): Promise<void> {
     muted: params.get('audio') === '0',
   });
   (window as unknown as { __secsimTheme?: unknown }).__secsimTheme = theme;
-  const intro = await startIntro({
+  const intro = replaySession ? null : await startIntro({
     search: window.location.search,
     assetBaseUrl: ASSET_BASE,
     quality: plan.intro,
@@ -90,10 +96,16 @@ async function start(): Promise<void> {
         onAutoTier: (tier) => storeAutoTier(`${gpu}:${tier}`),
         theme,
         // calendar hook: ?step=<objective id> starts the story there; ?flags= is for QA, cheats only.
-        step: options.step,
+        step: replaySession?.step ?? options.step,
         flags: options.flags,
       },
     );
+    if (replaySession) {
+      replaySession.dispose = () => {
+        game.dispose();
+        theme.dispose();
+      };
+    }
     if (data.roads.some(road => road.id === 'w1475010060')) {
       const walk = new URLSearchParams(window.location.search).get('walk');
       if (walk === 'waterfront') game.teleportTo(-328.64, 1532.61);
@@ -117,7 +129,7 @@ async function start(): Promise<void> {
     overlay.replaceChildren(
       document.createTextNode(`World could not be loaded.\n${message}\n\n`),
     );
-    if (params.get('world') !== 'fixture') {
+    if (!replaySession && params.get('world') !== 'fixture') {
       const link = document.createElement('a');
       link.href = '?world=fixture';
       link.textContent = 'Open the synthetic fixture world instead';

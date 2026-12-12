@@ -99,6 +99,8 @@ import { createQuests, createQuestStore, type QuestsDebugApi } from './quests';
 import { questStorage } from './quests/store';
 import { annexOpen, benchChip, courtOpen, firstLightHeld, gameOpen, opensInWeek } from './quests/gates';
 import { rewardHeard } from './quests/log';
+import { replayOpen } from './quests/replay-view';
+import { replaySession } from './util/gameStorage';
 import { annexPrompt } from './quests/logbook';
 import { LOGBOOK } from './quests/logbook.data';
 import { BANK_PHOTO, CITY_APPROACHES, hasCityStory } from './world/layers/props/cityStory';
@@ -1235,6 +1237,7 @@ export async function createGame(
   }
   // quest hook: during a beat the logbook shows the step that beat ends as done, as the chip.
   missionProgress.showLog(() => quests.shown());
+  if (replaySession) story.onStart(replaySession.onStep);
   /** flow hook: progress made elsewhere (or before a reload) ends the matching quest step. */
   function syncStory(dt: number): void {
     storySyncS -= dt;
@@ -1302,7 +1305,7 @@ export async function createGame(
     radio?.update(dt, {
       riding: vehicles.riding,
       menuOpen: hud.menuOpen,
-      cinematic: cinematic !== null,
+      cinematic: cinematic !== null || replayOpen,
       speech: speaking(),
       scene: minigames.active || lockin.active,
       // The week's playlist (weeks done + 1: week 1 until Friday night's end card) and, while
@@ -1690,7 +1693,7 @@ export async function createGame(
       return;
     }
 
-    if (hud.menuOpen || howtoOpen()) {
+    if (hud.menuOpen || replayOpen || howtoOpen()) {
       // The menu and a how-to card pause the island: the last view stays, keys and time stand still.
       input.consume();
       vehicles.setKeysEnabled(false);

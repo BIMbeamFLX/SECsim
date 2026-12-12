@@ -6,6 +6,7 @@ import { type Art2dKey, cssUrl, withArt2d } from '../art2d';
 import { createPlayerPortrait } from './playerPortrait';
 import { FLX } from '../npc/flx.data';
 import { createLevada } from '../minigames/levada';
+import { replaySession } from '../util/gameStorage';
 import { createMissions } from '../missions/page';
 import type { InteriorEntrance } from '../interiors/doors';
 import type { MissionProgress } from '../missions/progress';
@@ -493,6 +494,8 @@ function settingsPage(
       stats.control,
     ),
   );
+  // Starting over or skipping weeks from a replay would leave its selected mission.
+  if (replaySession) return { page, refresh: () => refreshers.forEach((refresh) => refresh()) };
   const newGame = newGameRow(quests);
   refreshers.push(newGame.refresh);
   page.append(newGame.row);

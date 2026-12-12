@@ -4,6 +4,7 @@
  * story's leash lines go through. Nobody calls the turns: the chip and the guide show them.
  * Built once by the game; update() every frame.
  */
+import { gameStorage } from '../util/gameStorage';
 import type { Scene } from 'three';
 import { lineSeconds } from '../objectives/logic';
 import { buildRoadGraph, type NavRoad, type RoadGraph, type TravelMode } from './graph';
@@ -116,11 +117,7 @@ export interface Navigation {
 }
 
 function defaultStorage(): Storage | null {
-  try {
-    return typeof window === 'undefined' ? null : window.localStorage;
-  } catch {
-    return null;
-  }
+  return gameStorage();
 }
 
 function readKey(storage: Storage | null, key: string): string | null {

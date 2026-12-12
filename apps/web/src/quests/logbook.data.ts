@@ -8,6 +8,15 @@ export const LOGBOOK = {
   /** {n} is the week of the current goal. */
   week: 'Week {n}',
   thisWeek: 'This week',
+  replay: {
+    title: 'Replay missions',
+    note: 'Pick a step. Your game stays paused. Replay choices and payments won’t change your save.',
+    play: 'Replay',
+    current: 'Retry',
+    playing: 'Replay · ',
+    back: 'Back to logbook',
+    finished: 'Replay complete. Your save is unchanged.',
+  },
   /** Under "This week" once nothing is open. */
   ended: 'Nothing open. All six weeks are logged.',
   log: 'Logged',

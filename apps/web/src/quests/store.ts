@@ -15,6 +15,7 @@
  *
  * The old keys (story id, counter) are read once by the migration and never removed.
  */
+import { gameStorage, replaySession } from '../util/gameStorage';
 import { readStored, type StorageLike, writeStored } from '../collectibles/store';
 import { STORY } from '../objectives/data';
 import { readW1 } from '../week1/flags';
@@ -46,11 +47,7 @@ export interface QuestStorage extends StorageLike {
 
 /** window.localStorage, or null where it is missing or blocked. */
 export function questStorage(): QuestStorage | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
+  return gameStorage();
 }
 
 /** What the quests key holds: nothing, a log, junk, or the save of a newer build. */
@@ -112,7 +109,7 @@ export type QuestWatch = (changed: (text: string | null) => void) => void;
 
 /** The browser's storage event for the quests key; nothing where there is no window. */
 function watchQuests(changed: (text: string | null) => void): void {
-  if (typeof window === 'undefined') return;
+  if (typeof window === 'undefined' || replaySession) return;
   window.addEventListener('storage', (event) => {
     if (event.key === QUESTS_KEY) changed(event.newValue);
   });

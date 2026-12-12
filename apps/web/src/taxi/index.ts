@@ -5,6 +5,7 @@
  * cargo. The game builds it before the shader warm-up and calls update() every frame; every
  * hook in game.ts is marked "// flow hook".
  */
+import { gameStorage } from '../util/gameStorage';
 import type { Scene } from 'three';
 import { nearestRoadPoint } from '../cinematic/scenes/arrival/handover';
 import type { Road } from '../world/format';
@@ -138,11 +139,7 @@ export interface Taxi {
 }
 
 function defaultStorage(): Storage | null {
-  try {
-    return typeof window === 'undefined' ? null : window.localStorage;
-  } catch {
-    return null;
-  }
+  return gameStorage();
 }
 
 /** True while the taxi holds the input: from the picker until the player steps out. */

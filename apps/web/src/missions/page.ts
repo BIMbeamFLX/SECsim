@@ -1,7 +1,7 @@
 /**
- * The phone's Logbook app. Its home is the crew logbook (src/quests/logbook-view.ts): a book to
- * read, with no row to press. The page also hosts what opens over it: the phone game of a week
- * (opened by E at its venue in the world), the rooms behind a door, the island scenes and the
+ * The phone's Logbook app. Its home is the crew logbook (src/quests/logbook-view.ts): a record
+ * of the crew's work with an option to replay reached steps. The page also hosts the phone
+ * game of a week (E at its venue), the rooms behind a door, the island scenes and the
  * card table. Closing the phone always returns to the logbook.
  */
 import { button, cards, GAMES, node } from './games';
@@ -11,6 +11,7 @@ import { venueWeek } from '../quests/log';
 import { logbookModel } from '../quests/logbook';
 import { LOGBOOK } from '../quests/logbook.data';
 import { useLogbookArt } from '../quests/logbook-art';
+import { replayPicker } from '../quests/replay-view';
 import { renderLogbook } from '../quests/logbook-view';
 import { GROUP_REMOVAL } from '../talks/mapsky.data';
 import type { Week } from '../world/expeditions/types';
@@ -71,7 +72,7 @@ export function createMissions(
     const log = progress.log;
     const venue = venueWeek(log);
     const placed = venue === null || hasVenue(VENUES[venue]);
-    renderLogbook(page, logbookModel(log, placed));
+    renderLogbook(page, logbookModel(log, placed), replayPicker(progress.quests));
   }
   /** The card table of the harbour bar. */
   function cardTable(): void {
@@ -149,6 +150,7 @@ export function createMissions(
   list();
   // A crest that arrives while the logbook shows is drawn at once; games and rooms stay put.
   useLogbookArt(page, () => {
+    if (page.querySelector('.logbook-replays[open]')) return;
     if (page.firstElementChild?.classList.contains('logbook-title')) list();
   });
   return {

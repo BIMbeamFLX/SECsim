@@ -3,6 +3,7 @@
  * the beacon, the flat's door and the place labels. The game builds it once before the shader
  * warm-up (so the door's materials are linked) and calls update() every frame.
  */
+import { gameStorage } from '../util/gameStorage';
 import type { PerspectiveCamera, Scene } from 'three';
 import { createKit, type Kit } from '../cinematic/scenes/arrival/kit';
 import { type Beacon, createBeacon, plateStrength } from '../cinematic/scenes/arrival/props';
@@ -158,11 +159,7 @@ export interface Story {
 }
 
 function defaultStorage(): Storage | null {
-  try {
-    return typeof window === 'undefined' ? null : window.localStorage;
-  } catch {
-    return null;
-  }
+  return gameStorage();
 }
 
 /** Build the story; nothing starts until the handover or a calm moment without the intro. */

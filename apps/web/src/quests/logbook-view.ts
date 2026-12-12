@@ -1,6 +1,6 @@
 /**
  * The crew logbook on the phone: it draws a LogbookModel (logbook.ts) into the page of the
- * Logbook app. It is a book to read: no row is a button, and nothing here changes the log.
+ * Logbook app. The optional replay picker sits above the read-only record.
  * Styles: src/missions/missions.css (.logbook-*).
  */
 import type { ChainRow, LogbookModel, LogRow, WeekRow } from './logbook';
@@ -115,7 +115,11 @@ function section(
  * Draw the logbook into the page, replacing what it showed: what is open, the six weeks (always
  * six rows), then the log, which grows and so comes last.
  */
-export function renderLogbook(page: HTMLElement, model: LogbookModel): void {
+export function renderLogbook(
+  page: HTMLElement,
+  model: LogbookModel,
+  picker?: HTMLElement | null,
+): void {
   const title = el('h3', 'logbook-title', LOGBOOK.title);
   const header = logHeaderUrl();
   if (header) {
@@ -135,6 +139,7 @@ export function renderLogbook(page: HTMLElement, model: LogbookModel): void {
   page.replaceChildren(
     title,
     week,
+    ...(picker ? [picker] : []),
     ...section(LOGBOOK.thisWeek, 'chain', chain, { empty: LOGBOOK.ended }),
     ...section(LOGBOOK.weeks, 'weeks', weeks, { note: LOGBOOK.weeksNote }),
     ...section(LOGBOOK.log, 'log', log, { empty: LOGBOOK.empty }),
