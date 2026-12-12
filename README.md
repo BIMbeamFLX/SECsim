@@ -18,7 +18,7 @@ you check seems to be 21 seconds off.
 | A scene to write or review | [Open the Common Data Environment](#common-data-environment-cde) to compare the script with the game. |
 | A fresh checkout | [Run the small test world](#run-the-test-world). It includes sample terrain, roads and buildings for development. |
 | The approved island assets | [Run Funchal](#run-funchal) to play the story and check the full route. |
-| The private Windows playtest ZIP | [Play Week 1](#play-week-1). No source checkout is needed. |
+| Playtest | [Linux](#linux)<br>[Windows](#windows) |
 
 The full island data and licensed media are distributed separately. The Week 1 playtest
 remains private while clearance for the Sovereign Engineering name is pending.
@@ -57,9 +57,23 @@ Generating terrain alone leaves out the separately licensed models, artwork and 
 
 ## Play Week 1
 
-On Windows, extract the complete playtest ZIP, install Node.js 24 and run `Play-W1.cmd`.
-Keep its terminal open and use the address it prints. The launcher tries another port if
-5378 is busy. To resume a save, use the same browser profile, host and port.
+Install Node.js 24 and extract the full playtest archive, including the `dist/` folder.
+Keep the terminal open and use the address it prints. To resume a save, use the same
+browser profile, host and port.
+
+### Linux
+
+Open a terminal in the extracted folder and run
+
+```sh
+node serve-private.mjs dist 5378 127.0.0.1 --local-play
+```
+
+### Windows
+
+Double-click `Play-W1.cmd` in the extracted folder.
+
+### Controls
 
 During the opening, **N** advances a chapter and **Esc** skips to the ride. In town, follow
 the current goal. The wallet and payments are simulated.
