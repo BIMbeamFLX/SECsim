@@ -34,6 +34,20 @@ describe('the W1 inbox', () => {
     expect(restored.unread()).toBe(0);
   });
 
+  it('preserves replies from another tab when a stale tab advances the story', () => {
+    const { inbox, load } = setup();
+    inbox.start('catch-key');
+    const other = load();
+    other.start('catch-key');
+    inbox.open();
+    expect(inbox.reply('catch-key')).toBe(true);
+    other.start('sleep');
+    expect(other.unread()).toBe(1);
+    const restored = load();
+    restored.start('sleep');
+    expect(restored.open().find(m => m.step === 'catch-key')?.status).toBe('replied');
+  });
+
   it('backfills a resumed day quietly, without future spoilers or out-of-order replies', () => {
     const { inbox, load } = setup();
     inbox.start('unknown');

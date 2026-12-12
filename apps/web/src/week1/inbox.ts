@@ -101,7 +101,14 @@ function load(storage: StorageLike | null): Map<string, Status> {
 
 /** Local story messages, independent of quest progress and the two bedside seals. */
 export function createInbox(flags: Pick<W1Flags, 'has'>, storage: StorageLike | null) {
-  const saved = load(storage);
+  const saved = new Map<string, Status>();
+  // A second game tab can have opened or answered a message since the last objective.
+  function refresh(): void {
+    for (const [step, status] of load(storage)) {
+      const previous = saved.get(step);
+      if (!previous || previous === 'new' || status === 'replied') saved.set(step, status);
+    }
+  }
   function save(): void {
     writeStored(KEY, JSON.stringify(Object.fromEntries(saved)), storage);
   }
@@ -112,6 +119,7 @@ export function createInbox(flags: Pick<W1Flags, 'has'>, storage: StorageLike | 
     start(step: string): void {
       const at = OBJECTIVES.findIndex((goal) => goal.id === step);
       if (at < 0) return;
+      refresh();
       const mail = letters(flags);
       let changed = false;
       visible = [];
@@ -125,7 +133,8 @@ export function createInbox(flags: Pick<W1Flags, 'has'>, storage: StorageLike | 
         if (goal.id === step) pending = message;
         changed = true;
       }
-      if (!visible.some((item) => item.step === pending?.step)) pending = null;
+      if (pending && (saved.get(pending.step) !== 'new' ||
+          !visible.some((item) => item.step === pending?.step))) pending = null;
       if (changed) save();
     },
     unread: (): number =>
@@ -134,6 +143,7 @@ export function createInbox(flags: Pick<W1Flags, 'has'>, storage: StorageLike | 
       pending && { from: pending.from, text: pending.text },
     dismiss(): void { pending = null; },
     open() {
+      refresh();
       pending = null;
       const rows = visible.map((item) => {
         const status = saved.get(item.step);
@@ -144,6 +154,7 @@ export function createInbox(flags: Pick<W1Flags, 'has'>, storage: StorageLike | 
       return rows;
     },
     reply(step: string): boolean {
+      refresh();
       if (!visible.find((item) => item.step === step)?.reply || saved.get(step) !== 'read') {
         return false;
       }
