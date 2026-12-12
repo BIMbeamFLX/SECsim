@@ -23,16 +23,16 @@ export type Verdict = (typeof VERDICTS)[number];
 
 const VERDICT_PREFIX = 'rated: ';
 
-/** Heading pattern per group: the week (W1, Week 1, Woche 1) or the group's name. */
+/** Heading pattern per group: the week (W1, Week 1) or the group's name. */
 function patternOf(group: StoryGroup): RegExp {
   const week = /^w(\d)$/.exec(group);
   if (week) {
     const n = week[1];
-    return new RegExp(`\\bW${n}\\b|\\bweek\\s*${n}\\b|\\bwoche\\s*${n}\\b`, 'i');
+    return new RegExp(`\\bW${n}\\b|\\bweek\\s*${n}\\b`, 'i');
   }
   const names: Record<string, string> = {
-    intro: 'intro', sunday: 'sunday|sonntag', monday: 'monday|montag',
-    talks: 'talks?|vortr[äa]ge?', other: 'other scripts?',
+    intro: 'intro', sunday: 'sunday', monday: 'monday',
+    talks: 'talks?|kick-off', other: 'other scripts?',
   };
   return new RegExp(`\\b(${names[group] ?? group})\\b`, 'i');
 }

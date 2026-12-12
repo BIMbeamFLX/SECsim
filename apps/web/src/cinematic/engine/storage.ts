@@ -10,7 +10,7 @@ export const INTRO_STORAGE_KEY = 'secsim.intro.v2';
 export const INTRO_SEEN = 'seen';
 
 /** URL parameters of automated or developer runs; they suppress the automatic intro. */
-export const DEV_PARAMS = ['photo', 'layers', 'hud', 'world', 'time'] as const;
+export const DEV_PARAMS = ['photo', 'layers', 'hud', 'world', 'time', 'step'] as const;
 
 /** The part of Storage the intro uses. */
 export interface StorageLike {

@@ -19,7 +19,18 @@ describe('parseUrlOptions', () => {
       post: true,
       passersby: true,
       stats: false,
+      step: null,
+      flags: [],
     });
+  });
+
+  it('reads the story step and the week 1 flags for a start mid-week', () => {
+    const options = parseUrlOptions('?step=lock-in&flags=coffee, coffee-box,,');
+    expect(options.step).toBe('lock-in');
+    expect(options.flags).toEqual(['coffee', 'coffee-box']);
+    // An empty step is no step; the game itself warns about an unknown id.
+    expect(parseUrlOptions('?step=%20').step).toBeNull();
+    expect(parseUrlOptions('?step=no-such-step').step).toBe('no-such-step');
   });
 
   it('turns the passers-by off with ?passersby=0 only', () => {

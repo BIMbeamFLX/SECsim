@@ -2,7 +2,8 @@
  * A small game for the quest tests: the real story director over fake ports, the real quest
  * store over a storage in memory and the real sync, with the facts of the game as plain values.
  * The director's save port is wired as src/objectives/index.ts wires it: it resumes from the
- * later of the log's step and its own stored id.
+ * later of the log's step and its own stored id. A save is upgraded to the week 1 calendar at
+ * the start, as game.ts does it.
  */
 import { BEATS, OBJECTIVES, STORY } from '../src/objectives/data';
 import {
@@ -13,6 +14,8 @@ import {
 import { doorOffset, type GroundPoint, laterStored, type WallSpot } from '../src/objectives/logic';
 import { createQuests, createQuestStore, type Quests, type QuestStore } from '../src/quests';
 import type { QuestStorage } from '../src/quests/store';
+import { W1_CHAIN, W1_KEY } from '../src/week1/flags';
+import { upgradeW1Save } from '../src/week1/upgrade';
 
 /** A storage in memory. */
 export interface Memory extends QuestStorage {
@@ -37,22 +40,40 @@ export function memory(seed: Record<string, string> = {}): Memory {
 /** The objective ids in story order. */
 export const IDS: readonly string[] = OBJECTIVES.map((def) => def.id);
 
+/** The steps of week 1 the director runs, Sunday to Friday night: the chain without free time. */
+export const W1: readonly string[] = IDS.filter((id) => id !== STORY.last);
+
+/** The week 1 save of this build: a story id stored next to it is one of this chain. */
+export const ON_CHAIN: Readonly<Record<string, string>> = {
+  [W1_KEY]: JSON.stringify({ v: 1, chain: W1_CHAIN, flags: [] }),
+};
+
+/** A storage of this build whose story stored `story` (no log yet). */
+export function savedAt(story: string, seed: Record<string, string> = {}): Memory {
+  return memory({ ...ON_CHAIN, [STORY.storageKey]: story, ...seed });
+}
+
 const DOOR: WallSpot = { x: 1, z: 885, yaw: Math.PI, distance: 5 };
 /** Where the player stands to reach each goal of the fake world. */
 export const AT = {
   /** Far from every goal. */
   nowhere: { x: 1000, z: 1000 },
   flat: { x: 5, z: 892 },
-  table: doorOffset(DOOR, STORY.tableFrontM, STORY.tableSideM),
+  entry: doorOffset(DOOR, 1.55),
   bed: doorOffset(DOOR, 1.2),
   lido: { x: 300, z: 700 },
   cowork: { x: 174, z: 736 },
+  /** Beside every figure of the fake world (they all stand at one spot). */
+  npc: { x: 175, z: 726.5 },
 } as const satisfies Record<string, GroundPoint>;
 
 /** What the game's systems report, set by the test. */
 export interface WorldFacts {
   owned: string[];
-  pitch: 'seen' | 'skipped' | null;
+  /** Gigi's kick-off talk. */
+  kickoff: 'seen' | 'skipped' | null;
+  /** The kick-off is on screen: the talk, or its skip card after S. */
+  talkOpen: boolean;
   tableOpen: boolean;
   /** Welcome matches lost. */
   losses: number;
@@ -78,11 +99,13 @@ export interface TestGame {
 }
 
 /**
- * Start a game over the storage, as a page load does: the store migrates, the director waits
- * for its first calm moment. `withLog` false wires the director as before the log existed.
+ * Start a game over the storage, as a page load does: the store migrates, the save is upgraded
+ * to the week 1 calendar, the director waits for its first calm moment. `withLog` false wires
+ * the director as before the log existed (no upgrade either).
  */
 export function startGame(storage: Memory, withLog = true): TestGame {
   const store = createQuestStore(storage, () => {});
+  if (withLog) upgradeW1Save(storage, store);
   let beacon: string | null = null;
   const ports: StoryPorts = {
     npcs: {
@@ -115,7 +138,8 @@ export function startGame(storage: Memory, withLog = true): TestGame {
   const director = createStoryDirector(ports);
   const facts: WorldFacts = {
     owned: [],
-    pitch: null,
+    kickoff: null,
+    talkOpen: false,
     tableOpen: false,
     losses: 0,
     lgtmWon: false,
@@ -135,9 +159,11 @@ export function startGame(storage: Memory, withLog = true): TestGame {
     talks: {
       debug: {
         state: () => ({
+          open: facts.talkOpen,
+          talk: facts.talkOpen ? 'kickoff' : null,
           save: {
-            seen: { pitch: facts.pitch === 'seen', money: false },
-            skipped: { pitch: facts.pitch === 'skipped', money: false },
+            seen: { kickoff: facts.kickoff === 'seen', pitch: false, money: false },
+            skipped: { kickoff: facts.kickoff === 'skipped', pitch: false, money: false },
           },
         }),
       },
@@ -190,7 +216,7 @@ export interface Stage {
   reach(game: TestGame): void;
 }
 
-/** The seven steps that end in a beat, in story order. */
+/** The six steps of Sunday and Monday morning that end in a beat, in story order. */
 export const STAGES: readonly Stage[] = [
   {
     step: 'ride-to-flat',
@@ -207,7 +233,7 @@ export const STAGES: readonly Stage[] = [
       game.director.complete('catch-key');
     },
   },
-  { step: 'dinner', beat: 'dinner', at: AT.table, reach: (game) => game.play(0.2, AT.table) },
+  { step: 'dinner', beat: 'dinner', at: AT.entry, reach: (game) => game.play(0.2, AT.entry) },
   {
     step: 'sleep',
     beat: 'sleep',
@@ -217,21 +243,33 @@ export const STAGES: readonly Stage[] = [
       game.director.use();
     },
   },
-  { step: 'walk-lido', beat: 'lido-early', at: AT.lido, reach: (game) => game.play(0.2, AT.lido) },
   {
     step: 'go-to-cowork',
-    beat: 'pablo',
+    beat: 'annex',
     at: AT.cowork,
     reach: (game) => game.play(0.2, AT.cowork),
   },
   {
-    // A won welcome match: the radio is on the shelf and the table is closed.
-    step: 'play-match',
-    beat: 'won',
+    // The kick-off talk ends it: seen, or skipped.
+    step: 'hear-kickoff',
+    beat: 'pablo',
     at: AT.cowork,
     reach: (game) => {
-      game.facts.owned.push('meshtastic');
+      game.facts.kickoff = 'seen';
       game.play(0.6, AT.cowork);
     },
   },
 ];
+
+/**
+ * End the step the director runs as its part would (a talk, a minigame, a room, the end card)
+ * and play its beat out; the step must be the current one.
+ */
+export function finishByPart(game: TestGame, step: string, at: GroundPoint = AT.nowhere): void {
+  if (game.director.state().objective !== step) {
+    throw new Error(`${step} is not the current objective`);
+  }
+  game.director.complete(step);
+  if (game.director.state().phase === 'beat') game.endBeat(at);
+  else game.play(0.6, at);
+}

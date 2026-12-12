@@ -12,7 +12,7 @@ import { toSeed } from '../src/util/random';
 import { pointInRing } from '../src/world/footprints';
 import type { Vec2, WorldData } from '../src/world/format';
 import { gridFromWorld, heightAt } from '../src/world/heightfield';
-import { pergolaTop } from '../src/world/layers/landmarks/cowork';
+import { pergolaPosts, pergolaTop } from '../src/world/layers/landmarks/cowork';
 import {
   chooseLevels,
   COWORK_TECH,
@@ -63,12 +63,6 @@ const PLANTS: [number, number, number][] = [
   [169.2, 724.9, 1.2],
   [178.0, 734.6, 1.1],
 ];
-
-function pergolaPosts(): Rect[] {
-  const { x0, x1, z0, z1 } = COWORK.pergola;
-  const xs = [x0 + 0.15, x0 + (x1 - x0) / 3, x0 + ((x1 - x0) * 2) / 3, x1 - 0.35];
-  return xs.flatMap((x) => [z0 + 0.15, z1 - 0.35].map((z): Rect => [x, z, x + 0.22, z + 0.22]));
-}
 
 function bbox(points: Plan): Rect {
   const xs = points.map((p) => p[0]);
@@ -129,7 +123,7 @@ describe('cowork tech data', () => {
 
   it('keeps standing things off each other and off the courtyard furniture', () => {
     const standing = COWORK_TECH.filter(onGround);
-    const posts = pergolaPosts();
+    const posts = pergolaPosts().map(([x, z]): Rect => [x, z, x + 0.22, z + 0.22]);
     for (const [i, item] of standing.entries()) {
       const plan = footprint(item);
       for (const other of standing.slice(i + 1)) {

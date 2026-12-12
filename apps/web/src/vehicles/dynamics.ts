@@ -2,7 +2,7 @@
  * Arcade driving model of the scooter as a pure function: no three.js, no physics engine.
  * Heading follows the player convention: 0 looks towards +z, PI / 2 towards +x.
  */
-import { SCOOTER } from './config';
+import { SCOOTER, type VehicleTuning } from './config';
 
 /** Kinematic state of a scooter. Position is the ground point between the wheels. */
 export interface ScooterState {
@@ -71,23 +71,27 @@ export function createScooterState(
 }
 
 /** Largest steering angle at a speed, radians: bounded lateral acceleration. */
-export function maxSteerAngle(speed: number): number {
-  const { steerMaxRad, lateralAccelMps2 } = SCOOTER.drive;
+export function maxSteerAngle(speed: number, tuning: VehicleTuning = SCOOTER): number {
+  const { steerMaxRad, lateralAccelMps2 } = tuning.drive;
   const v2 = speed * speed;
   if (!(v2 > 1e-6)) return steerMaxRad;
-  return Math.min(steerMaxRad, Math.atan((lateralAccelMps2 * SCOOTER.wheelbaseM) / v2));
+  return Math.min(steerMaxRad, Math.atan((lateralAccelMps2 * tuning.wheelbaseM) / v2));
 }
 
 /** Yaw rate of a held scooter that pivots under throttle, rad/s; positive turns right. */
-export function pivotYawRate(steer: number): number {
-  const { shoreCreepMps, steerMaxRad } = SCOOTER.drive;
+export function pivotYawRate(steer: number, tuning: VehicleTuning = SCOOTER): number {
+  const { shoreCreepMps, steerMaxRad } = tuning.drive;
   const angle = Math.min(Math.abs(steer), steerMaxRad);
-  return (shoreCreepMps * Math.tan(angle) * Math.sign(steer)) / SCOOTER.wheelbaseM;
+  return (shoreCreepMps * Math.tan(angle) * Math.sign(steer)) / tuning.wheelbaseM;
 }
 
 /** Top speed on level ground, m/s. */
-export function topSpeed(boost: boolean, onRoad = true): number {
-  const { maxSpeedMps, boostSpeedMps, offRoadSpeedFactor } = SCOOTER.drive;
+export function topSpeed(
+  boost: boolean,
+  onRoad = true,
+  tuning: VehicleTuning = SCOOTER,
+): number {
+  const { maxSpeedMps, boostSpeedMps, offRoadSpeedFactor } = tuning.drive;
   return (boost ? boostSpeedMps : maxSpeedMps) * (onRoad ? 1 : offRoadSpeedFactor);
 }
 
@@ -98,8 +102,9 @@ export function wheelHeights(
   z: number,
   heading: number,
   yHint?: number,
+  tuning: VehicleTuning = SCOOTER,
 ): { front: number; rear: number } {
-  const half = SCOOTER.wheelbaseM / 2;
+  const half = tuning.wheelbaseM / 2;
   const fx = Math.sin(heading) * half;
   const fz = Math.cos(heading) * half;
   return {
@@ -114,9 +119,10 @@ export function stepScooter(
   input: ScooterInput,
   dt: number,
   env: ScooterEnv,
+  tuning: VehicleTuning = SCOOTER,
 ): ScooterState {
-  const cfg = SCOOTER.drive;
-  const length = SCOOTER.wheelbaseM;
+  const cfg = tuning.drive;
+  const length = tuning.wheelbaseM;
   if (!(dt > 0) || !Number.isFinite(dt)) return { ...state };
   const h = Math.min(dt, cfg.maxDtS);
   const throttle = axis(input.throttle);
@@ -124,11 +130,11 @@ export function stepScooter(
   const fx = Math.sin(state.heading);
   const fz = Math.cos(state.heading);
 
-  const before = wheelHeights(env, state.x, state.z, state.heading, state.y);
+  const before = wheelHeights(env, state.x, state.z, state.heading, state.y, tuning);
   const grade = (before.front - before.rear) / length;
   const slopeSin = grade / Math.hypot(1, grade);
   const onRoad = env.isRoad ? env.isRoad(state.x, state.z) : true;
-  const limit = topSpeed(input.boost, onRoad);
+  const limit = topSpeed(input.boost, onRoad, tuning);
 
   let speed = state.speed;
   const slopeAccel = -cfg.gravityMps2 * slopeSin * cfg.slopeGain;
@@ -187,7 +193,7 @@ export function stepScooter(
   const pivoting = throttle > 0 && speed >= 0 && (nearShore || speed === 0);
   const turnSpeed = pivoting ? Math.max(speed, cfg.shoreCreepMps) : speed;
 
-  const steerLimit = maxSteerAngle(speed);
+  const steerLimit = maxSteerAngle(speed, tuning);
   const steerBlend = 1 - Math.exp(-cfg.steerRate * h);
   const steer = clamp(
     state.steer + (steerInput * steerLimit - state.steer) * steerBlend,
@@ -198,7 +204,7 @@ export function stepScooter(
   const signedYawRate = yawRate * Math.sign(steer);
   const heading = wrapAngle(state.heading - signedYawRate * h);
 
-  const after = wheelHeights(env, x, z, heading, state.y);
+  const after = wheelHeights(env, x, z, heading, state.y, tuning);
   const pitchTarget = clamp(
     Math.atan((after.front - after.rear) / length),
     -cfg.pitchMaxRad,

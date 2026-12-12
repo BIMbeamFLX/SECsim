@@ -5,7 +5,7 @@ import random
 from pathlib import Path
 
 import pytest
-from PIL import Image, ImageFilter
+from PIL import Image, ImageDraw, ImageFilter
 
 from tools.assets import art2d
 
@@ -56,7 +56,9 @@ def stage(tmp_path: Path, data: bytes) -> Path:
 def test_repo_manifest_is_pinned_and_skips_the_returned_files() -> None:
     entries = art2d.load_art()
     assert art2d.validate_art(entries) == []
-    assert len(entries) == 36 + 84 + 84 + 65
+    # Batch 5: the rabbit's two cutouts; batch 6: four day cards, the kick rental plate and
+    # the tunnel still; batches 8 and 9: the coffee vendor; batch 10: Gigi's kick-off slides.
+    assert len(entries) == 36 + 84 + 84 + 65 + 2 + 6 + 1 + 2 + 10
     orders = {entry["order"] for entry in entries}
     assert "b1-to-portrait" not in orders
     # The Ze sheet and A-pose are reference only; the parrot ships as an icon, not a picture.
@@ -101,6 +103,17 @@ def test_batch_1_redos_replace_their_files_and_stay_light() -> None:
 
 def test_no_row_carries_a_detail_waiver() -> None:
     assert [e["path"] for e in art2d.load_art() if e.get("detail_waiver")] == []
+
+
+def test_the_vendor_cutout_is_cut_from_his_approved_a_pose() -> None:
+    # Felix approved the A-pose on 2026-12-03 (VERDICTS-b8.md); the cut is the size of the
+    # delivered b8-mv-cutout.webp, which concept_cutouts.py made from the same master.
+    cutouts = [entry for entry in art2d.load_art() if entry.get("cutout")]
+    assert [entry["asset"] for entry in cutouts] == ["cutouts-coffee-vendor"]
+    vendor = cutouts[0]
+    assert vendor["source"] == "b8-mv/b8-mv-apose.png"
+    assert vendor["path"] == "art2d/cutouts/coffee-vendor.webp"
+    assert (vendor["width"], vendor["height"], vendor["alpha"]) == (288, 480, True)
 
 
 def test_batch_3_ships_every_accepted_picture_at_its_ordered_size() -> None:
@@ -216,6 +229,37 @@ def test_pin_then_publish_and_check(tmp_path: Path) -> None:
     assert art2d.publish(entries, incoming, root) == []
     target.write_bytes(b"changed")
     assert art2d.check(entries, root) == [entries[0]["path"]]
+
+
+def white_ground_png() -> bytes:
+    """A figure drawn on white like an A-pose concept: an ink outline, white inside it."""
+    image = Image.new("RGB", (120, 200), (255, 255, 255))
+    ImageDraw.Draw(image).rectangle((30, 20, 90, 190), outline=(30, 25, 20), width=4)
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    return buffer.getvalue()
+
+
+def test_validate_wants_a_cutout_to_be_a_bool_with_alpha() -> None:
+    assert art2d.validate_art([row(cutout=True)], pinned=False) == []
+    assert art2d.validate_art([row(cutout="yes")], pinned=False)
+    assert art2d.validate_art([row(cutout=True, alpha=False)], pinned=False)
+
+
+def test_a_cutout_row_cuts_the_figure_from_its_white_ground(tmp_path: Path) -> None:
+    incoming = stage(tmp_path, white_ground_png())
+    root = tmp_path / "repo"
+    # Without the cut the white page has no alpha to give the row.
+    assert art2d.publish([row(width=61, height=171)], incoming, root, pin=True)
+    entries = [row(cutout=True, width=61, height=171)]
+    assert art2d.publish(entries, incoming, root, pin=True) == []
+    with Image.open(art2d.target_of(entries[0], root)) as decoded:
+        size = decoded.size
+        alpha = decoded.convert("RGBA").getchannel("A")
+    # Cropped to the outline; the white inside it stays as figure.
+    assert size == (61, 171)
+    assert alpha.getpixel((30, 85)) == 255
+    assert alpha.getpixel((0, 170)) == 255
 
 
 def test_publish_refuses_a_changed_master(tmp_path: Path) -> None:

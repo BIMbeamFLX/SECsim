@@ -1,10 +1,10 @@
-import { AnimationMixer, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, type Object3D } from 'three';
+import { AnimationMixer, BufferAttribute, BufferGeometry, Group, Mesh, MeshStandardMaterial, Raycaster, Vector3, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { batchMeshes } from '../render/batch';
 import { extendMaterial, insertAfter } from '../render/shader';
 import type { TextureSet } from '../render/textures';
-import { bankCuts, cutChannel, type BankSection } from './channel-cut';
+import { bankCuts, channelFootprint, cutChannel, type BankSection } from './channel-cut';
 import type { WorldData } from './format';
 import { heightAt, type HeightGrid } from './heightfield';
 import type { CutShape } from './layers/roads/cut';
@@ -92,13 +92,13 @@ function surface(geometry: BufferGeometry): Surface {
 }
 
 /** Fit the landing apron to the corrected banks without thinning its vertical edge. */
-function fitBettencourtLanding(geometry: BufferGeometry, grid: HeightGrid): void {
+function fitMarketLandings(geometry: BufferGeometry, grid: HeightGrid): void {
   const position = geometry.getAttribute('position');
   const columns = new Map<string, number[]>();
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i), z = position.getZ(i);
-    // One terrain cell around the four adjusted samples between the two bridges.
-    if (x < 719.7 || x > 751.7 || z < 800.4 || z > 840.4) continue;
+    // Include one terrain cell beyond the graded nodes.
+    if (x < 652 || x > 1108 || z < 752 || z > 1018) continue;
     const key = x + '/' + z;
     const column = columns.get(key);
     if (column) column.push(i);
@@ -200,6 +200,73 @@ function animateFlow(material: MeshStandardMaterial, clock: { value: number }): 
   });
 }
 
+// The surveyed masonry runs across some bridge entrances. Lower the wall
+// crown at each landing before copying the collision proxies. Leave the bed,
+// approach slabs and the parapets along the sides of the deck intact.
+function openBridgeApproaches(root: Group, roads: WorldData['roads'], grid: HeightGrid): void {
+  const entrances = roads.filter(r => r.channelBridge).flatMap(road =>
+    [road.points[0], road.points[road.points.length - 1]].map(([x, z]) => ({
+      x, z, y: heightAt(grid, x, z) - 0.08,
+      // Allow one extra wall sample for oblique crossings.
+      radius: road.width_m / 2 + 2,
+    })));
+  const processed = new Set<BufferGeometry>();
+  const point = new Vector3();
+  root.traverse(node => {
+    if (!(node instanceof Mesh) || processed.has(node.geometry)) return;
+    if (!/^(Basalto |basalt$|cap$|Laje de coroamento$)/.test(node.material.name) ||
+        node.name.startsWith('Bank_land')) return;
+    const geometry: BufferGeometry = node.geometry;
+    processed.add(geometry);
+    const pos = geometry.getAttribute('position');
+    const local = node.matrixWorld.clone().invert();
+    let changed = false;
+    for (let i = 0; i < pos.count; i++) {
+      point.fromBufferAttribute(pos, i).applyMatrix4(node.matrixWorld);
+      const top = point.y;
+      for (const entry of entrances) {
+        if (point.y <= entry.y || (point.x - entry.x) ** 2 + (point.z - entry.z) ** 2 > entry.radius ** 2) continue;
+        point.y = entry.y;
+      }
+      if (point.y === top) continue;
+      point.applyMatrix4(local);
+      pos.setXYZ(i, point.x, point.y, point.z);
+      changed = true;
+    }
+    if (changed) {
+      geometry.computeVertexNormals();
+      geometry.computeBoundingBox();
+      geometry.computeBoundingSphere();
+    }
+  });
+}
+
+// The 8 m raster sometimes samples the river bed instead of the street. Restore
+// the grade across the two downtown channels before clipping the banks. The
+// excavated bed and its collision mesh come from the separate river survey.
+function gradeMarketApproach(grid: HeightGrid, cuts: CutShape[]): void {
+  const banks = channelFootprint(cuts);
+  if (!banks) return;
+  const { cols, rows, heights, sizeX, sizeZ, cellX, cellZ } = grid;
+  const corrections = new Map<number, number>();
+  for (let row = 0; row < rows; row++) {
+    const z = row * cellZ - sizeZ / 2;
+    if (z < 760 || z > 1010) continue;
+    for (let col = 2; col < cols - 2; col++) {
+      const x = col * cellX - sizeX / 2;
+      if (x < 660 || x > 1100 || !banks.blocks(x, z, 2)) continue;
+      // Interpolate between dry samples on this contour, skipping a second
+      // submerged node where the channel runs diagonally across a cell.
+      const west = banks.contains(x - cellX, z) ? 2 : 1;
+      const east = banks.contains(x + cellX, z) ? 2 : 1;
+      const i = row * cols + col;
+      const grade = (east * heights[i - west] + west * heights[i + east]) / (west + east);
+      if (grade - heights[i] > 0.25) corrections.set(i, grade);
+    }
+  }
+  for (const [i, grade] of corrections) heights[i] = grade;
+}
+
 export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: HeightGrid, assetBase: string) {
   if (!data.roads.some(r => r.id === 'w110233700' && r.bridge) ||
       !data.roads.some(r => r.id === 'w110233698' && r.bridge)) return null;
@@ -212,6 +279,8 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
   const survey = core.children.find(o => o.userData.banks_xz)?.userData;
   const routes = network.scene.children.find(o => o.userData.channels)?.userData;
   if (!survey || !routes) throw new Error('Missing Funchal river survey');
+  const cuts = [survey.banks_xz, ...routes.channels].flatMap((s: BankSection[]) => bankCuts(s));
+  gradeMarketApproach(grid, cuts);
   core.position.fromArray(survey.world_origin_x_y_z);
   // The mapped streets supply the paving, and the water shader supplies moving reflections.
   core.traverse(node => {
@@ -221,6 +290,12 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
   });
   root.add(core, network.scene);
   root.updateMatrixWorld(true);
+  const crossings = new Set(['w110233700', 'w1270645214', 'w110233698', 'w1429088032',
+    'w1429088034', 'w1429088046', ...routes.bridges]);
+  for (const road of data.roads) {
+    if (road.bridge && crossings.has(String(road.id))) road.channelBridge = true;
+  }
+  openBridgeApproaches(root, data.roads, grid);
   const proxy = core.getObjectByName('COL_channel');
   if (!proxy) throw new Error('Missing Santa Luzia collision surface');
   const surfaces: Surface[] = [];
@@ -230,7 +305,7 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
   const proxies: Object3D[] = [];
   // The landing and its collision proxy reference the same GLB geometry.
   const landings = network.scene.getObjectByName('Bank_landings');
-  if (landings instanceof Mesh) fitBettencourtLanding(landings.geometry, grid);
+  if (landings instanceof Mesh) fitMarketLandings(landings.geometry, grid);
   network.scene.traverse(o => { if (o.userData.riverCollision) proxies.push(o); });
   for (const o of proxies) collectCollision(o, surfaces);
   const waterSheets = new Set(['flow', 'Água corrente · 58%']);
@@ -294,13 +369,7 @@ export async function loadSantaLuzia(data: Pick<WorldData, 'roads'>, grid: Heigh
     }
     mesh.geometry.setAttribute('uv', uv);
   });
-  const cuts = [survey.banks_xz, ...routes.channels].flatMap((s: BankSection[]) => bankCuts(s));
   const ground = excavate(grid, cuts, surfaces);
-  const crossings = new Set(['w110233700', 'w1270645214', 'w110233698', 'w1429088032',
-    'w1429088034', 'w1429088046', ...routes.bridges]);
-  for (const road of data.roads) {
-    if (road.bridge && crossings.has(String(road.id))) road.channelBridge = true;
-  }
   grid.channelCuts = cuts;
   const gravelMaterials = [...materials].filter(m => gravelNames.has(m.name));
   const embeddedMaps = new Set([...materials].map(m => m.map));

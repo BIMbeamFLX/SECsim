@@ -3,6 +3,7 @@
  * meeting room, kitchenette, lift and clock. Animated parts are returned as handles.
  */
 import {
+  BoxGeometry,
   type BufferGeometry,
   CanvasTexture,
   CapsuleGeometry,
@@ -10,8 +11,10 @@ import {
   Color,
   CylinderGeometry,
   DoubleSide,
+  Float32BufferAttribute,
   Group,
   InstancedMesh,
+  LatheGeometry,
   type Material,
   Mesh,
   MeshBasicMaterial,
@@ -23,6 +26,8 @@ import {
   ShapeGeometry,
   SphereGeometry,
   type Texture,
+  TorusGeometry,
+  Vector2,
   Vector3,
 } from 'three';
 import { withArt2d } from '../../../art2d';
@@ -39,6 +44,7 @@ import {
   DESK,
   DESK_X,
   deskPlaces,
+  DRESSING,
   KITCHEN,
   LIFT,
   MEETING,
@@ -143,6 +149,42 @@ function named(mesh: Mesh, name: string): Mesh {
   return mesh;
 }
 
+/** Bake neutral ambient falloff once, without an extra draw or shadow pass. */
+function shade(geometry: BufferGeometry, brightness: (x: number, y: number, z: number) => number) {
+  const p = geometry.attributes.position;
+  const colour = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    const level = brightness(p.getX(i), p.getY(i), p.getZ(i));
+    colour.fill(level, i * 3, i * 3 + 3);
+  }
+  geometry.setAttribute('color', new Float32BufferAttribute(colour, 3));
+  return geometry;
+}
+
+/** Soft contact under desk banks and aisle columns. Local plane Y points north. */
+function carpetPlane(width: number, depth: number, scale: number): BufferGeometry {
+  const cells = scale < 1 ? 1.5 : 2.5;
+  const plane = new PlaneGeometry(width, depth, width * cells, depth * cells);
+  const bases = [...PILLARS, COOLER, ...DRESSING.plants];
+  const edge = (v: number) => Math.max(0, Math.min(1, v));
+  return shade(plane, (x, y) => {
+    const z = -y;
+    const wall = Math.min(width / 2 - Math.abs(x), depth / 2 - Math.abs(z));
+    let light = 0.52 + 0.48 * edge(wall / 0.8);
+    const desk = Math.max(
+      Math.min(x - DESK_X[0], DESK_X[3] - x),
+      Math.min(x - DESK_X[4], DESK_X[6] - x),
+    );
+    for (const row of ROW_Z) {
+      light *= 1 - 0.68 * edge(desk + 1.1) * edge(1.6 - Math.abs(z - row));
+    }
+    for (const base of bases) {
+      light *= 1 - 0.76 * edge(1.32 - 1.75 * Math.hypot(x - base.x, z - base.z));
+    }
+    return light;
+  });
+}
+
 /** Walls, pillars, sills and headers in one mesh; floor, ceiling, lift car. */
 function shell(root: Group, textures: Texture[], scale: number): void {
   const { minX, maxX, minZ, maxZ, heightM: H, windowBottomM: wb, windowTopM: wt } = ROOM;
@@ -165,15 +207,20 @@ function shell(root: Group, textures: Texture[], scale: number): void {
     boxBetween(LIFT.x + 0.7, 0, maxZ + t, LIFT.x + 0.8, car, maxZ + 1.4),
     boxBetween(LIFT.x - 0.8, LIFT.heightM + 0.1, maxZ + t, LIFT.x + 0.8, car, maxZ + 1.4),
   ];
-  for (const p of PILLARS) parts.push(boxAt(0.45, H, 0.45, p.x, 0, p.z));
-  add(root, named(new Mesh(merge(parts), MAT.plaster()), 'office-walls'));
+  for (const p of PILLARS) {
+    parts.push(new BoxGeometry(0.45, H, 0.45, 1, 4, 1).translate(p.x, H / 2, p.z));
+  }
+  const plaster = MAT.plaster();
+  plaster.vertexColors = true;
+  const walls = shade(merge(parts), (_, y) => 0.47 + 0.48 * Math.min(1, y, (H - y) * 1.7));
+  add(root, named(new Mesh(walls, plaster), 'office-walls'));
 
   const carpetTex = toTexture(carpet(Math.round(512 * scale)), undefined, true);
   carpetTex.repeat.set(maxX - minX, maxZ - minZ);
   textures.push(carpetTex);
   const floor = new Mesh(
-    new PlaneGeometry(maxX - minX, maxZ - minZ),
-    new MeshStandardMaterial({ map: carpetTex, roughness: 1 }),
+    carpetPlane(maxX - minX, maxZ - minZ, scale),
+    new MeshStandardMaterial({ map: carpetTex, roughness: 1, vertexColors: true }),
   );
   floor.rotation.x = -Math.PI / 2;
   floor.position.set((minX + maxX) / 2, 0, (minZ + maxZ) / 2);
@@ -203,26 +250,26 @@ function windows(root: Group, textures: Texture[], scale: number): ShaderMateria
   swapInPicture(OFFICE_ART.city, cityTex, (image) => greyCity(cityW, cityH, image));
   textures.push(cityTex);
   const h = wt - wb;
-  // The city plate stands 30 m out and spans 90 m by 45 m; the street is 13 m below the floor.
+  // The wet skyline sits above the aisle horizon. A dark glazing tint preserves the
+  // buildings against the white panels under the office's paper grade.
+  const tint = { rain: 0.84, haze: 0.36, hazeColor: 0x202328 };
   const north = createRainGlass({
     view: cityTex,
     plane: {
-      origin: new Vector3(-45, -15, minZ - 30),
-      right: new Vector3(90, 0, 0),
-      up: new Vector3(0, 45, 0),
+      origin: new Vector3(-32, -16, minZ - 30),
+      right: new Vector3(64, 0, 0),
+      up: new Vector3(0, 32, 0),
     },
-    rain: 1,
-    haze: 0.25,
+    ...tint,
   });
   const west = createRainGlass({
     view: cityTex,
     plane: {
-      origin: new Vector3(minX - 30, -15, 45),
-      right: new Vector3(0, 0, -90),
-      up: new Vector3(0, 45, 0),
+      origin: new Vector3(minX - 30, -16, 32),
+      right: new Vector3(0, 0, -64),
+      up: new Vector3(0, 32, 0),
     },
-    rain: 1,
-    haze: 0.25,
+    ...tint,
   });
   (west.uniforms.uUvXform.value as { z: number }).z = 0.37;
   const northGlass = new Mesh(new PlaneGeometry(maxX - minX, h), north);
@@ -436,7 +483,7 @@ function meetingRoom(
     color: 0xd9dde0,
     roughness: 0.6,
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.36,
     depthWrite: false,
   });
   const bandMesh = new Mesh(
@@ -523,8 +570,13 @@ function kitchen(root: Group, textures: Texture[], scale: number): void {
   const coolerBody = boxAt(0.32, 1.0, 0.32, COOLER.x, 0, COOLER.z);
   add(root, new Mesh(coolerBody, new MeshStandardMaterial({ color: 0xc8c8c6, roughness: 0.5 })));
   const bottle = new Mesh(
-    new CylinderGeometry(0.13, 0.13, 0.42, 20),
-    new MeshStandardMaterial({ color: 0x9fc2d6, roughness: 0.1, transparent: true, opacity: 0.6 }),
+    new LatheGeometry([
+      [0.055, -0.18], [0.12, -0.13], [0.13, -0.1], [0.14, -0.09], [0.13, -0.07],
+      [0.13, 0.1], [0.14, 0.12], [0.13, 0.14], [0.13, 0.19], [0.11, 0.21], [0, 0.21],
+    ].map(([r, y]) => new Vector2(r, y)), 14),
+    new MeshStandardMaterial({
+      color: 0x69767e, roughness: 0.16, metalness: 0.16, transparent: true, opacity: 0.82,
+    }),
   );
   bottle.position.set(COOLER.x, 1.21, COOLER.z);
   root.add(bottle);
@@ -554,15 +606,18 @@ function liftAndClock(
   ]);
   add(root, new Mesh(frame, steel));
 
-  const faceTex = toTexture(clockFace(Math.round(256 * scale)));
+  const dialSize = Math.round(256 * scale);
+  const faceTex = toTexture(clockFace(dialSize));
+  swapInPicture('intro-office-clock', faceTex, image => clockFace(dialSize, image));
   textures.push(faceTex);
   const r = CLOCK.radiusM;
-  const rim = new Mesh(new CylinderGeometry(r + 0.015, r + 0.015, 0.05, 40), MAT.dark());
+  // Taper the metal housing into the glass so it catches the strip lights in the close-up.
+  const rim = new Mesh(new CylinderGeometry(r + 0.018, r + 0.006, 0.05, 64), MAT.metal());
   rim.rotation.x = Math.PI / 2;
   rim.position.set(CLOCK.x, CLOCK.y, CLOCK.z);
   add(root, rim);
   const face = new Mesh(
-    new CircleGeometry(r, 40),
+    new CircleGeometry(r, 64),
     new MeshStandardMaterial({ map: faceTex, roughness: 0.35 }),
   );
   face.position.set(CLOCK.x, CLOCK.y, CLOCK.z - 0.027);
@@ -740,9 +795,20 @@ function desktop(root: Group, textures: Texture[]): { phone: Object3D; glow: Mes
   glow.position.set(phone.position.x, DESK.heightM + 0.006, phone.position.z);
   glow.renderOrder = 2;
   root.add(glow);
-  const mugGeometry = new CylinderGeometry(0.042, 0.038, 0.1, 16);
-  mugGeometry.translate(0, 0.05, 0);
-  const mug = add(root, new Mesh(mugGeometry, new MeshStandardMaterial({ color: 0xc8c6c0 })));
+  // The mug shakes as a single mesh, including its ceramic lip, handle and coffee.
+  const cup = new LatheGeometry([
+    [0, 0], [0.035, 0], [0.038, 0.006], [0.042, 0.098], [0.041, 0.1],
+    [0.038, 0.1], [0.037, 0.098], [0.036, 0.076],
+  ].map(([r, y]) => new Vector2(r, y)), 16);
+  const handle = new TorusGeometry(0.027, 0.005, 5, 10, Math.PI)
+    .rotateZ(-Math.PI / 2).translate(0.039, 0.052, 0);
+  const coffee = new CircleGeometry(0.0365, 16).rotateX(-Math.PI / 2).translate(0, 0.077, 0);
+  const mugGeometry = merge([
+    shade(cup, () => 1), shade(handle, () => 1), shade(coffee, () => 0.045),
+  ]);
+  const mug = add(root, new Mesh(mugGeometry, new MeshStandardMaterial({
+    color: 0xc8c6c0, vertexColors: true, roughness: 0.32,
+  })));
   mug.position.set(d.x + 0.48, DESK.heightM, d.z + 0.12);
   return { phone, glow, mug };
 }

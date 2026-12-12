@@ -1,10 +1,11 @@
 /**
- * The lock-in session (docs/DEMO-DAY.md §9): E at the annex wall opens the W1 room as a comic
- * overlay, keys are captured, the action log is saved, the brew rolls the cart to Friday 14:00
- * and the mini-show ends at the result card. The game asks update() each frame whether the
- * lock-in takes the input, like the minigames.
+ * Friday at the annex. Steal the Table and the optional Proof of Coffee room share the same
+ * reward, courtyard match and show counter. A brewed save still opens its coffee show.
  */
 import { readStored, writeStored } from '../collectibles/store';
+import { keepTable, TABLE_PROMPT, tableSlot } from '../table/model';
+import { mountWorkshop } from '../table/workshop';
+import type { W1Flags } from '../week1/flags';
 import { workshopPartner } from '../missions/bayOutings';
 import { COWORK } from '../world/layers/landmarks/sites';
 import {
@@ -28,6 +29,7 @@ import {
   wallOf,
 } from './engine';
 import { HELP, type Line, SHOW, T } from './rooms/w1';
+import { type HeistHaul, heistLines } from './rooms/w1.heist';
 import { W1_WORDS } from './rooms/w1.words'; // flow hook
 import {
   advanceShow,
@@ -45,15 +47,17 @@ import { type ConfirmModel, createLockinView, type LockinView, PANELS, type Pane
 export const LOCKIN_KEY = 'secsim.lockin.v1';
 /** Prompt at the annex wall. */
 export const LOCKIN_PROMPT = 'E · Lock-in: your demo';
-/** Collectible the first brew gives. */
+/** Collectible for either prototype. */
 export const LOCKIN_REWARD = 'bitcoin-node';
 /** Friday's show starts at this hour; the BBQ after it. */
 export const SHOW_HOURS = 14;
-/** The day the show plays: the story's calendar moves there with the clock. */
-export const SHOW_DAY = 'friday';
 export const BBQ_HOURS = 18.5;
+/** Choices of the brew card: on to the show, or stay in the room (the cart rolls later). */
+export const BREW_CHOICES = ['To the stage · 14:00', 'Stay a bit'] as const;
 /** Seconds without a lamp before Shadrach posts the first hint once (§5). */
 export const NUDGE_S = 180;
+/** Seconds after the room or the show closes in which E at the wall does nothing: a mashed E. */
+export const REOPEN_S = 0.6;
 /** The deadline clock starts here and runs ten times too fast (§1). */
 const CLOCK_START_S = 3599;
 const CLOCK_RATE = 10;
@@ -175,8 +179,31 @@ export interface LockinOptions {
   award(id: string): boolean;
   /** Set the sky's time of day, hours. */
   setTime(hours: number): void;
-  /** Set the story's day ("friday"), so the clock, the day and the show's words agree. */
+  /**
+   * Set the story's day. Not called any more: Friday's steps carry their day (spec 2.7). It
+   * stays declared for the game's wiring.
+   */
   setDay?(day: string): void;
+  /**
+   * Calendar gate (spec 2.6): the annex wall offers the room only while true; default open.
+   * The debug open() ignores it.
+   */
+  allowed?(): boolean;
+  /** Omitted for hosts running only the original room. */
+  table?: { flags: W1Flags; muted(): boolean; building(): boolean };
+  /**
+   * What the week 1 heist brought (spec 3.2, from the W1 flags): the market coffee in the cargo
+   * box or by the nephew, the crate's adapters, ticket 9999. The first open says one line per
+   * item (rooms/w1.heist.ts); without it the room says none.
+   */
+  heist?(): HeistHaul;
+  /**
+   * True while the story's step is Demo Day ("demo-w1"): the show is due (spec 2.7), so an
+   * unbrewed room (a skip or a cheat) opens straight on stage.
+   */
+  demoDue?(): boolean;
+  /** The first brew sends the player outside for Friday's match before the show. */
+  matchDue?(): boolean;
   /**
    * flx600 hook: a moment of the room or the show ('lockin-box', 'lockin-key', 'lockin-ledger',
    * 'lockin-coins', 'show-glitch', 'show-extra', 'show-question'); the lines returned are added
@@ -188,10 +215,11 @@ export interface LockinOptions {
 /** Snapshot for the debug API. */
 export interface LockinDebugState {
   open: boolean;
-  mode: 'closed' | 'title' | 'room' | 'show';
+  mode: 'closed' | 'title' | 'room' | 'show' | 'table';
   wall: Wall;
   room: RoomState;
   active: Puzzle | 'brew' | 'done';
+  /** The room's lines: those out and those still waiting to drip in after them. */
   lines: string[];
   show: {
     step: string;
@@ -245,6 +273,40 @@ export interface Lockin {
 const texts = (lines: readonly Line[]): string[] =>
   lines.map((line) => (line.speaker ? `${line.speaker}: ${line.text}` : line.text));
 
+/** The room's instruction: the opening's last line, pinned under it while it drips in. */
+const INSTRUCTION: Line = T.open[T.open.length - 1];
+
+/** Pace of the opening lines: seconds to read a line, from its length, within min and max. */
+const DRIP = { baseS: 0.6, charsPerS: 26, minS: 1.5, maxS: 3.2 } as const;
+
+/** Seconds a line of the opening stays the newest before the next one joins: time to read it. */
+export function dripSeconds(line: Line): number {
+  const chars = (line.speaker?.length ?? 0) + line.text.length;
+  return Math.min(Math.max(DRIP.baseS + chars / DRIP.charsPerS, DRIP.minS), DRIP.maxS);
+}
+
+/**
+ * The lines of the room's first open: the flatmates' banter and the bank's takeover (T.open),
+ * one line per item the heist brought (spec 3.2), the workshop partner's line, and the room's
+ * instruction last. The room shows the newest three (two or one on a short window); the lines
+ * drip in one by one, so each gets its turn, above the instruction, pinned from the first frame.
+ */
+export function openingLines(haul: HeistHaul | null, partner: 'jin' | 'pablo' | null): Line[] {
+  const workshop: Line[] =
+    partner === null
+      ? []
+      : [
+          {
+            speaker: null,
+            text:
+              partner === 'pablo'
+                ? 'Pablo has set your Wednesday test slip beside the press.'
+                : 'Jin has brought the café copy you filed on Wednesday.',
+          },
+        ];
+  return [...T.open.slice(0, -1), ...(haul ? heistLines(haul) : []), ...workshop, INSTRUCTION];
+}
+
 /** Create the lock-in; nothing shows until the player asks at the annex wall. */
 export function createLockin(options: LockinOptions): Lockin {
   let save = parseLockinSave(readStored(LOCKIN_KEY));
@@ -252,11 +314,24 @@ export function createLockin(options: LockinOptions): Lockin {
   let log = [...save.log];
   let mode: LockinDebugState['mode'] = 'closed';
   let view: LockinView | null = null;
+  let unmountTable: (() => void) | undefined;
   let wall: Wall = 'north';
   let selected: ItemId | null = null;
   let panel: PanelId | null = null;
   let confirm: { kind: 'bank' | 'friday'; model: ConfirmModel } | null = null;
   let lines: Line[] = [];
+  /**
+   * How many of `lines` are out: the opening drips in (dripSeconds), an answer shows at once
+   * and the lines still waiting drip in after it.
+   */
+  let shown = 0;
+  let dripS = 0;
+  /** Lines of the newest answer, out at once: in full until the next waiting line drips in. */
+  let fresh = 0;
+  /** Seconds left in which E at the wall does nothing (REOPEN_S after a close). */
+  let reopenS = 0;
+  /** The show sent the crew to the barbecue: the wall waits until the player has left it. */
+  let leaveFirst = false;
   let toast: Line | null = null;
   let toastS = 0;
   let reveal = false;
@@ -284,6 +359,33 @@ export function createLockin(options: LockinOptions): Lockin {
     return `${two(Math.floor(left / 3600))}:${two(Math.floor(left / 60) % 60)}:${two(left % 60)}`;
   }
 
+  /**
+   * While the opening's instruction still waits to drip in, it shows last from the first frame:
+   * the next step stays in view (spec 0, rule 1). A fresh answer shows in full instead.
+   */
+  function pinned(): boolean {
+    return fresh === 0 && shown < lines.length && lines[lines.length - 1] === INSTRUCTION;
+  }
+
+  /** The newest three lines out, or the newest two above the pinned instruction. */
+  function visibleLines(): Line[] {
+    const out = lines.slice(0, shown);
+    return pinned() ? [...out.slice(-2), INSTRUCTION] : out.slice(-3);
+  }
+
+  /**
+   * An answer shows at once, in full. Lines still waiting (the opening) are not lost: they
+   * drip in after it, once the answer had its reading time, the instruction still last.
+   */
+  function answer(reply: Line[]): void {
+    if (reply.length === 0) return;
+    const waiting = lines.slice(shown);
+    lines = [...reply, ...waiting];
+    shown = reply.length;
+    dripS = reply.reduce((sum, line) => sum + dripSeconds(line), 0);
+    fresh = reply.length;
+  }
+
   function render(): void {
     if (!view || mode === 'closed') return;
     dirty = false;
@@ -297,7 +399,8 @@ export function createLockin(options: LockinOptions): Lockin {
       selected,
       panel,
       confirm: confirm?.model ?? null,
-      lines: lines.slice(-3),
+      lines: visibleLines(),
+      pinned: pinned(),
       toast,
       clock: clockText(),
       reveal,
@@ -324,7 +427,7 @@ export function createLockin(options: LockinOptions): Lockin {
     room = step.state;
     if (step.changed) log.push(action);
     if (log.length > MAX_LOG) log = log.slice(-MAX_LOG);
-    lines = step.lines;
+    let reply = step.lines;
     // flx600 hook: the box opening and each solved lamp are FLX600's cue.
     const cues: string[] = [];
     if (!before.box && room.box) cues.push('lockin-box');
@@ -334,14 +437,16 @@ export function createLockin(options: LockinOptions): Lockin {
     // flow hook: week 1 names the words the intro only showed (rooms/w1.words.ts).
     for (const p of PUZZLES) {
       if (before.solved[p] !== null || room.solved[p] === null) continue;
-      lines = [...lines, ...(W1_WORDS[p] ?? [])];
+      reply = [...reply, ...(W1_WORDS[p] ?? [])];
     }
-    for (const cue of cues) lines = [...lines, ...(options.moment?.(cue) ?? [])];
+    for (const cue of cues) reply = [...reply, ...(options.moment?.(cue) ?? [])];
+    answer(reply);
     const lit = (s: RoomState): number => PUZZLES.filter((p) => s.solved[p] !== null).length;
     // Any progress the rules can read restarts the three quiet minutes before Shadrach's toast.
     if (lit(room) !== lit(before) || stateKey(room) !== stateKey(before)) calmS = 0;
     if (!before.brewed && room.brewed) {
       options.award(LOCKIN_REWARD);
+      if (options.matchDue?.()) options.setTime(13);
       panel = null;
       confirm = {
         kind: 'friday',
@@ -350,7 +455,9 @@ export function createLockin(options: LockinOptions): Lockin {
             ...brewLines(room),
             { speaker: null, text: 'A Bitcoin node joins your tech stack.' },
           ],
-          choices: ['Roll the cart to Friday', 'Stay a bit'],
+          choices: options.matchDue?.()
+            ? ['Courtyard · Table tennis at 13:00', BREW_CHOICES[1]]
+            : [...BREW_CHOICES],
         },
       };
     }
@@ -363,9 +470,13 @@ export function createLockin(options: LockinOptions): Lockin {
     return again === 0 ? 'w1' : `w1-${save.shows}`;
   }
 
+  /** On stage at two (the step already says Friday); an unlit lamp counts as the bank's. */
   function startShow(): void {
+    if (options.matchDue?.()) {
+      close();
+      return;
+    }
     options.setTime(SHOW_HOURS);
-    options.setDay?.(SHOW_DAY);
     const solved = Object.fromEntries(PUZZLES.map((p) => [p, room.solved[p] ?? 'bank'])) as Record<
       Puzzle,
       Solver
@@ -373,6 +484,7 @@ export function createLockin(options: LockinOptions): Lockin {
     show = createShow({
       solved,
       drawer: room.drawer,
+      adapters: options.heist?.().adapters ?? false,
       clanker: room.clanker,
       seed: showSeed(),
     });
@@ -399,6 +511,8 @@ export function createLockin(options: LockinOptions): Lockin {
       options.setTime(BBQ_HOURS);
       save.shows += 1;
       store();
+      // The barbecue's cut takes the player off the wall; until then E there opens nothing.
+      leaveFirst = true;
       close();
       return;
     }
@@ -483,7 +597,11 @@ export function createLockin(options: LockinOptions): Lockin {
     if (confirm) confirm = null;
     else if (panel) panel = null;
     else if (selected) selected = null;
-    else {
+    else if (mode === 'room' && options.table?.building() && !room.brewed) {
+      close();
+      openAnnex();
+      return;
+    } else {
       close();
       return;
     }
@@ -544,8 +662,45 @@ export function createLockin(options: LockinOptions): Lockin {
     dirty = true;
   }
 
+  function openAnnex(): void {
+    const table = options.table;
+    if (!table || room.brewed) {
+      open();
+      return;
+    }
+    if (document.pointerLockElement) document.exitPointerLock();
+    const build = table.building();
+    const live = options.demoDue?.() === true;
+    mode = 'table';
+    if (live) options.setTime(SHOW_HOURS);
+    unmountTable = mountWorkshop(options.container, {
+      stage: build ? 'build' : live ? 'show' : 'replay',
+      slot: tableSlot(table.flags) ?? 'left',
+      haul: options.heist?.(),
+      muted: table.muted(),
+      onClose: close,
+      onCoffee() {
+        close();
+        open(false);
+      },
+      onComplete(slot) {
+        if (build) {
+          keepTable(table.flags, slot);
+          options.award(LOCKIN_REWARD);
+          options.setTime(options.matchDue?.() ? 13 : SHOW_HOURS);
+        } else if (live) {
+          keepTable(table.flags, slot);
+          save.shows += 1;
+          leaveFirst = true;
+          options.setTime(BBQ_HOURS);
+        }
+        close();
+      },
+    });
+  }
+
   function open(title = true): boolean {
-    if (mode !== 'closed') return false;
+    if (mode !== 'closed' || (room.brewed && options.matchDue?.())) return false;
     if (document.pointerLockElement) document.exitPointerLock();
     view = createLockinView(options.container, {
       onHot,
@@ -558,6 +713,7 @@ export function createLockin(options: LockinOptions): Lockin {
       onConfirm,
       onChoice: choose,
       onTitle: toRoom,
+      backToTable: !!options.table?.building() && !room.brewed,
     });
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
@@ -566,14 +722,17 @@ export function createLockin(options: LockinOptions): Lockin {
     confirm = null;
     calmS = 0;
     again = 0;
-    lines = log.length === 0 ? [...T.open] : [T.back];
-    if (!log.length) {
-      const partner = workshopPartner();
-      if (partner) lines.push({speaker:null,text: partner === 'pablo'
-        ? 'Pablo has set your Wednesday test slip beside the press.'
-        : 'Jin has brought the café copy you filed on Wednesday.'});
-    }
-    if (room.brewed) startShow();
+    // What the last visit left unsaid follows the welcome back: the haul is never lost.
+    const waiting = lines.slice(shown);
+    lines =
+      log.length === 0
+        ? openingLines(options.heist?.() ?? null, workshopPartner())
+        : [T.back, ...waiting];
+    shown = Math.min(lines.length, 1);
+    fresh = 0;
+    dripS = lines.length > 0 ? dripSeconds(lines[0]) : 0;
+    // Demo Day is due with an unbrewed room (a skip or a cheat): on stage at once, never stuck.
+    if (room.brewed || options.demoDue?.()) startShow();
     else {
       mode = title ? 'title' : 'room';
       titleS = 2.6;
@@ -587,8 +746,11 @@ export function createLockin(options: LockinOptions): Lockin {
     if (mode === 'closed') return;
     store();
     mode = 'closed';
+    unmountTable?.();
+    unmountTable = undefined;
     show = null;
     reveal = false;
+    reopenS = REOPEN_S;
     window.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('keyup', onKeyUp, true);
     view?.dispose();
@@ -601,30 +763,46 @@ export function createLockin(options: LockinOptions): Lockin {
     interact: boolean,
     riding: boolean,
   ): boolean {
+    const step = Math.max(dt, 0);
     if (mode === 'closed') {
-      near = !riding && nearAnnexWall(player.x, player.z);
+      // A held or mashed E must not open what it just closed, nor replay the show.
+      reopenS = Math.max(reopenS - step, 0);
+      const atWall = nearAnnexWall(player.x, player.z);
+      if (!atWall) leaveFirst = false;
+      near = atWall && !riding && reopenS === 0 && !leaveFirst && (options.allowed?.() ?? true);
       if (interact && near) {
-        open();
+        openAnnex();
         return true;
       }
       return false;
     }
-    const step = Math.max(dt, 0);
     if (mode === 'title') {
       titleS -= step;
       if (titleS <= 0) toRoom();
     }
     if (mode === 'room') {
-      const shown = clockText();
+      const clockWas = clockText();
       clockS += step;
-      if (clockText() !== shown)
+      if (clockText() !== clockWas)
         view?.root.querySelectorAll('.li-clock-text').forEach((el) => {
           el.textContent = clockText();
         });
       if (!clockZero && clockText() === 'SOON') {
         clockZero = true;
-        lines = [...lines, T.clockZero];
+        // Out at once, after the lines out; any still waiting keep their turn after it.
+        lines = [...lines.slice(0, shown), T.clockZero, ...lines.slice(shown)];
+        shown += 1;
         dirty = true;
+      }
+      // Waiting lines drip in under the room, one at a time; a card over it pauses them.
+      if (shown < lines.length && !confirm) {
+        dripS -= step;
+        if (dripS <= 0) {
+          shown += 1;
+          fresh = 0;
+          dripS = dripSeconds(lines[shown - 1]);
+          dirty = true;
+        }
       }
       calmS += step;
       const puzzle = activePuzzle(room);
@@ -696,7 +874,7 @@ export function createLockin(options: LockinOptions): Lockin {
         if (!allLit(room)) return false;
         run({ type: 'brew' });
       }
-      if (mode === 'closed') open(false);
+      if (mode === 'closed' && !options.matchDue?.()) open(false);
       if (mode !== 'show') startShow();
       render();
       return true;
@@ -710,6 +888,12 @@ export function createLockin(options: LockinOptions): Lockin {
       close();
       room = createRoom();
       log = [];
+      lines = [];
+      shown = 0;
+      fresh = 0;
+      // A fresh lock-in: the wall answers E at once.
+      reopenS = 0;
+      leaveFirst = false;
       save = emptySave();
       clockS = 0;
       clockZero = false;
@@ -720,7 +904,10 @@ export function createLockin(options: LockinOptions): Lockin {
 
   return {
     update,
-    prompt: () => (mode === 'closed' && near ? LOCKIN_PROMPT : null),
+    prompt: () => {
+      if (mode !== 'closed' || !near) return null;
+      return options.table && !room.brewed ? TABLE_PROMPT : LOCKIN_PROMPT;
+    },
     get active(): boolean {
       return mode !== 'closed';
     },

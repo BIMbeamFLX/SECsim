@@ -55,6 +55,16 @@ export const NIGHT_HORIZON: Rgb = [0.014, 0.018, 0.03];
 export const BLUE_HOUR_ZENITH: Rgb = [0.02, 0.042, 0.115];
 export const BLUE_HOUR_HORIZON: Rgb = [0.05, 0.068, 0.125];
 
+/**
+ * Warm light still reaching the upper cloud deck once the promenade falls into shadow.
+ * Strongest just below the horizon, gone before the night sky takes over. Use solar
+ * elevation so dawn and dusk share the same colours.
+ */
+export function cloudAfterglow(sunElevation: number): number {
+  const degrees = (sunElevation * 180) / Math.PI;
+  return smooth(-9, -2, degrees) * (1 - smooth(-2, 17, degrees));
+}
+
 /** Relative luminance of a linear RGB triple. */
 export function luminance(rgb: Readonly<Rgb>): number {
   return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];

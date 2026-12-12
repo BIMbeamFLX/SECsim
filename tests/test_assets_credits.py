@@ -1,6 +1,7 @@
 """Offline tests for the credits document: used assets only, licences, stable output."""
 
 import json
+import re
 
 import pytest
 
@@ -112,13 +113,22 @@ def test_data_sources_link_their_licence() -> None:
     assert all(entry["license_url"].startswith("https://") for entry in document["data"])
 
 
-def test_bundled_models_name_scooter_source_and_pablo() -> None:
-    """Scooter: Meshy community, CC0, open points named; Pablo appears as a recoloured stand-in."""
-    scooter, figures = credits.BUNDLED
+def test_bundled_models_name_scooter_source_and_the_host() -> None:
+    """Scooter: Meshy community, CC0, open points named; Pablo is the dressed MakeHuman host."""
+    scooter, figures, host = credits.BUNDLED
     assert scooter["license"] == "CC0 1.0" and "Alex" in scooter["author"]
     assert "to be added by Felix" in scooter["changes"]
     assert "without the brand reference" in scooter["changes"]
-    assert "Pablo" in figures["used_as"] and "recoloured" in figures["changes"]
+    # The Builder file no longer stands in for him (F23): he ships as models/story/pablo.glb.
+    assert "Pablo" not in figures["used_as"] + figures["changes"]
+    assert "models/story/pablo.glb" in host["title"] and "Pablo" in host["used_as"]
+    assert "no likeness" in host["used_as"]
+    assert host["license"] == "CC0 1.0" and host["license_url"] == credits.CC0_URL
+    assert "MakeHuman" in host["author"] and "Quaternius" in host["author"]
+    assert host["source"].startswith("https://static.makehumancommunity.org/")
+    assert "tools/assets/pablo_host.py" in host["changes"]
+    committed = json.loads(credits.OUTPUT.read_text(encoding="utf-8"))
+    assert figures in committed["assets"] and host in committed["assets"]
 
 
 def test_seal_stone_names_its_source_without_affiliate_link() -> None:
@@ -127,8 +137,79 @@ def test_seal_stone_names_its_source_without_affiliate_link() -> None:
     assert stone["source"] == "https://www.600.wtf"
     assert "600 000 000 000" in stone["title"]
     assert "?" not in stone["source"]
+    # Gigi has no part in the intro since arrival v3: the stone stands by the airport sign.
+    assert "Gigi" not in stone["used_as"] and "the intro's airport sign" in stone["used_as"]
     committed = json.loads(credits.OUTPUT.read_text(encoding="utf-8"))
     assert stone in committed["assets"]
+
+
+QUOTES_TS = fetch.ROOT / "apps/web/src/cinematic/script/quotes.ts"
+FILLED_QUOTE = re.compile(
+    r"status: 'filled',[\s\S]*?author: (['\"])(.+?)\1,[\s\S]*?sourceUrl: '(.+?)'"
+)
+
+
+def test_every_quoted_author_of_the_intro_is_credited() -> None:
+    """Each author of a filled quote slot is credited once, with the slot's own source (F06)."""
+    filled = {(match[1], match[2]) for match in FILLED_QUOTE.findall(QUOTES_TS.read_text("utf-8"))}
+    assert filled == {
+        ("Michael Ende", "https://de.wikiquote.org/wiki/Michael_Ende"),
+        ("Eric Hughes", "https://www.activism.net/cypherpunk/manifesto.html"),
+    }
+    assert {(entry["author"], entry["source"]) for entry in credits.QUOTED} == filled
+    titles = {entry["author"]: entry["title"] for entry in credits.QUOTED}
+    assert titles == {
+        "Eric Hughes": "A Cypherpunk's Manifesto (1993)",
+        "Michael Ende": "Momo (1973)",
+    }
+    momo = next(entry for entry in credits.QUOTED if entry["author"] == "Michael Ende")
+    assert "own translation" in momo["license"] and "own English translation" in momo["changes"]
+    committed = json.loads(credits.OUTPUT.read_text(encoding="utf-8"))
+    for entry in credits.QUOTED:
+        # Texts share the kick-off's group in the credits; the entries quote no words themselves.
+        assert entry["kind"] == "text" and "with credit" in entry["license"]
+        assert entry in committed["assets"]
+    # The kick-off's group stays whole: its Riga entry is still there.
+    assert all(entry in committed["assets"] for entry in credits.TEXTS)
+
+
+def test_every_bundled_recording_is_credited_with_its_voice_licence() -> None:
+    """Each sound file in the web source has a credit; the pitch names its voice's licence (F09)."""
+    bundled = sorted(path.name for path in (fetch.ROOT / "apps/web/src").rglob("*.ogg"))
+    assert bundled, "no recording found below apps/web/src"
+    for name in bundled:
+        assert [entry for entry in credits.RECORDINGS if f"/{name})" in entry["title"]], name
+    (pitch,) = credits.RECORDINGS
+    assert "wepeace-pitch.ogg" in pitch["title"]
+    assert "Piper" in pitch["author"] and "ru_RU-denis-medium" in pitch["author"]
+    # The voice model's own terms: its repository's MIT, the model card's CC0 dataset and base.
+    assert pitch["license"].startswith("Voice model MIT (rhasspy/piper-voices)")
+    assert "dataset and its rdh base model CC0" in pitch["license"]
+    voices = "https://huggingface.co/rhasspy/piper-voices/tree/main/"
+    assert pitch["source"] == voices + "ru/ru_RU/denis/medium"
+    # The engine and the model file checked against the published one; the render's Piper was
+    # not logged, and the entry says so instead of guessing.
+    assert "https://github.com/OHF-voice/piper1-gpl" in pitch["changes"]
+    assert "byte-equal" in pitch["changes"] and "879bc365" in pitch["changes"]
+    assert "records 1.5.0" in pitch["changes"] and "was not logged" in pitch["changes"]
+    assert "apps/web/tests/fixtures/pitch-captions.tsv" in pitch["changes"]
+    committed = json.loads(credits.OUTPUT.read_text(encoding="utf-8"))
+    assert pitch in committed["assets"]
+
+
+def test_kickoff_texts_are_credited_share_alike() -> None:
+    """The Riga talk Gigi's kick-off cuts is credited, text and voice clips CC BY-SA 4.0."""
+    sources = [entry["source"] for entry in credits.TEXTS]
+    assert sources == ["https://dergigi.com/2022/09/10/cryptography-is-not-enough/"]
+    committed = json.loads(credits.OUTPUT.read_text(encoding="utf-8"))
+    for entry in credits.TEXTS:
+        assert entry["kind"] == "text" and entry["author"] == "Gigi"
+        assert entry["license"] == "CC BY-SA 4.0"
+        assert entry["license_url"] == "https://creativecommons.org/licenses/by-sa/4.0/"
+        assert "voice clips cut from his reading" in entry["used_as"]
+        assert "clips are an adaptation under CC BY-SA 4.0" in entry["changes"]
+        assert "the talk's text is shared under CC BY-SA 4.0" in entry["changes"]
+        assert entry in committed["assets"]
 
 
 def test_committed_sketchfab_records_cover_used_models() -> None:
@@ -236,12 +317,17 @@ def test_2d_art_is_credited_per_batch_with_every_picture() -> None:
     rows = art2d.load_art()
     entries = credits.art_entries(rows)
     titles = [entry["title"] for entry in entries]
-    assert titles == [f"2D art, batch {n}" for n in (1, 2, 3, 4)]
+    assert titles == [f"2D art, batch {n}" for n in (1, 2, 3, 4, 5, 6, 8, 9, 10)]
     assert all(entry["kind"] == "art" for entry in entries)
-    counts = ["36 pictures", "84 pictures", "84 pictures", "65 pictures"]
-    assert all(n in entry["changes"] for n, entry in zip(counts, entries, strict=True))
+    counts = [f"{n} pictures," for n in (36, 84, 84, 65, 2, 6)] + [
+        "1 picture,",
+        "2 pictures,",
+        "10 pictures,",
+    ]
+    assert all(entry["changes"].startswith(n) for n, entry in zip(counts, entries, strict=True))
+    by_title = {entry["title"]: entry for entry in entries}
     for row in rows:
-        assert row["title"] in entries[int(row["batch"]) - 1]["changes"]
+        assert row["title"] in by_title[f"2D art, batch {row['batch']}"]["changes"]
     mixed = [rows[0], {**rows[1], "license": "CC0-1.0"}]
     with pytest.raises(ValueError, match="licences"):
         credits.art_entries(mixed)

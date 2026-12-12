@@ -2,7 +2,9 @@
 import {
   BoxGeometry,
   type BufferGeometry,
+  Color,
   Euler,
+  Float32BufferAttribute,
   InstancedMesh,
   type Material,
   Matrix4,
@@ -76,6 +78,20 @@ export function boxAt(w: number, h: number, d: number, x = 0, y = 0, z = 0): Buf
   const g = new BoxGeometry(w, h, d);
   g.translate(x, y + h / 2, z);
   return g;
+}
+
+/** Paint every vertex of a geometry one colour. */
+export function tint(geometry: BufferGeometry, hex: number): BufferGeometry {
+  const c = new Color(hex);
+  const count = geometry.attributes.position.count;
+  const colours = new Float32Array(count * 3);
+  for (let i = 0; i < count; i += 1) {
+    colours[i * 3] = c.r;
+    colours[i * 3 + 1] = c.g;
+    colours[i * 3 + 2] = c.b;
+  }
+  geometry.setAttribute('color', new Float32BufferAttribute(colours, 3));
+  return geometry;
 }
 
 /** Merge geometries that share attributes; disposes the parts. */

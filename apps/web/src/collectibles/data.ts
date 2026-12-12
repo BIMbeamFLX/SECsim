@@ -36,7 +36,8 @@ export const COLLECTIBLES: readonly CollectibleDef[] = [
       'sits, the more friends it reaches.',
     url: 'https://meshtastic.org',
     linkLabel: 'meshtastic.org, the official open source project',
-    foundAt: 'Won at table tennis against Pablo. He says he let you win. He did not.',
+    // needs Pablo's release
+    foundAt: 'Won at table tennis against Pablo. The ball saw everything. It keeps the receipt.',
   },
   {
     id: 'bitcoin-node',
@@ -48,7 +49,7 @@ export const COLLECTIBLES: readonly CollectibleDef[] = [
     // [F] docs/DEMO-DAY.md §4.6: Felix checks the link first.
     url: 'https://bitcoincore.org',
     linkLabel: 'bitcoincore.org, the open source reference node',
-    foundAt: 'Brewed the first Proof of Coffee in the lock-in.',
+    foundAt: 'Built a Friday demo in the annex.',
   },
 ];
 

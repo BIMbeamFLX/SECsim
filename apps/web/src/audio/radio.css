@@ -1,4 +1,7 @@
-/* WEB5 FM station chip: station, now playing or the DJ line, a link to support the artist. */
+/*
+ * WEB5 FM station chip: station, now playing or the DJ line, a link to support the artist, and
+ * the key for the next track while a track plays.
+ */
 .hud-radio {
   padding: 8px 16px;
   border-top: 3px solid var(--ui-orange);
@@ -23,4 +26,13 @@
   color: var(--ui-dim);
   font-size: var(--ui-fs-s);
   pointer-events: auto;
+}
+
+.hud-radio-hint {
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+}
+
+.hud-radio-hint[hidden] {
+  display: none;
 }

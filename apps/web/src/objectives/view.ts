@@ -11,21 +11,41 @@ export interface CompactHud {
 
 /** DOM output of the story; update() runs the timers. */
 export interface StoryView extends StoryUi {
-  update(dt: number): void;
+  update(dt: number, canAdvance: boolean): void;
   /** Seconds the current subtitle still shows; 0 when the box is empty. */
   speakingS(): number;
   dispose(): void;
 }
 
 /** Create the subtitle and toast panels in the HUD's bottom and top slots. */
-export function createStoryView(container: HTMLElement, hud: CompactHud): StoryView {
+export function createStoryView(
+  container: HTMLElement,
+  hud: CompactHud,
+  onReply: (index: 0 | 1) => void,
+): StoryView {
   const subtitle = document.createElement('div');
   subtitle.className = 'hud-panel hud-say';
   subtitle.hidden = true;
   const speaker = document.createElement('b');
   speaker.className = 'hud-say-name';
   const line = document.createElement('span');
-  subtitle.append(speaker, line);
+  const slip = document.createElement('div');
+  slip.className = 'story-evidence';
+  slip.hidden = true;
+  const choices = document.createElement('div');
+  choices.className = 'story-choices';
+  choices.hidden = true;
+  const buttons = ([0, 1] as const).map((index) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.addEventListener('click', () => onReply(index));
+    choices.append(button);
+    return button;
+  });
+  const keys = document.createElement('small');
+  keys.className = 'story-keys';
+  keys.hidden = true;
+  subtitle.append(speaker, slip, line, choices, keys);
 
   const toast = document.createElement('div');
   toast.className = 'hud-panel hud-toast';
@@ -43,7 +63,46 @@ export function createStoryView(container: HTMLElement, hud: CompactHud): StoryV
   let toastS = 0;
 
   return {
+    ask(name, text, replies, evidence): void {
+      slip.hidden = !evidence;
+      slip.replaceChildren();
+      if (evidence) {
+        slip.dataset.proof = evidence;
+        const rows = evidence === 'bakery' ? [
+          ['VOUCHER 01', 'TILL', 'PHONE'],
+          ['Mon · Order', '08:59:39', '09:00:00'],
+          ['Expires', '09:00:00', 'EXPIRED'],
+        ] : [
+          ['SAME EVENT', 'WITNESS', 'PHONE'],
+          ['Mon · Till', '08:59:39', '09:00:00'],
+          ['Tue · Tin', '08:32:00', '08:32:21'],
+          ['Fri · Mug tap', '18:30:00', '18:30:21'],
+        ];
+        for (const value of rows.flat()) {
+          const cell = document.createElement('span');
+          cell.textContent = value;
+          slip.append(cell);
+        }
+      }
+      speaker.textContent = name;
+      line.textContent = text;
+      for (const [i, button] of buttons.entries()) {
+        const key = document.createElement('kbd');
+        key.textContent = String(i + 1);
+        button.replaceChildren(key, replies[i].label);
+      }
+      subtitleS = Infinity;
+      choices.hidden = false;
+      subtitle.hidden = false;
+      keys.textContent = 'Space · Skip scene';
+      keys.hidden = false;
+    },
+    dismiss(): void {
+      subtitleS = 0;
+      subtitle.hidden = choices.hidden = keys.hidden = slip.hidden = true;
+    },
     say(name: string, text: string, seconds: number): void {
+      if (!choices.hidden) return;
       speaker.textContent = name;
       line.textContent = text;
       subtitle.hidden = false;
@@ -59,7 +118,11 @@ export function createStoryView(container: HTMLElement, hud: CompactHud): StoryV
     setCompact(compact: boolean, quietS: number): void {
       hud.setCompact(compact, quietS);
     },
-    update(dt: number): void {
+    update(dt: number, canAdvance: boolean): void {
+      if (!subtitle.hidden && choices.hidden && keys.hidden === canAdvance) {
+        keys.hidden = !canAdvance;
+        if (canAdvance) keys.textContent = 'E · Next     Space · Skip scene';
+      }
       if (subtitleS > 0) {
         subtitleS -= dt;
         if (subtitleS <= 0) subtitle.hidden = true;

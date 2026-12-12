@@ -12,6 +12,7 @@ import {
   adaptExposure,
   BLUE_HOUR_ZENITH,
   blueHour,
+  cloudAfterglow,
   exposureFactor,
   groundLight,
   GUIDE_FADE_END_M,
@@ -364,6 +365,19 @@ describe('photographed skies', () => {
     expect(twilightGain(0)).toBeCloseTo(2 ** 0.6, 6);
     expect(twilightGain(-4 * DEG)).toBeGreaterThan(4);
     expect(twilightGain(-20 * DEG)).toBe(6);
+  });
+
+  it('colours the grill and the dawn walk, then leaves the full night sky alone', () => {
+    const glowAt = (hour: number) => {
+      const sun = sunDirection(hour, DEFAULT_SKY_DATE.latitudeDeg, CONFIG.time.declinationDeg);
+      return cloudAfterglow(Math.asin(sun.y));
+    };
+    expect(glowAt(12)).toBe(0);
+    expect(glowAt(18.5)).toBeGreaterThan(0.5);
+    expect(glowAt(19)).toBeGreaterThan(glowAt(18.5));
+    expect(glowAt(19.5)).toBeGreaterThan(0);
+    expect(glowAt(20)).toBe(0);
+    expect(glowAt(6)).toBeCloseTo(glowAt(18), 8);
   });
 
   it('has its blue hour after sunset and none by day or at night', () => {

@@ -113,7 +113,24 @@ const server = createServer((req, res) => {
   (gzip ? stream.pipe(createGzip({ level: 6 })) : stream).pipe(res);
 });
 
-server.listen(port, host, () => {
-  const login = open ? 'no login' : `login as "${user}"`;
-  console.log(`SECsim preview on http://${host}:${port} (${login}), serving ${root}`);
+// Only the local Windows launcher opts into port selection. A hosted preview must
+// fail on a busy port so a reverse proxy cannot quietly point to a different server.
+const localPlay = process.argv.includes('--local-play') && host === '127.0.0.1' && port === 5378;
+let current = port;
+server.on('error', error => {
+  if (localPlay && error.code === 'EADDRINUSE' && current < port + 10) {
+    console.log(`Port ${current} is in use. Trying ${current + 1}.`);
+    server.listen(++current, host);
+    return;
+  }
+  console.error(error.message);
+  process.exitCode = 1;
 });
+server.once('listening', () => {
+  const login = open ? 'no login' : `login as "${user}"`;
+  const url = `http://${host}:${server.address().port}/?theme=local`;
+  console.log(`SECsim preview (${login}), serving ${root}`);
+  console.log(url);
+  if (localPlay) console.log('Keep this window open. Press Ctrl+C to stop.');
+});
+server.listen(current, host);

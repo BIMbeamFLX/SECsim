@@ -1,0 +1,934 @@
+{
+ "sources": [
+  {
+   "source": "gigi-riga-reading",
+   "speaker": "gigi",
+   "title": "Cryptography is Not Enough (reading)",
+   "author": "Gigi",
+   "page_url": "https://dergigi.com/cryptography",
+   "media_url": "https://dergigi.com/assets/audio/cryptography-is-not-enough.ogg",
+   "license": "CC BY-SA 4.0",
+   "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+   "release": "Gigi, for lines of his original talk only (Felix, 2026-12-09)",
+   "source_path": "assets-incoming/gigi-riga/cryptography-is-not-enough.ogg",
+   "source_bytes": 28226185,
+   "source_sha256": "f8ea3804b8e4cf21f3d8225b38460aeee76583313493d1dffc645c671de88294",
+   "source_lufs": -18.2,
+   "target_lufs": -16.0
+  }
+ ],
+ "clips": [
+  {
+   "clip": "gigi-lets-begin",
+   "source": "gigi-riga-reading",
+   "text": "Let's begin.",
+   "start_s": 61.885,
+   "end_s": 62.518,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/lets-begin.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 4027,
+     "sha256": "4f5fc4fbf8e6db3285358ad89bb6431baf7d6827d2a057c7915dba8eaa5649c8"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/lets-begin.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 5588,
+     "sha256": "e567631454ab8eb620995c95ec8a51fdc0805d71f16992ef5e24c873a9934b4b"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-title",
+   "source": "gigi-riga-reading",
+   "text": "Cryptography is not enough.",
+   "start_s": 0.635,
+   "end_s": 3.048,
+   "gain_db": 2.1,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/title.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 14846,
+     "sha256": "a6e6f979f25251430159f5214aedf35ffbf10444d5541388b8d272bcb042f600"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/title.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 19796,
+     "sha256": "282b398d4a206b9e6fe60dac07a1ef89b6efc49c4d7a6ca913bc6c6436886902"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-numbers",
+   "source": "gigi-riga-reading",
+   "text": "Numbers.",
+   "start_s": 33.595,
+   "end_s": 34.29,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/numbers.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 4535,
+     "sha256": "1ca130c1165a56ae317764a4ff2bb67436ff708dbaf66fdb623fccdb95784a79"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/numbers.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 5972,
+     "sha256": "79b0a4c78bd0651a7f9964f93fef1ccfd05c639b8e4fc355ad840da8c46025d1"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-three-numbers",
+   "source": "gigi-riga-reading",
+   "text": "The three numbers are 12, 21 and 10.",
+   "start_s": 52.215,
+   "end_s": 57.245,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/three-numbers.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 29908,
+     "sha256": "32e5c22c8209e8a293d25032cab6cfa079f52fdb2d6c2a657bf959bbbe66a771"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/three-numbers.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 40724,
+     "sha256": "3867802eae8f2cd09095cdc27cd0494d3df375613ac29728f22c73c139d64c5d"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-act-1",
+   "source": "gigi-riga-reading",
+   "text": "Number 12. Act 1.",
+   "start_s": 58.887,
+   "end_s": 61.048,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/act-1.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 12664,
+     "sha256": "656f7f4d345d423e310eb6475ac490231aaa7004842007d6ba5f49c3b839835f"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/act-1.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 17876,
+     "sha256": "8585fb4091f430ba6b10c3a00a1f2ede7c89db61821e86bac7466e44ff2c4888"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-code",
+   "source": "gigi-riga-reading",
+   "text": "Bitcoin, as we all know, Bitcoin is code.",
+   "start_s": 64.13,
+   "end_s": 67.6,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/code.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 20805,
+     "sha256": "b5fe9a1cf2c876b7f2ee89de59c4f2ae5d0355346aab98122145ccf0df02a3d7"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/code.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 28244,
+     "sha256": "1ce674bb1dfae0822e6432e6e339983e4237bf99c68df77a45639d09871cf569"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-moral-code",
+   "source": "gigi-riga-reading",
+   "text": "But in my opinion, more importantly, it's a moral code.",
+   "start_s": 69.607,
+   "end_s": 73.227,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/moral-code.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 22467,
+     "sha256": "548393b316f1a1b9dc0baa33b84029be2e27a80c76b7ce9ec5ae005b7183babb"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/moral-code.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 29396,
+     "sha256": "771568b2a5e5ac7920e84b1f3b40ecd4deb95c55cb6f479e74109b9c9e2d25da"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-shall-not",
+   "source": "gigi-riga-reading",
+   "text": "You shall not inflate, you shall not confiscate, you shall not counterfeit.",
+   "start_s": 81.82,
+   "end_s": 86.42,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/shall-not.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 27913,
+     "sha256": "f0527c374498be2f1b6978bc0c072893266b8ba79a4471016eec0be1893a60fa"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/shall-not.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 37268,
+     "sha256": "52ece448487b98d488aeb1424e40410271086ed584f21fd26d4c1f39682b1411"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-not-steal",
+   "source": "gigi-riga-reading",
+   "text": "In short, you shall not steal.",
+   "start_s": 86.54,
+   "end_s": 88.665,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/not-steal.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 12885,
+     "sha256": "65e24a4fa7d7b5e9015b710d0cd690d255c1a3c50f34553e1e55c0b33ac98ebd"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/not-steal.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 17492,
+     "sha256": "572b149c6c19a3da355ac32a6303e7b2b0e393db02f4bd873c82db3e5b7a9e8a"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-knowledge-power",
+   "source": "gigi-riga-reading",
+   "text": "Bitcoin is knowledge. And knowledge is power.",
+   "start_s": 889.762,
+   "end_s": 892.332,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/knowledge-power.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 15945,
+     "sha256": "a68c08d835f3801d7d896d6934c8f073b7be19ebd7528747f3875d7b5b28fb74"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/knowledge-power.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 21140,
+     "sha256": "12950203a3def34b3bc14951e3dc125c63b773279ebd8f8c3a41c55f92b7b114"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-deduce",
+   "source": "gigi-riga-reading",
+   "text": "Then we can easily deduce that Bitcoin is Bacon.",
+   "start_s": 122.832,
+   "end_s": 125.905,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/deduce.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 19188,
+     "sha256": "91ca120bce901e45edc1b2b28640d35bb2571610b712b632349c2a71069df364"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/deduce.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 25172,
+     "sha256": "548cd766705acc6310e913147ddea1f555df1c56c1fe96e6393e88cdee82ae1f"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-bacon-times-24",
+   "source": "gigi-riga-reading",
+   "text": "Bacon times 24 that's Bitcoin.",
+   "start_s": 157.002,
+   "end_s": 160.445,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/bacon-times-24.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 20288,
+     "sha256": "5250e8a1371093110ce8e3f288867f4b4f9d4dd62045be805a9d2b966cfa8010"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/bacon-times-24.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 28052,
+     "sha256": "992c55a60b3301ca30c58572ffbc85188cca74e68518f1aad05c08d146430772"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-verify-yourself",
+   "source": "gigi-riga-reading",
+   "text": "So you can verify this yourself",
+   "start_s": 146.765,
+   "end_s": 148.425,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/verify-yourself.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 10423,
+     "sha256": "76793dd1949b0828974a5965cd82fe63256edd2f61e366ab8e5e899355525e06"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/verify-yourself.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 13844,
+     "sha256": "456f028088889c33fa50fcfb89379e8dada165a9e4eb987f6512afaeac9bba12"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-word-12",
+   "source": "gigi-riga-reading",
+   "text": "12 times “word” also works and is also a valid Bitcoin wallet.",
+   "start_s": 197.185,
+   "end_s": 202.795,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/word-12.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 34630,
+     "sha256": "4247fc8dbd581a978b399f0b2452fa5d145b1edfb6eb225a72724365f99cd48c"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/word-12.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 45332,
+     "sha256": "d97649f3b3c2dd4e6d8a587dbcf0825b4545d415336b9c417fbe1dc3ceca426d"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-just-12",
+   "source": "gigi-riga-reading",
+   "text": "Bitcoin is just 12 magic words.",
+   "start_s": 212.71,
+   "end_s": 215.74,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/just-12.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 18537,
+     "sha256": "5569ed5dfed1e17e4f4c465d3d8ad0b6d0c7354b4b8952f10be6b47dbc03776e"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/just-12.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 24788,
+     "sha256": "94dcc70d8333662af7b71d5405b2a497e8f9120f869972beffc9b47b6b6f00c8"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-truly-random",
+   "source": "gigi-riga-reading",
+   "text": "If they are truly random, then they are as secure as anything can be.",
+   "start_s": 235.305,
+   "end_s": 240.925,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/truly-random.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 34015,
+     "sha256": "a38ca7e72953687af93191aac161fe9a66b977fa168122896f850966d7c5ca38"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/truly-random.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 45524,
+     "sha256": "485ed678badb659c90e225ada87e04e10f1ed7ad95e49c0620766bad57745f1f"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-act-2",
+   "source": "gigi-riga-reading",
+   "text": "Black and white. Number 21.",
+   "start_s": 316.95,
+   "end_s": 320.102,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/act-2.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 17638,
+     "sha256": "0f5b5004908f91867eada433cdfb3f0d7aa76d24c9bf3055c1dd39f03f4f418d"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/act-2.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 25748,
+     "sha256": "26dba7a6024601eaad97f65c14f352d2d3c7f5b9df17573a68f306ab3f9fef79"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-year-2140",
+   "source": "gigi-riga-reading",
+   "text": "And that's why we know in the year approximately 2140, all 21 million Bitcoin will be mined.",
+   "start_s": 1829.92,
+   "end_s": 1836.758,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/year-2140.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 42407,
+     "sha256": "f0b8574d8d9146bf0f995cabdc390bcc974deba870e2c0444d0b3da925b5cf3a"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/year-2140.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 55124,
+     "sha256": "dade9883056ca8a6f6fea1c9c2a5c810382d647a0c065f5dbc0ffdb897a1e8a0"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-quintillion",
+   "source": "gigi-riga-reading",
+   "text": "It turns out that these are 18 quintillion grains of rice.",
+   "start_s": 397.175,
+   "end_s": 401.61,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/quintillion.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 27458,
+     "sha256": "a4f2066819bed073a74cb365bde458c6acfbe9d77ebe77a2b9f267d6980ec524"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/quintillion.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 35924,
+     "sha256": "5982e6daeeb7716e1298e6a0acc716e63e1ae472ff085a11ef62cfd2dd5068f3"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-fuckton",
+   "source": "gigi-riga-reading",
+   "text": "So it's a literal metric fuckton of rice.",
+   "start_s": 416.47,
+   "end_s": 419.905,
+   "gain_db": 1.5,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/fuckton.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 20976,
+     "sha256": "d84aef734a3fbc6160074ba406fd6f1df8ea4d97f3ffbae43548bebe3ff05051"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/fuckton.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 28052,
+     "sha256": "b540ed4be20f75791cf6a2cbe5d7ce1126b7601ba460ff6d219b1f8a7ba227bf"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-lot-of-rice",
+   "source": "gigi-riga-reading",
+   "text": "It is a lot of rice.",
+   "start_s": 420.35,
+   "end_s": 421.442,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/lot-of-rice.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 6905,
+     "sha256": "66cb68e1920a87ade28673915e503f36ecbb2ee6d1bfb089df7193e8c76f7d82"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/lot-of-rice.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 9236,
+     "sha256": "a11b93aa8b08cb3b2c39e8b97e51e053d6860b68ecd247d8069e670465091a3c"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-five-minutes-ago",
+   "source": "gigi-riga-reading",
+   "text": "Five minutes ago it was my million sats.",
+   "start_s": 545.91,
+   "end_s": 549.482,
+   "gain_db": 1.9,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/five-minutes-ago.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 21349,
+     "sha256": "2dc780d1a8c9cddee4ff88922ad69acf7c14cc52fe10aadf6b1aa2a9bdb461d5"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/five-minutes-ago.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 29012,
+     "sha256": "e75c6f6d210a9a9d883fc2b8e6ed17104d63b5bab8c990383014ed426ed1fdb5"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-who-owns",
+   "source": "gigi-riga-reading",
+   "text": "Who owns them now?",
+   "start_s": 550.44,
+   "end_s": 551.37,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/who-owns.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 5904,
+     "sha256": "ff7e7e1af639ab9384cacf6a796e71d1304051700cfb2a72ad94ba75de49b788"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/who-owns.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 7892,
+     "sha256": "def932b796214464ed389e3497364f9c70717bd774a175e6582dec4a09925f4a"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-keys-coins",
+   "source": "gigi-riga-reading",
+   "text": "And so that's why the keys are equivalent to the coins.",
+   "start_s": 513.295,
+   "end_s": 517.112,
+   "gain_db": 1.3,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/keys-coins.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 23718,
+     "sha256": "15e9890a305f658cd260b320119149c51a9aae338b91eab0a8ec7056053f86ba"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/keys-coins.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 31124,
+     "sha256": "4eeb04233f9599e90e9f3ab85489195b55cad80e564661f324473795711b354a"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-trust-root",
+   "source": "gigi-riga-reading",
+   "text": "So, trust is the root problem.",
+   "start_s": 1105.25,
+   "end_s": 1107.15,
+   "gain_db": 2.1,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/trust-root.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 11976,
+     "sha256": "7cdb5fafbe2a8b4cf3b8fad50bbf19507efc2fb2aa893a56d7148ce962663365"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/trust-root.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 15764,
+     "sha256": "b4dda600997b5ec7c898b7b06a297f5513b89c0faa2ceaef19e7f4e9542dd8da"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-nice-smile",
+   "source": "gigi-riga-reading",
+   "text": "We always had some people that were dressed very nicely, with a very nice smile on their face.",
+   "start_s": 1145.25,
+   "end_s": 1150.782,
+   "gain_db": 1.9,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/nice-smile.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 34221,
+     "sha256": "8d5b761743a818bd5bc21b26e66cc1d52143c707eb8a378d50e79c367abeda7e"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/nice-smile.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 44756,
+     "sha256": "8701b9abb12a3e98c9d151fb3acf82f121287ad3a5b6c37017fbf83727de2f99"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-just-trust-us",
+   "source": "gigi-riga-reading",
+   "text": "And they would say, well, just trust us, we will take care of everything.",
+   "start_s": 1151.188,
+   "end_s": 1155.38,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/just-trust-us.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 25462,
+     "sha256": "3834521dc9b247cb1cdf9a0a21e0d51ae9aecdd105bb17c38494165c418d7ddc"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/just-trust-us.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 34004,
+     "sha256": "e98b7281e20ffcd871c88329800b2e8935c259eeee3fa37a51f41ce9f7818b73"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-separation",
+   "source": "gigi-riga-reading",
+   "text": "Bitcoin is about the separation of money and state.",
+   "start_s": 1223.465,
+   "end_s": 1226.852,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/separation.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 22105,
+     "sha256": "43c62087bf513b4dc7a9dc240a3c4d79b4c6f6cf0ce816d5fa252f6d28c98444"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/separation.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 27668,
+     "sha256": "9537a06b72e67136a0a7e2529a7b33f18cb821f4fd50f54389b99c23e57d0f45"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-not-enough",
+   "source": "gigi-riga-reading",
+   "text": "And for the separation of money and state cryptography is not enough.",
+   "start_s": 1227.99,
+   "end_s": 1232.39,
+   "gain_db": 1.4,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/not-enough.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 26853,
+     "sha256": "65cdf231ad6aff79cc8ccf2f51427a6bc5efa86b1a81dfe6a9030d708f45429d"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/not-enough.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 35732,
+     "sha256": "7c00cef4b8aaced03a62b72f55cff9cb724dcc59cb207e37a74528c81849ee35"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-riddle",
+   "source": "gigi-riga-reading",
+   "text": "I want to tell you a bitcoin riddle",
+   "start_s": 1659.39,
+   "end_s": 1662.015,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/riddle.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 16446,
+     "sha256": "3058c1b961eedaa382f632c78425af11e872203c1a1eeb7d1a253dab52f20709"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/riddle.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 21524,
+     "sha256": "2809b11191ccafdf398f0f827de8f19059d0c442763f6bf80f18b2989a0327bc"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-correct-answer",
+   "source": "gigi-riga-reading",
+   "text": "And the correct answer, very counter intuitively, is always 10 minutes.",
+   "start_s": 1705.38,
+   "end_s": 1711.385,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/correct-answer.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 37905,
+     "sha256": "773a1e0188f7c8177241d3d2b1b3fb2ad6343e1a386274a4e583e84f3da84305"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/correct-answer.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 48596,
+     "sha256": "a4e9fa5c803d7461841dce97ab1bfdba58a607f6e3e48b363f5ecb9958784cdb"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-gamblers-fallacy",
+   "source": "gigi-riga-reading",
+   "text": "You made the gambler’s fallacy.",
+   "start_s": 1716.5,
+   "end_s": 1719.305,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/gamblers-fallacy.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 18316,
+     "sha256": "c72ae2522962b4461bc0b2ce6ab789a7f3239cf2660c42e494daf643fe5a1dcf"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/gamblers-fallacy.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 22868,
+     "sha256": "4362d88b7d42e8dd5977be29e6015e87a2fd00e91e0e3028965f0aa06f684aca"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-truth-emerges",
+   "source": "gigi-riga-reading",
+   "text": "Every 10 minutes, truth emerges.",
+   "start_s": 1749.658,
+   "end_s": 1752.188,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/truth-emerges.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 15690,
+     "sha256": "d700f31914a1630133c7e5ca8fdcc40f072645ac1a9d7ed006dbd96681fbdf95"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/truth-emerges.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 20756,
+     "sha256": "8f22389de47bc7f5ae26e536aeb1ed65b7e173cc6481d7009529629d763cbdbe"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-self-evident",
+   "source": "gigi-riga-reading",
+   "text": "And the beautiful thing about proof of work is that it is self-evident.",
+   "start_s": 1554.888,
+   "end_s": 1559.45,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/self-evident.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 27995,
+     "sha256": "49c67a451fc3011561cc69fc5ecb5c139ccbd5e3ddb13a7d32726ab829ab9b0e"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/self-evident.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 37076,
+     "sha256": "c30361ee271cd77e503548a674dca745a317bc306bc66b7a7c0879d37d0616da"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-map-territory",
+   "source": "gigi-riga-reading",
+   "text": "In Bitcoin, truly, the map is the territory.",
+   "start_s": 2269.15,
+   "end_s": 2272.735,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/map-territory.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 22715,
+     "sha256": "16ba9b7ae1466c783c609775783b307f2665aae989920cbdeb02a16d7340f824"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/map-territory.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 29204,
+     "sha256": "e4e92ce7307a177cdc8672e8ef174dbc3570f07764e9db34d485407613797b57"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-confirmed",
+   "source": "gigi-riga-reading",
+   "text": "Moral code confirmed.",
+   "start_s": 2596.048,
+   "end_s": 2597.697,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/confirmed.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 10132,
+     "sha256": "7ba2dc36a15f70da260cdd802225a135c64a2f14b946906dc17f402f2c19c1b0"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/confirmed.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 13652,
+     "sha256": "fa741540814f8c43e3b6424f62c51c641bcc443d649a2254750b0d54debad51d"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-every-10-no-trust",
+   "source": "gigi-riga-reading",
+   "text": "And that's what Bitcoin is saying, every 10 minutes without relying on trust.",
+   "start_s": 2610.385,
+   "end_s": 2615.012,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/every-10-no-trust.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 28428,
+     "sha256": "697dc25c8748e7eecb6a87d0b4d3d3cb574d1b64fc0564b7a2c46d59bed8fe97"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/every-10-no-trust.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 37460,
+     "sha256": "6974ac699bb2c3011304c1ecedaa1e5588de424bbe20e27dc001582af1edc1b2"
+    }
+   ]
+  },
+  {
+   "clip": "gigi-private-knowledge",
+   "source": "gigi-riga-reading",
+   "text": "Bitcoin is private knowledge, 12 words in your head.",
+   "start_s": 2469.087,
+   "end_s": 2472.532,
+   "gain_db": 2.2,
+   "outputs": [
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/private-knowledge.ogg",
+     "codec": "libopus",
+     "bitrate_kbps": 48,
+     "bytes": 20669,
+     "sha256": "c37a31aa92b9ec6bbecfe694febfea9377d0423702df9bf95fd782b1660cf1ee"
+    },
+    {
+     "path": "apps/web/public/assets/audio/voice/gigi/private-knowledge.mp3",
+     "codec": "libmp3lame",
+     "bitrate_kbps": 64,
+     "bytes": 28052,
+     "sha256": "b793bce911040b01a0dad029257b861fb82a0d9b7ba51b88d4a0b05a3a9fb570"
+    }
+   ]
+  }
+ ]
+}

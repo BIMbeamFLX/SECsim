@@ -173,17 +173,24 @@ function windowUnit(m: Mesher, row: number, side: -1 | 1, drop: number | null): 
     const k = row === PLAYER_ROW && side === -1 ? 9 : 3;
     const outer = roundedOutline(0.38, 0.48, 0.12, k);
     const inner = roundedOutline(0.3, 0.4, 0.1, k);
+    const edging = roundedOutline(0.368, 0.468, 0.116, k);
+    const gasket = roundedOutline(WINDOW.widthM + 0.012, WINDOW.heightM + 0.012, 0.091, k);
     const glass = roundedOutline(WINDOW.widthM, WINDOW.heightM, 0.085, k);
     const depth = -LINER.revealM;
     const count = outer.length;
     for (let i = 0; i < count; i += 1) {
       const j = (i + 1) % count;
       const at = (p: [number, number], w: number): Vector3 => new Vector3(p[0], p[1], w);
-      m.quad(at(outer[i], 0.004), at(outer[j], 0.004), at(inner[j], 0.01), at(inner[i], 0.01),
-        TRIM);
-      // The reveal catches the daylight: brighter towards the glass.
-      m.quad(at(inner[i], 0.01), at(inner[j], 0.01), at(glass[j], depth), at(glass[i], depth),
-        TRIM, m.white, [0.82, 0.82, 1.05, 1.05]);
+      // Recessed moulding, with a thin shadow line at the wall and an inset rubber seal.
+      m.quad(at(outer[i], 0.001), at(outer[j], 0.001),
+        at(edging[j], 0.006), at(edging[i], 0.006), rgb(0x898e93));
+      m.quad(at(edging[i], 0.006), at(edging[j], 0.006),
+        at(inner[j], 0.012), at(inner[i], 0.012), TRIM);
+      m.quad(at(inner[i], 0.012), at(inner[j], 0.012),
+        at(gasket[j], depth + 0.006), at(gasket[i], depth + 0.006),
+        rgb(0xe5f2ff), m.white, [0.83, 0.83, 1.22, 1.22]);
+      m.quad(at(gasket[i], depth + 0.006), at(gasket[j], depth + 0.006),
+        at(glass[j], depth), at(glass[i], depth), rgb(0x49515e));
     }
     if (drop === null) return;
     // Shade: pulled down from the top by `drop`, with a grip bar at its lower edge.

@@ -5,7 +5,6 @@
  */
 import {
   BoxGeometry,
-  type BufferGeometry,
   CylinderGeometry,
   DoubleSide,
   Group,
@@ -47,6 +46,8 @@ export const FORECOURT = {
   doorHeightM: 2.7,
   /** Centre of the baggage belt loop, its straight half length and turn radius. */
   belt: { x: 7, z: -15, halfM: 3.2, radiusM: 1.3, topY: 0.42 },
+  beltMps: 0.55,
+  roadY: -0.14,
   /** Extent of the base slab around the set, used for the skirt in the world. */
   slab: { minX: -40, maxX: 40, minZ: -26, maxZ: 26 },
 } as const;
@@ -56,6 +57,9 @@ export interface ForecourtSet {
   readonly root: Group;
   /** Open the sliding doors: 0 closed, 1 open. */
   setDoors(open: number): void;
+  readonly beltLengthM: number;
+  /** Pose the slats by absolute distance so seeking the shot works. */
+  moveBelt(distanceM: number): void;
   /** Point on the belt loop for u in [0, 1): position and heading of the travel direction. */
   beltPoint(u: number): { x: number; y: number; z: number; heading: number };
 }
@@ -111,23 +115,26 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
     roughness: 0.06,
     metalness: 0.85,
     transparent: true,
-    opacity: 0.32,
+    opacity: 0.27,
+    side: DoubleSide,
+    forceSinglePass: true,
     depthWrite: false,
   });
-  const floor = kit.material({ color: 0xc9c6bf, roughness: 0.35 });
+  const floor = textured(kit, 'concrete', 0xe5dfd6, 0.38);
   const rubber = kit.material({ color: 0x232427, roughness: 0.8 });
   const steel = kit.material({ color: 0xb8bcc1, roughness: 0.3, metalness: 0.8 });
   const panel = kit.track(new MeshBasicMaterial({ color: 0xfff6e2 }));
 
   // Ground: base slab with skirt, paving, road, far verge.
+  // The foundation must sit below the asphalt, otherwise it buries the road markings.
   const slab = F.slab;
   kit.mesh(root, new BoxGeometry(slab.maxX - slab.minX, 12, slab.maxZ - slab.minZ), concrete,
-    (slab.minX + slab.maxX) / 2, -6.02, (slab.minZ + slab.maxZ) / 2);
+    (slab.minX + slab.maxX) / 2, F.roadY - 6.02, (slab.minZ + slab.maxZ) / 2);
   const pavingDepth = F.kerbZ - F.facadeZ;
   kit.mesh(root, groundPlane(L * 2, pavingDepth, repeatOf(calcada)), calcada, 0, 0.003,
     F.facadeZ + pavingDepth / 2);
   const roadZ = F.kerbZ + F.roadWidthM / 2;
-  kit.mesh(root, groundPlane(L * 2, F.roadWidthM, repeatOf(asphalt)), asphalt, 0, -0.14, roadZ);
+  kit.mesh(root, groundPlane(L * 2, F.roadWidthM, repeatOf(asphalt)), asphalt, 0, F.roadY, roadZ);
   kit.mesh(root, new BoxGeometry(L * 2, 0.15, 0.2), concrete, 0, -0.07, F.kerbZ + 0.1);
   const vergeZ = F.kerbZ + F.roadWidthM;
   kit.mesh(root, new BoxGeometry(L * 2, 0.15, 0.2), concrete, 0, -0.07, vergeZ - 0.1);
@@ -135,8 +142,14 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
     (vergeZ + slab.maxZ) / 2);
   const lines = kit.track(new MeshBasicMaterial({ color: 0xe8e4d8 }));
   for (let x = -L + 2; x < L; x += 6) {
-    kit.mesh(root, new PlaneGeometry(3, 0.12).rotateX(-Math.PI / 2), lines, x, -0.135, roadZ)
+    kit.mesh(root, new PlaneGeometry(3, 0.12).rotateX(-Math.PI / 2), lines, x, F.roadY + 0.005, roadZ)
       .castShadow = false;
+  }
+
+  // Crossing in front of the exit, clear of the coach bay.
+  for (let i = -2; i <= 2; i++) {
+    kit.mesh(root, new PlaneGeometry(0.36, F.roadWidthM - 1.1).rotateX(-Math.PI / 2),
+      lines, i * 0.71, F.roadY + 0.01, roadZ).castShadow = false;
   }
 
   // Terminal box: glass front with mullions, white band, roof, closed ends.
@@ -184,8 +197,25 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
     kit.mesh(leaf, new BoxGeometry(door, 0.06, 0.06), frame, 0, F.doorHeightM / 2 - 0.03, 0);
     kit.mesh(leaf, new BoxGeometry(0.05, F.doorHeightM, 0.06), frame, side * (door / 2 - 0.025),
       0, 0);
+    // The camera approaches from inside. Safety bands move with the panes.
+    for (const y of [-0.33, -0.26]) {
+      kit.mesh(leaf, new BoxGeometry(door, 0.024, 0.046), frame, 0, y, 0);
+    }
+    for (let i = 0; i < 8; i++) {
+      kit.mesh(leaf, new BoxGeometry(0.075, 0.075, 0.046), frame, (i - 3.5) * 0.18,
+        0.11, 0).rotation.z = Math.PI / 4;
+    }
+    mergeStaticMeshes(leaf, (geometry) => kit.track(geometry));
     doors.push(leaf);
   }
+
+  // Entry mat, sill grooves and a lintel light around the automatic doors.
+  kit.mesh(root, new BoxGeometry(3.6, 0.012, 1.92), rubber, 0, 0.008, fz - 1.08);
+  for (let i = 0; i < 16; i++) {
+    kit.mesh(root, new BoxGeometry(3.55, 0.007, 0.024), frame, 0, 0.016, fz - 0.2 - 0.117 * i);
+  }
+  kit.mesh(root, new BoxGeometry(2 * door, 0.045, 0.012), panel, 0, F.doorHeightM + 0.1,
+    fz - 0.124).castShadow = false;
 
   // Canopy over the kerb on slim columns, with the Arrivals sign on its fascia.
   const canopyY = 5.4;
@@ -196,6 +226,12 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
   for (let x = -L + 4; x < L; x += 9) {
     kit.mesh(root, new CylinderGeometry(0.14, 0.14, canopyY, 12), plaster, x, canopyY / 2,
       canopyFront - 0.6);
+  }
+  for (let x = -15; x <= 15; x += 3) {
+    kit.mesh(root, new BoxGeometry(0.085, 0.15, canopyDepth), frame, x, canopyY - 0.245,
+      fz + canopyDepth / 2);
+    kit.mesh(root, new PlaneGeometry(0.06, 4.6).rotateX(Math.PI / 2), panel, x,
+      canopyY - 0.325, fz + canopyDepth / 2).castShadow = false;
   }
   const arrivalsPx = artSize(AIRPORT_ART.arrivals);
   const sign = paintedCanvas(kit, AIRPORT_ART.arrivals, arrivalsPx.width, arrivalsPx.height,
@@ -239,8 +275,16 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
   }
 
   // Hall corner: floor, ceiling lights, the belt loop with its sign.
-  kit.mesh(root, new PlaneGeometry(L * 2, F.hallDepthM).rotateX(-Math.PI / 2), floor, 0, 0.004,
+  kit.mesh(root, groundPlane(L * 2, F.hallDepthM, repeatOf(floor)), floor, 0, 0.004,
     fz - F.hallDepthM / 2);
+  for (let i = -9; i <= 9; i++) {
+    kit.mesh(root, new PlaneGeometry(0.014, F.hallDepthM).rotateX(-Math.PI / 2),
+      frame, i * 1.2, 0.007, fz - F.hallDepthM / 2).castShadow = false;
+  }
+  for (let i = 1; i < F.hallDepthM / 1.2; i++) {
+    kit.mesh(root, new PlaneGeometry(22, 0.014).rotateX(-Math.PI / 2),
+      frame, 0, 0.007, fz - i * 1.2).castShadow = false;
+  }
   const ceiling = kit.mesh(root, new PlaneGeometry(L * 2, F.hallDepthM).rotateX(Math.PI / 2),
     plaster, 0, F.hallHeightM, fz - F.hallDepthM / 2);
   ceiling.castShadow = false;
@@ -279,12 +323,32 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
   const plateMat = plates
     ? kit.material({ map: plates, roughness: 0.75 })
     : rubber;
-  /** UVs scaled so one texture repeat covers 2 m of belt (eight plates of 0.25 m). */
-  const metresUv = <T extends BufferGeometry>(g: T, u: number, v: number): T => {
-    const uv = g.getAttribute('uv');
-    for (let i = 0; i < uv.count; i += 1) uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v);
-    return g;
-  };
+  // Ten repeats give eighty plates. Unroll the UVs continuously around both ends,
+  // so the slats run in opposite directions on the two straight stretches.
+  const straight = belt.halfM * 2;
+  const r = belt.radiusM - 0.15;
+  const arc = Math.PI * r;
+  const loop = 2 * (straight + arc);
+  const repeats = 10;
+  const stops = [0];
+  for (const offset of [0, straight + arc]) {
+    for (let i = 0; i <= 32; i++) stops.push(offset + straight + arc * i / 32);
+  }
+  const strip = new PlaneGeometry(1, 1, stops.length - 1).rotateX(-Math.PI / 2);
+  const vertices = strip.getAttribute('position');
+  const uv = strip.getAttribute('uv');
+  for (const [i, s] of stops.entries()) {
+    const side = s <= straight + arc ? 1 : -1;
+    const a = s === 0 ? 0 : (s - straight - (side < 0 ? straight + arc : 0)) / r;
+    const x = s === 0 ? -belt.halfM : side * belt.halfM;
+    for (const row of [0, 1]) {
+      const v = row * stops.length + i;
+      const radius = row ? belt.radiusM + 0.25 : belt.radiusM - 0.45;
+      vertices.setXYZ(v, x + side * Math.sin(a) * radius, 0, side * Math.cos(a) * radius);
+      uv.setXY(v, s * repeats / loop, 1 - row);
+    }
+  }
+  kit.mesh(beltGroup, strip, plateMat, 0, belt.topY, 0);
   const kick = kit.material({ color: 0x15161a, roughness: 0.7 });
   kit.mesh(beltGroup, new BoxGeometry(belt.halfM * 2, 0.08, belt.radiusM * 2 + 0.44), kick, 0,
     0.04, 0);
@@ -299,8 +363,6 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
       kit.mesh(beltGroup, new BoxGeometry(0.01, belt.topY - 0.14, 0.006), frame, x,
         0.08 + (belt.topY - 0.14) / 2, side * (lipR + 0.002));
     }
-    kit.mesh(beltGroup, metresUv(new PlaneGeometry(belt.halfM * 2, 0.7).rotateX(-Math.PI / 2),
-      belt.halfM, 1), plateMat, 0, belt.topY, side * (belt.radiusM - 0.1));
     kit.mesh(beltGroup, new CylinderGeometry(0.03, 0.03, belt.halfM * 2, 10)
       .rotateZ(Math.PI / 2), steel, 0, belt.topY - 0.01, side * lipR);
     kit.mesh(beltGroup, new CylinderGeometry(0.035, 0.035, belt.halfM * 2, 10)
@@ -313,7 +375,7 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
     kit.mesh(beltGroup, new CylinderGeometry(lipR + 0.02, lipR + 0.02, 0.08, 32, 1, true, start,
       Math.PI), kick, side * belt.halfM, 0.04, 0);
     kit.mesh(beltGroup, new CylinderGeometry(lipR - 0.01, lipR - 0.01, 0.02, 32, 1, false,
-      start, Math.PI), plateMat, side * belt.halfM, belt.topY - 0.01, 0);
+      start, Math.PI), kick, side * belt.halfM, belt.topY - 0.02, 0);
     const lip = new TorusGeometry(lipR, 0.03, 8, 32, Math.PI).rotateX(-Math.PI / 2)
       .rotateY(side > 0 ? -Math.PI / 2 : Math.PI / 2);
     kit.mesh(beltGroup, lip, steel, side * belt.halfM, belt.topY - 0.01, 0);
@@ -388,18 +450,18 @@ export function createForecourt(kit: Kit, rng: Rng): ForecourtSet {
   }
 
   mergeStaticMeshes(root, (geometry) => kit.track(geometry));
-  const straight = belt.halfM * 2;
-  const arc = Math.PI * (belt.radiusM - 0.15);
-  const loop = 2 * straight + 2 * arc;
   return {
     root,
+    beltLengthM: loop,
+    moveBelt(distanceM: number): void {
+      if (plates) plates.offset.x = -distanceM * repeats / loop;
+    },
     setDoors(open: number): void {
       const k = Math.min(Math.max(open, 0), 1);
       doors[0].position.x = -door / 2 - k * door * 0.95;
       doors[1].position.x = door / 2 + k * door * 0.95;
     },
     beltPoint(u: number): { x: number; y: number; z: number; heading: number } {
-      const r = belt.radiusM - 0.15;
       let s = (((u % 1) + 1) % 1) * loop;
       const y = belt.topY;
       if (s < straight) {

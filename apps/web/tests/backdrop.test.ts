@@ -359,13 +359,12 @@ describe('backdrop apron', () => {
     halfZ: 1200,
     heightAt: (x, z) => 180 + 0.05 * Math.min(Math.max(x, -1000), 1000) + 0.01 * z,
   };
-  const edgeX = terrainEdge(251, 8, 2000, 1);
-  const edgeZ = terrainEdge(301, 8, 2400, 1);
+  const edgeX = terrainEdge(251, 8, 2000);
+  const edgeZ = terrainEdge(301, 8, 2400);
   const apron = buildApron(grid, bay, edgeX, edgeZ);
 
-  it('lists the terrain vertices along an edge for a stride', () => {
-    expect(terrainEdge(6, 10, 50, 1)).toEqual([-25, -15, -5, 5, 15, 25]);
-    expect(terrainEdge(6, 10, 50, 2)).toEqual([-25, -5, 15, 25]);
+  it('lists the terrain vertices along an edge', () => {
+    expect(terrainEdge(6, 10, 50)).toEqual([-25, -15, -5, 5, 15, 25]);
   });
 
   it('starts exactly on the terrain edge vertices', () => {

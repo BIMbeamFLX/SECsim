@@ -112,6 +112,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
     wired: true,
   },
   pingpong: {
+    // needs Pablo's release
     title: 'Table tennis with Pablo',
     where: 'The table in the cowork courtyard',
     icon: HOWTO_ICONS.pingpong,
@@ -122,9 +123,10 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
         keys: ['A', 'D'],
         text: 'Move under the ball (or use the mouse). Hit it with the paddle edge to angle it away from him.',
       },
+      // needs Pablo's release
       { keys: ['1', '2', '3'], text: 'Rematches go to 7. Pick how hard Pablo plays (chill, cohort, Demo Day).' },
     ],
-    idea: 'The edge of the paddle sends the ball wide. Pablo hates wide.',
+    idea: 'Aim with the edge of your paddle. On a taped table, the orange strip kicks the ball sideways.',
     diagram: { you: 'you', pablo: 'Pablo' },
     controls: [
       { keys: ['A', 'D'], label: 'Move the paddle (arrow keys and mouse work too)' },
@@ -137,9 +139,9 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   },
   lockin: {
     title: 'Lock-in: Proof of Coffee',
-    where: 'The annex wall, before Demo Day',
+    where: 'Friday workshop · Optional escape room',
     icon: HOWTO_ICONS.lockin,
-    goal: 'Light three lamps on the coffee machine and brew: that machine is your demo at Demo Day, the Friday show.',
+    goal: 'Light three lamps and brew coffee for Demo Day. Back returns to the table until you brew.',
     steps: [
       { keys: ['A', 'D'], text: 'Turn to another wall. Click anything that looks suspicious.' },
       { keys: ['1–6'], text: 'Pick an item from your bag, then click where it goes, or click a second item to combine them.' },
@@ -282,8 +284,11 @@ export const HOWTO_UI = {
   paused: 'The film waits for you · Esc skips the intro',
 } as const;
 
-/** Who speaks a line of the guided first run. */
-export type Coach = 'Gigi' | 'BitBlitBoi';
+/**
+ * Who speaks a line of the guided first run: BitBlitBoi, the debugger who traces it to the wire.
+ * The guide was Gigi's until 2026-12-10; it moved so no invented coaching sits in his mouth.
+ */
+export type Coach = 'BitBlitBoi';
 
 /** One step of the guided first run of the antenna game: who says it, the line, the keys. */
 export interface GuideLine {
@@ -294,15 +299,19 @@ export interface GuideLine {
 
 /**
  * The guided first run of First Light (mesh/tutorial.ts holds the step machine). One line each,
- * said by Gigi or BitBlitBoi; the goal chip points at the target of the step.
+ * said by BitBlitBoi; the goal chip points at the target of the step.
  */
 export const MESH_GUIDE = {
   crate: {
-    who: 'Gigi',
-    text: 'Antennas live in the crate in the cowork courtyard. Follow the arrow, top left.',
+    who: 'BitBlitBoi',
+    text: 'Antennas live in the crate in the cowork courtyard. I counted them. Twice. Follow the arrow, top left.',
     keys: [],
   },
-  take: { who: 'Gigi', text: 'Press E: one antenna on your back. It wobbles. It has opinions.', keys: ['E'] },
+  take: {
+    who: 'BitBlitBoi',
+    text: 'Press E: one antenna on your back. It wobbles. Not a bug. I checked.',
+    keys: ['E'],
+  },
   roof: {
     who: 'BitBlitBoi',
     text: 'Walk to the light beam by the cowork. You stand there, the antenna goes up on the roof. Radio loves height.',
@@ -315,8 +324,8 @@ export const MESH_GUIDE = {
   },
   plant: { who: 'BitBlitBoi', text: 'See the orange line? Let go of Q. Plant it.', keys: ['Q'] },
   onair: {
-    who: 'Gigi',
-    text: 'On air! Your antenna talks to the cowork one. First friend in weeks. The places come next.',
+    who: 'BitBlitBoi',
+    text: 'On air! Your antenna talks to the cowork one. I tried to trace the wire. There is no wire.',
     keys: [],
   },
   fail: {
@@ -330,8 +339,8 @@ export const MESH_GUIDE = {
     keys: ['X'],
   },
   goal: {
-    who: 'Gigi',
-    text: 'Last job: put {names} on air, par {par}. The arrow, top left, points to the nearest.',
+    who: 'BitBlitBoi',
+    text: "Last job: put {names} on air, par {par}. The arrow, top left, points to the nearest. I'll read the logs.",
     keys: [],
   },
 } as const satisfies Record<string, GuideLine>;

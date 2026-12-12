@@ -1,10 +1,40 @@
 export const MISSIONS = [
-  { title: 'Water for coffee', place: 'Cowork · levada workshop', brief: 'Open a sluice to send one measure downhill. Leave one on each terrace.', result: 'All three terraces have water. Coffee is on.' },
-  { title: 'The Lido ban', place: 'Lido noticeboards', brief: 'Pin the same barbecue invitation where BrainOrb and Shadrach still read. Keep your name.', result: 'Two guests got the same invitation. The Lido ban is still in force.' },
-  { title: 'The bank run', place: 'FIAT LUX · Harbour branch', brief: 'Get your own money back. Plan with the crew, take the chair and collect the payout. Each counter keeps your place.', result: 'You leave with your cash. The bank keeps the haircut receipt.' },
-  { title: 'Bank shot', place: 'Harbour billiards', brief: 'Aim off both cushions. Send the ball through the lit gate on the right to reach the ridge.', result: 'The cook has the headcount. Your new phone waits for you to open it.' },
-  { title: 'Unplug', place: 'Berth 7', brief: 'Aim the deck hose at a live buoy and fire. Land three messages as routes go dark.', result: 'Three messages delivered. The old router is cold. The cat has found the solar node.' },
-  { title: 'Check the box', place: 'Crew workbench', brief: 'Keep your wallet words private. Use the parcel key, then match the file to Shadrach’s independent checksum.', result: 'The crew has verified the parcel together. The helm is yours, Captain.' },
+  {
+    title: 'Water for coffee',
+    place: 'Cowork · levada workshop',
+    brief: 'Save the coffee crop. Each sluice sends one measure downhill. Leave one on each terrace.',
+    result: 'Three terraces watered. You can put the kettle on.',
+  },
+  {
+    title: 'The Lido ban',
+    place: 'Lido noticeboards',
+    brief: 'Your barbecue invite is ready to post. First, win match point against the board operator.',
+    result: 'The ban stands. Both guests got your signed invitation. Set two more places.',
+  },
+  {
+    title: 'The bank run',
+    place: 'FIAT LUX · Harbour branch',
+    brief: 'You came for cash. The ATM thanked you for a donation. Get your money back in three steps. Each counter saves your place.',
+    result: 'You got your cash. The bank kept the haircut receipt. Next time, bring a hat.',
+  },
+  {
+    title: 'Bank shot',
+    place: 'Harbour billiards',
+    brief: 'Dinner is getting cold. Bounce off both cushions, then through the lit gate on the right to reach the cook on the ridge.',
+    result: 'The cook sent the headcount. Your new phone is ready. The rematch can wait.',
+  },
+  {
+    title: 'Unplug',
+    place: 'Berth 7',
+    brief: 'Get three messages aboard before the lights go out. Pick a live buoy and fire the deck hose. Watch which route goes dark.',
+    result: 'Three messages aboard. The old router went cold. The cat moved to the solar node.',
+  },
+  {
+    title: 'Check the box',
+    place: 'Crew workbench',
+    brief: 'The crew needs your go-ahead. Keep wallet words private. Open the parcel with its own key. Match the file’s fingerprint to Shadrach’s signed copy.',
+    result: 'The crew checked the file together. The helm is yours, Captain.',
+  },
 ] as const;
 
 /** Trace cushion reflections on a 300 by 120 table; the end gate is on the right. */

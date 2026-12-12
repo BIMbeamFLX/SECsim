@@ -55,7 +55,9 @@ describe('city story plates', () => {
       expect(Math.abs(cell[2] / cell[3] / (paper[2] / paper[3]) - 1)).toBeLessThan(0.015);
       expect(noticeArea(1, i)[1]).toBe(256);
     }
-    expect(NOTICE_LINES[0][1].map((l) => l[0])).toContain('Mandatory.');
+    expect(NOTICE_LINES[0][1].map((l) => l[0])).toEqual([
+      'Table tennis', 'Friday 13:00', 'Mandatory.',
+    ]);
   });
 
   it('paints the picture first and the words over it', () => {

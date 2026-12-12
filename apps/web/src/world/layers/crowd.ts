@@ -87,11 +87,23 @@ export interface CrowdHold {
   z: number;
   radiusM: number;
 }
+/** The holds by owner: each part sets and lifts its own (the Walk's herd beside a story shot). */
+const holdsBy = new Map<string, readonly CrowdHold[]>();
 let holds: readonly CrowdHold[] = [];
 
-/** Keep the crowd out of these circles until the next call (an empty list lifts it). */
-export function setCrowdHold(zones: readonly CrowdHold[]): void {
-  holds = zones;
+/**
+ * Keep the crowd out of these circles until the owner's next call (an empty list lifts them).
+ * Owners do not lift each other's holds; one call without an owner is the story's.
+ */
+export function setCrowdHold(zones: readonly CrowdHold[], owner = 'story'): void {
+  if (zones.length > 0) holdsBy.set(owner, zones);
+  else holdsBy.delete(owner);
+  holds = [...holdsBy.values()].flat();
+}
+
+/** Every circle the crowd keeps out of now, of all owners. */
+export function crowdHolds(): readonly CrowdHold[] {
+  return holds;
 }
 
 /** Plans by world and tier density: survive setQuality. */

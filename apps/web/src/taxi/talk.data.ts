@@ -55,12 +55,12 @@ export const TALK = {
         {
           text: 'Card takes a cut. Sats arrive whole.',
           letters: 2,
-          reply: 'Whole? The bank never sends me anything whole.',
+          reply: 'My bank once charged me for the letter explaining the charge.',
         },
         {
           text: "It's cash, but it fits through a phone.",
           letters: 1,
-          reply: 'Cash through a phone. Hm. My phone has seen worse.',
+          reply: 'I’ve got a coin in the seat rail. Can it get that out?',
         },
         {
           text: 'A layer-two network of payment channels.',
@@ -75,17 +75,17 @@ export const TALK = {
         {
           text: 'Now. Before you close the boot.',
           letters: 2,
-          reply: 'Before the boot. My bank needs till Thursday to find the boot.',
+          reply: 'Then I can pay for Monday’s petrol on Monday. Imagine that.',
         },
         {
-          text: 'If it fails, it never left. Nothing to chase.',
+          text: 'I’ll show you the green tick on my phone.',
           letters: 1,
-          reply: 'Nothing to chase. Faster than my cousin with a loan.',
+          reply: 'Your phone says you paid. Mine says whether I can buy petrol.',
         },
         {
-          text: 'After enough confirmations, roughly…',
+          text: 'In a few seconds. Give or take twenty-one.',
           letters: 1,
-          reply: 'Too many words. The meter is running.',
+          reply: 'Fine. I’ll start the meter twenty-one seconds early.',
         },
       ],
     },
@@ -98,9 +98,9 @@ export const TALK = {
           reply: 'My bread cost one euro. Now two. Same bread.',
         },
         {
-          text: 'Nobody can print more sats. Not even the government.',
+          text: 'Which bought more bread, your first fare or your last?',
           letters: 2,
-          reply: 'Not even the government? I like it already.',
+          reply: 'First fare, six rolls. Today, four. Same hill. Same bakery.',
         },
         {
           text: 'Half the Old Town takes it.',
@@ -120,11 +120,15 @@ export const TALK = {
       { speaker: DRIVER, text: 'That sticker? My nephew. I thought it was a parking permit.' },
     ] as readonly TalkLine[],
   },
-  /** The yes. The player swapped on Sunday, so nobody says "you have zero". */
+  /**
+   * The yes. The player swapped on Sunday, so nobody says "you have zero". CONVINCE! runs on
+   * the first call, which may be any ride of week 1, so it names no place (PROPOSAL, W1 spec
+   * row 13).
+   */
   yes: [
     { speaker: DRIVER, text: 'Fine. Sats. Where to?' },
-    { speaker: YOU, text: 'The Lido. Gigi says half four.' },
-    { speaker: DRIVER, text: 'Then it is quarter to five. Get in.' },
+    { speaker: YOU, text: 'Where the pin says. I will point.' },
+    { speaker: DRIVER, text: 'Pointing is free. Waiting is not. Get in.' },
   ] as readonly TalkLine[],
 } as const;
 

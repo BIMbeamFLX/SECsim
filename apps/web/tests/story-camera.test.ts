@@ -37,8 +37,6 @@ const SPEAKERS: Readonly<Record<string, ShotSubject>> = {
   PABLO: 'pablo',
 };
 const HEAD_M = 1.6;
-/** The Lido (place 9), where Monday starts. */
-const LIDO = { x: 320, z: 640 };
 
 /** A camera at a story shot, as the rig shows it once the blend is done. */
 function shotCamera(eye: Point3, look: Point3): PerspectiveCamera {
@@ -85,7 +83,7 @@ function storyWorld(arrival: GroundPoint) {
       setCompact: () => undefined,
     },
     arrivalOf: (nr) =>
-      nr === 3 ? arrival : nr === 2 ? { x: 174, z: 733 } : nr === 9 ? LIDO : null,
+      nr === 3 ? arrival : nr === 2 ? { x: 174, z: 733 } : null,
     spot: () => ({ x: 178, z: 728 }),
     dropPassenger: () => ({ x: arrival.x + 1.3, z: arrival.z }),
     door: { spot: door, open: () => undefined },
@@ -107,7 +105,7 @@ function storyWorld(arrival: GroundPoint) {
 
 /**
  * Play the story from the handover to the end of Pablo's beat and check every frame in which a
- * figure's line is on screen: the shot frames that figure. Returns how many frames were checked.
+ * figure speaks. Street shots frame the speaker, while the indoor cast owns dinner.
  */
 function checkSpeakersInFrame(arrival: GroundPoint): number {
   const world = storyWorld(arrival);
@@ -123,6 +121,13 @@ function checkSpeakersInFrame(arrival: GroundPoint): number {
     if (!line || world.clock.now > line.at + lineSeconds(line.text)) return;
     const id = SPEAKERS[line.speaker];
     if (!id) return;
+    // The apartment view owns its own camera. No street shot can follow the hosts indoors.
+    if (story.state().beat === 'dinner') {
+      expect(story.shot()).toBeNull();
+      expect(world.stage.figure(id)).toBeNull();
+      checked += 1;
+      return;
+    }
     expect(story.shot(), `${line.speaker} at ${world.clock.now.toFixed(1)} s`).toBe(id);
     world.stage.player.x = player.x;
     world.stage.player.z = player.z;
@@ -141,23 +146,25 @@ function checkSpeakersInFrame(arrival: GroundPoint): number {
   expect(story.complete('catch-key')).toBe(true);
   for (let t = 0; t < 16; t += dt) step(arrival);
   expect(story.state().objective).toBe('dinner');
-  const table = doorOffset(world.door, STORY.tableFrontM, STORY.tableSideM);
-  for (let t = 0; t < 16; t += dt) step(table);
+  const entry = doorOffset(world.door, 1.55);
+  for (let t = 0; t < 16; t += dt) step(entry);
   expect(story.state().objective).toBe('sleep');
   step(doorOffset(world.door, 1.2));
   expect(story.use()).toBe(true);
   for (let t = 0; t < 8; t += dt) step(doorOffset(world.door, 4));
-  expect(story.state().objective).toBe('walk-lido');
-  for (let t = 0; t < 6; t += dt) step(LIDO);
+  // Monday: Jin at the annex, Gigi's kick-off (the talk ends it), Pablo at the table.
   expect(story.state().objective).toBe('go-to-cowork');
   const cowork = { x: 172, z: 737 };
-  for (let t = 0; t < 20; t += dt) step(cowork);
-  expect(story.state().objective).toBe('play-match');
+  for (let t = 0; t < 7; t += dt) step(cowork);
+  expect(story.state().objective).toBe('hear-kickoff');
+  expect(story.complete('hear-kickoff')).toBe(true);
+  for (let t = 0; t < 12; t += dt) step(cowork);
+  expect(story.state().objective).toBe('to-lido');
   return checked;
 }
 
 describe('story shots', () => {
-  it('keeps every speaking figure in frame, from any side of the flat', () => {
+  it('frames speakers from any side of the flat and yields to the apartment indoors', () => {
     // The rider stops within the reach radius, on either side of the door or across the street.
     for (const arrival of [
       { x: 6, z: 888 },
@@ -198,6 +205,11 @@ describe('story shots', () => {
       if (!last) continue;
       const free = beat.steps.find((step) => step.look === 'free')?.atS ?? beat.endS;
       expect(last && last.atS + lineSeconds(last.text ?? ''), beat.id).toBeLessThanOrEqual(free);
+      if (beat.id === 'dinner') {
+        expect(beat.steps[0]).toEqual({ atS: 0, action: 'housewarming' });
+        expect(beat.steps.every(step => !step.look)).toBe(true);
+        continue;
+      }
       for (const step of lines) {
         const id = SPEAKERS[step.speaker ?? ''];
         if (!id) continue;

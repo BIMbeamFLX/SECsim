@@ -46,6 +46,8 @@ import { roadStyle, SURFACES } from '../src/world/layers/roads/style';
 import {
   ALONG_UNITS_PER_M,
   buildTileSurfaces,
+  FEATURE_BORDER,
+  FEATURE_WAVE,
   FEATURE_WORN,
   FEATURE_ZEBRA,
   ROAD_UNITS_PER_M,
@@ -61,6 +63,18 @@ import { createRandom, dirFetch, makeGrid, REAL_WORLD_DIR } from './helpers';
 function road(kind: string, points: Vec2[], extra: Partial<Road> = {}): Road {
   return { id: kind, kind, width_m: 6.4, bridge: false, tunnel: false, points, ...extra };
 }
+
+it('inlays the walking routes without painting the adjacent traffic lanes', () => {
+  const points: Vec2[] = [[0, 0], [20, 0]];
+  const feature = (r: Road) => segmentFeature(planRoads([r], () => 0)[0], 0);
+  const name = 'Avenida Arriaga';
+  expect(feature(road('pedestrian', points, { name, surface: 'sett' }))).toBe(FEATURE_WAVE);
+  expect(feature(road('pedestrian', points, { name: 'Rua da Carreira', surface: 'sett' }))).toBe(FEATURE_BORDER);
+  expect(feature(road('service', points, { id: 'cowork-descent', surface: 'sett' }))).toBe(FEATURE_BORDER);
+  expect(feature(road('secondary', points, { name, surface: 'sett' }))).toBe(0);
+  expect(feature(road('footway', points, { name: 'Promenade do Funchal', surface: 'sett' }))).toBe(FEATURE_BORDER);
+  expect(feature(road('pedestrian', points, { name: 'Other', surface: 'sett' }))).toBe(0);
+});
 
 /** Rolling test terrain: 41 x 41 nodes of 8 m, heights between about 20 and 60 m. */
 const hills = makeGrid(41, 41, 8, 8, (x, z) => 40 + 12 * Math.sin(x / 31) + 9 * Math.cos(z / 23));
@@ -396,17 +410,6 @@ describe('road plans', () => {
 describe('road surfaces', () => {
   const drape = createDrapeGrid(hills, 1);
   const all = whole(drape.nx, drape.nz);
-
-  it('matches full-resolution paving in a coastal tile of a coarse road grid', () => {
-    const plans = planRoads([road('residential', [[-100, -35], [100, 50]])], hillAt);
-    const coarse = createDrapeGrid(hills, 2);
-    const local = createDrapeGrid(hills, 1, { col0: 10, row0: 10, cols: 20, rows: 20 });
-    const actual = buildTileSurfaces(plans, [0], coarse, { c0: 5, c1: 15, r0: 5, r1: 15 }, hillAt, local);
-    const reference = buildTileSurfaces(plans, [0], drape, { c0: 10, c1: 30, r0: 10, r1: 30 }, hillAt);
-    expect(actual.asphalt!.indices.length).toBeGreaterThan(0);
-    expect(actual.asphalt).toEqual(reference.asphalt);
-    expect(actual.calcada).toEqual(reference.calcada);
-  });
 
   it('lays ribbons into the terrain with a small lift and the full width', () => {
     const plans = planRoads([road('residential', [[-100, -60], [90, 70]], { width_m: 6 })], hillAt);

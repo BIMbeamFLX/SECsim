@@ -115,7 +115,7 @@ function personDetail(p: Person, game: Game, story: Story, index: CdeIndex,
   let stage: HTMLElement = h('div', { class: 'cde-npc-stage' });
   const controls = h('div');
   if (p.model) {
-    const kept = viewerStage('cde-npc-stage', assetUrl(p.model.path));
+    const kept = viewerStage('cde-npc-stage', assetUrl(p.model.path) + (p.id === 'sandwich' ? '#napfather' : ''));
     const { viewer, reused } = kept;
     stage = kept.stage;
     disposers.push(kept.release);
@@ -196,7 +196,7 @@ function personDetail(p: Person, game: Game, story: Story, index: CdeIndex,
   }
 
   // Talk lines of the NPC def (npc/data.ts, or the talks file for Mapsky).
-  const defFile = def && game.talks?.MAPSKY_NPC === def ? REPO_PATH.talks : REPO_PATH.npcs;
+  const defFile = def && game.talks?.MAPSKY_NPC === def ? 'apps/web/src/talks/mapsky.data.ts' : REPO_PATH.npcs;
   const talk = def
     ? h('ul', { class: 'cde-npc-lines' }, def.lines.map((t) => h('li', { class: 'cde-npc-line' },
       h('span', { class: 'cde-muted cde-npc-voice', text: '›' }),
@@ -229,7 +229,8 @@ function personDetail(p: Person, game: Game, story: Story, index: CdeIndex,
       : '',
     h('div', { class: 'cde-npc-top' }, h('div', null, stage, controls), facts),
     section('In missions', missions),
-    section(`Talk lines · ${def ? defFile.split('/').slice(-2).join('/') : 'no def'}`, talk),
+    section(p.id === 'gigi' ? 'Draft T lines · withheld pending release'
+      : `Talk lines · ${def ? defFile.split('/').slice(-2).join('/') : 'no def'}`, talk),
     section(`Spoken lines · ${own.length}`, linesByUnit(speaks, (u) => linesIn(u, p.id))),
     section('Media', media),
     section('Board', boardPanel(`npc:${p.id}`)),

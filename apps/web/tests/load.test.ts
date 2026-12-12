@@ -99,6 +99,15 @@ describe('json validation', () => {
     expect(b.levels).toBeUndefined();
   });
 
+  it('replaces only the default Lido height and defers to a future survey', () => {
+    const building = { id: 'w1470235859', ring, height_m: 12, kind: 'yes' };
+    const buildings = validateBuildings({ buildings: [
+      { ...building, height_source: 'default' }, { ...building, height_source: 'tag' },
+      { ...building, id: 'next', height_source: 'default' },
+    ] });
+    expect(buildings.map(b => b.height_m)).toEqual([6.8, 12, 12]);
+  });
+
   it('rejects broken buildings', () => {
     const base = { id: 1, ring, height_m: 6, kind: 'yes' };
     expect(() => validateBuildings({ buildings: [{ ...base, ring: ring.slice(0, 2) }] })).toThrow(

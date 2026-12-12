@@ -1,19 +1,24 @@
 /**
- * The quest rows (src/quests/quests.data.ts): one chain over the story steps the director runs
- * and one Demo Day per week. Texts that exist elsewhere in code are imported, never copied.
+ * The quest rows (src/quests/quests.data.ts, week 1 in week1.data.ts): one chain over the story
+ * steps the director runs and one Demo Day per week. Texts that exist elsewhere in code are
+ * imported, never copied.
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { DAYS } from '../src/calendar/days';
 import { COLLECTIBLES } from '../src/collectibles/data';
 import { LOCKIN_REWARD } from '../src/lockin';
 import { PINGPONG_REWARD } from '../src/minigames';
 import { welcomeNote, welcomePlan, WELCOME } from '../src/minigames/pingpong/welcome';
 import { MISSIONS } from '../src/missions/rules';
 import { OBJECTIVES, STORY } from '../src/objectives/data';
+import { isDemoDay } from '../src/quests/log';
 import { QUESTS } from '../src/quests/quests.data';
 
-const SOURCE = readFileSync(join(import.meta.dirname, '../src/quests/quests.data.ts'), 'utf8');
+const SOURCE = ['quests.data.ts', 'week1.data.ts']
+  .map((file) => readFileSync(join(import.meta.dirname, '../src/quests', file), 'utf8'))
+  .join('\n');
 const quest = (id: string) => QUESTS.find((entry) => entry.id === id);
 
 describe('the quest rows', () => {
@@ -35,14 +40,26 @@ describe('the quest rows', () => {
     expect(QUESTS.flatMap((entry) => entry.steps)).not.toContain(STORY.last);
   });
 
-  it('are all main quests, with one Demo Day on Friday per week', () => {
+  it('are all main quests, with one Demo Day on Friday per week and week 1 day by day', () => {
     expect(QUESTS.every((entry) => entry.kind === 'main')).toBe(true);
     for (let week = 1; week <= 6; week += 1) {
-      const fridays = QUESTS.filter((entry) => entry.week === week && entry.day === 'friday');
-      expect(fridays.map((entry) => entry.id)).toEqual([`demo-w${week}`]);
+      const demos = QUESTS.filter((entry) => entry.week === week && isDemoDay(entry));
+      expect(demos.map((entry) => entry.id)).toEqual([`demo-w${week}`]);
+      expect(demos[0]?.day).toBe('friday');
     }
     const weeks = QUESTS.map((entry) => entry.week);
     expect(weeks).toEqual([...weeks].sort((a, b) => a - b));
+    // Week 1 walks Sunday to Friday, and Friday night comes after its Demo Day.
+    const week1 = QUESTS.filter((entry) => entry.week === 1);
+    const days = week1.map((entry) => DAYS.indexOf(entry.day));
+    expect(days).toEqual([...days].sort((a, b) => a - b));
+    expect(new Set(week1.map((entry) => entry.day))).toEqual(new Set(DAYS));
+    expect(week1.map((entry) => entry.id).slice(-4)).toEqual([
+      'lock-in',
+      'welcome-match',
+      'demo-w1',
+      'friday-night',
+    ]);
   });
 
   it('require only earlier quests', () => {
@@ -50,18 +67,24 @@ describe('the quest rows', () => {
       const earlier = QUESTS.slice(0, index).map((other) => other.id);
       for (const id of entry.requires ?? []) expect(earlier).toContain(id);
     });
-    expect(quest('demo-w1')?.requires).toEqual(['lock-in']);
+    expect(quest('demo-w1')?.requires).toEqual(['lock-in', 'welcome-match']);
     for (let week = 2; week <= 6; week += 1) {
       expect(quest(`demo-w${week}`)?.requires).toEqual([`demo-w${week - 1}`]);
     }
   });
 
   it('end on the signals the code has', () => {
-    expect(quest('sunday')?.endsOn).toEqual({ kind: 'step' });
-    expect(quest('walk')?.endsOn).toEqual({ kind: 'step' });
+    for (const id of ['sunday', 'walk', 'barbecue', 'heist-coffee', 'heist-crate']) {
+      expect(quest(id)?.endsOn, id).toEqual({ kind: 'step' });
+    }
+    expect(quest('heist-ticket')?.endsOn).toEqual({ kind: 'step' });
+    expect(quest('friday-night')?.endsOn).toEqual({ kind: 'step' });
+    expect(quest('kickoff')?.endsOn).toEqual({ kind: 'talk', id: 'kickoff' });
+    expect(quest('kickoff')?.opens).toBe('talk:kickoff');
     expect(quest('welcome-match')?.endsOn).toEqual({ kind: 'collectible', id: PINGPONG_REWARD });
-    expect(quest('pitch')?.endsOn).toEqual({ kind: 'talk', id: 'pitch' });
     expect(quest('lock-in')?.endsOn).toEqual({ kind: 'collectible', id: LOCKIN_REWARD });
+    // Mapsky's pitch is week 2 content now: no quest of week 1 waits for it.
+    expect(QUESTS.some((entry) => entry.id === 'pitch')).toBe(false);
     expect(quest('demo-w1')?.endsOn).toEqual({ kind: 'show' });
     for (let week = 2; week <= 6; week += 1) {
       expect(quest(`demo-w${week}`)?.endsOn).toEqual({ kind: 'phone-game', week });

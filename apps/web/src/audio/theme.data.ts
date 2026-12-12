@@ -61,31 +61,10 @@ export const MUSIC_FADES = {
   introOut: 1.6,
   /** A seek inside the track: down, jump, up. */
   seekDip: 0.18,
+  /** A skip on the radio: the track on air dips out this long, then the next one fades in. */
+  skipDip: 0.3,
   /** Music level zero this long pauses the element. */
   pauseAfterS: 2.5,
-} as const;
-
-/** The scooter radio, San Andreas style. */
-export const RADIO = {
-  station: 'WEB5 FM',
-  /** KeyV: free in the game (E/F interact, G trailer, Q R X B mesh, M table sound). */
-  key: 'KeyV',
-  keyLabel: 'V',
-  /** Seconds the radio stays quiet after a cinematic hands over on the scooter. */
-  quietAfterCinematicS: 20,
-  /** Seconds the station chip shows after tuning in. */
-  chipS: 6,
-  /** Seconds off air between two plays, with a DJ line from the cohort. */
-  offAirS: 7,
-  /** DJ lines between plays (text only); shown in turn. */
-  djLines: [
-    'WEB5 FM. Broadcasting from a Raspberry Pi duct-taped to the mast of a pirate ship.',
-    'You are listening to WEB5 FM, the only station with more AI agents than listeners.',
-    'WEB5 FM. No ads, no tracking, no shitcoins. Just the timechain and this one song.',
-    'That was Zazawowow. If it slapped, zap the artist. We will wait. We have hyperfocus.',
-    'WEB5 FM, live from the cowork courtyard. Somebody please stop LGTM from merging the playlist.',
-    'Next up: the same banger again. Web 1 to 4 were the remix; this is the original.',
-  ],
 } as const;
 
 /** localStorage keys of the music settings. */
@@ -93,4 +72,6 @@ export const MUSIC_KEYS = {
   on: 'secsim.music.on.v1',
   volume: 'secsim.music.volume.v1',
   radio: 'secsim.radio.on.v1',
+  /** WEB5 FM's shuffle bag and its position (rotation.ts). */
+  rotation: 'secsim.radio.rotation.v1',
 } as const;

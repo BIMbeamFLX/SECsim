@@ -409,7 +409,7 @@ export function reduce(before: BenchState, action: BenchAction): Outcome {
     case 'ping':
       if (action.type === 'ping' && state.pingS === null) {
         state.pingS = 0;
-        say(lines, 'cap.pablo');
+        say(lines, 'cap.pong');
       }
       return out();
     case 'crawl':

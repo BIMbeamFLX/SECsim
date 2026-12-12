@@ -2,25 +2,25 @@
  * The Grey Gentlemen of the office (after Michael Ende, Momo, 1973; drawn from the book's
  * description only, in our own style): faceless, grey coat, bowler hat, briefcase and an unlit
  * grey cigar rolled from a calendar page. Habits, not people: no face, no origin features,
- * never a likeness. Procedural geometry with vertex colours, merged per pose, so all standing
+ * never a likeness. GLBs with a procedural fallback, merged per pose, so all standing
  * ones are one draw call and the seated one with his ledger another. They never walk; a shot
  * simply shows them somewhere else. `setFade` makes them paler with every declined card.
  */
 import {
   type BufferGeometry,
   CapsuleGeometry,
-  Color,
   CylinderGeometry,
-  Float32BufferAttribute,
   InstancedMesh,
   LatheGeometry,
   Matrix4,
+  DoubleSide,
   MeshStandardMaterial,
   SphereGeometry,
   TorusGeometry,
   Vector2,
 } from 'three';
-import { boxAt, merge, placeMatrix } from './kit';
+import { fitGreyModel } from './grey-model';
+import { boxAt, merge, placeMatrix, tint } from './kit';
 
 /** Greys of the figure (linear factors of the material colour). */
 const TONES = {
@@ -35,20 +35,6 @@ const TONES = {
   ledger: 0x3a3b3c,
   page: 0xd8d8d4,
 } as const;
-
-/** Paint every vertex of a geometry one colour. */
-function tint(geometry: BufferGeometry, hex: number): BufferGeometry {
-  const c = new Color(hex);
-  const count = geometry.attributes.position.count;
-  const colours = new Float32Array(count * 3);
-  for (let i = 0; i < count; i += 1) {
-    colours[i * 3] = c.r;
-    colours[i * 3 + 1] = c.g;
-    colours[i * 3 + 2] = c.b;
-  }
-  geometry.setAttribute('color', new Float32BufferAttribute(colours, 3));
-  return geometry;
-}
 
 /** Bowler hat at a head top height: dome, band and a brim curled at the sides. */
 function bowler(y: number): BufferGeometry[] {
@@ -73,10 +59,11 @@ function bowler(y: number): BufferGeometry[] {
 }
 
 /** Head without a face, with the unlit cigar in front of where a mouth would be. */
-function head(y: number): BufferGeometry[] {
+function head(y: number, withCigar = true): BufferGeometry[] {
   const skull = new SphereGeometry(0.1, 18, 12);
   skull.scale(0.9, 1.1, 0.98);
   skull.translate(0, y, 0);
+  if (!withCigar) return [tint(skull, TONES.skin), ...bowler(y + 0.085)];
   const cigar = new CylinderGeometry(0.011, 0.012, 0.12, 8);
   cigar.rotateX(Math.PI / 2 - 0.25);
   cigar.translate(0.02, y - 0.05, 0.13);
@@ -100,6 +87,9 @@ function coat(hem: number, shoulder: number): BufferGeometry {
   geometry.scale(1, 1, 0.68);
   return tint(geometry, TONES.coat);
 }
+
+/** Share the office wardrobe with the articulated street photographer. */
+export const greyWardrobe = { coat, head, tones: TONES };
 
 /** Standing Grey Gentleman facing +z, feet on y = 0, with his briefcase in the right hand. */
 export function standingGeometry(): BufferGeometry {
@@ -188,23 +178,23 @@ export function createGreyGentlemen(count = 3): GreyGentlemen {
   const material = new MeshStandardMaterial({
     color: 0xffffff,
     vertexColors: true,
-    roughness: 0.85,
+    roughness: 0.61, side: DoubleSide,
     metalness: 0,
   });
-  const standingGeom = standingGeometry();
-  const seatedGeom = seatedGeometry();
-  const standing = new InstancedMesh(standingGeom, material, count);
+  const standing = new InstancedMesh(standingGeometry(), material, count);
   standing.name = 'office-grey-gentlemen';
   standing.count = 0;
   standing.castShadow = true;
   standing.receiveShadow = true;
   standing.frustumCulled = false;
-  const seated = new InstancedMesh(seatedGeom, material, 1);
+  const seated = new InstancedMesh(seatedGeometry(), material, 1);
   seated.name = 'office-grey-gentleman-seated';
   seated.count = 0;
   seated.castShadow = true;
   seated.receiveShadow = true;
   seated.frustumCulled = false;
+  const freeStanding = fitGreyModel(standing, 'standing');
+  const freeSeated = fitGreyModel(seated, 'seated');
   const spots: [number, number, number][] = [];
   const m = new Matrix4();
   let fade = -1;
@@ -245,8 +235,10 @@ export function createGreyGentlemen(count = 3): GreyGentlemen {
       if (spots.length > 0) standing.instanceMatrix.needsUpdate = true;
     },
     dispose(): void {
-      standingGeom.dispose();
-      seatedGeom.dispose();
+      standing.removeFromParent();
+      seated.removeFromParent();
+      freeStanding();
+      freeSeated();
       material.dispose();
       standing.dispose();
       seated.dispose();

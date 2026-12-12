@@ -1,0 +1,646 @@
+{
+ "title": "Cryptography is not enough",
+ "card": "MAPS · KICK-OFF · THE ANNEX",
+ "notes": [
+  "Lock candidate (2026-12-09): deck-riga-voiced.json with the verifier's list applied by _make_final.py; deck-riga.json is superseded (SUPERSEDED.md). Spine: deck P, ranked best overall (FUN 7.5, Teaching 8.5, Fidelity 8.5). Gigi says only cuts of his own reading of 'Cryptography is Not Enough' (Riga 2022, CC BY-SA 4.0), each played by its clip in voice.json. A voice id is gigi-<the LINES.json id of the line it cuts>, with one exception: slide 10's 'In short, you shall not steal.' is LINES not-steal-2 (2607.89 s) but plays gigi-not-steal (the same words at 86.54 s, Act 1), one clip for both beats. One filler: 'Thank you. See you at the Walk.' (fillers.json).",
+  "Grafts. From R: the 'not' runner (LGTM's TL;DR, BrainOrb in S2 and S10); the 21-million beat (LGTM's 13-to-1 vote, BitBlitBoi 'Nodes don't vote'); the riddle set piece (LGTM escalates, BrainOrb 'There is no manager', FLX600's gambler line, the pockets); Franchovy's fridge line, 'Root cause found.', 'That's a lot of risotto.', Mapsky hosting the territory, Shadrach's tattoo, the die option. From F: the slide title 'Knowledge = Power · France = Bacon' and LGTM's Maps-to-Territory rename. From the judges: self-evident before the map, lot-of-rice after the fuckton, a block as a page of the Timechain in the riddle card.",
+  "Fixes. Three cards instead of five (the 21 card and the who-owns card are plain beats); the riddle picks LGTM; the map is set up by self-evident; FLX600 speaks once; no real name in dialogue; no Pablo match logistics (spec row 7 plays them); at most 4 Gigi lines in a row on all 27 paths even when stage directions do not count as breaks.",
+  "Cut against P for time and cut risk: open-box, back-to-12, nine-minutes (C start, he does not say 'that'; the card now carries the riddle), to-act-3 (no pause before 'As we all', and he reads 'Act 3' again at its end), Jin's fridge-lunch line, Shadrach's meme line, the PIN joke (FLX600's one line moved to the riddle), Pablo's closing line.",
+  "One cut is shortened at the start, so clip and subtitle start on the same word: bacon-times-24 at 'Bacon' (157.00 s; his 'So' sits 0.6 s earlier, alone). year-2140 is not (lock check, 2026-12-09): its clip, 1829.920-1836.758 s, holds his reduced 'And' before 'That's', so subtitle, clip text and voice.json are the full LINES row (92 characters); span, files and timing are unchanged. Evidence: a breath at 1829.72-1829.875 s, then an 85 ms pause below -45 dB (the cut sits in it), then a voiced nasal at 1829.97-1830.06 s whose bands match his reduced 'and' at 2610.42 s and not a plain 'That's' onset at 420.40 s, running into 'that's' at about 1830.07 s; whisper hears 'And' in both built files and from every reading start up to 1830.03 s, not from 1830.06 s. The old note ('That's' from about 1829.965 s, a breathy 'and' left out) was wrong. The validator finds bacon-times-24's LINES row by substring and year-2140's as it is, so their flags carry over (year-2140: fact, about 2140).",
+  "Skip card: private-knowledge, separation, truth-emerges. twelve-and-21 is left out: the reading glues 'So' to 'Bitcoin' and the transcript has no 'So', so voice and subtitle would differ.",
+  "Art: ten slides, ten ids (talks-art.test.ts wants one sketch per slide): one new id, kickoff-rice (the chessboard); the nine existing kickoff ids are reused, kickoff-fish now for the moral code (the honest scale). Briefs in ART-BRIEFS.md.",
+  "Timing (lock candidate): validator auto path 235.1 s with the real clip lengths (voice-clips.json, clip + 0.3 s per Gigi line); all 27 paths 230.1-238.8 s, every one at most 240 s (the validator checks every path now). Before this round three paths ran 240.9-242.1 s: the ones that answer '“word”, twelve times' (Gigi's word-12 clip, 5.6 s, plus BitBlitBoi's reply) and 'LGTM, you answer' (the riddle's auto answer), with any rice answer. The old note blamed 'A ship's hold' and said the auto path picks neither; both were wrong. Fix: BrainOrb's riddle reply trimmed to 'There is no manager.' (-1.6 s on the paths through 'LGTM, you answer'). At most 4 Gigi lines in a row on every path, stage directions inside a run. Cards wait 12 s each. Room: 31 beats on the auto path (7.9 a minute), Gigi 57 % of the airtime, longest Gigi run 15.1 s on the auto path and 15.1 s at most on all 27 paths.",
+  "Listen before lock (levels and whisper checked; an ear is still due): the list in preview/LISTEN.md, played in preview/kickoff-gigi-lines.mp3. Starts in short dips between words: moral-code, shall-not, verify-yourself, just-12, keys-coins, separation, map-territory. year-2140 starts in an 85 ms pause after a breath, on his reduced 'And' (in the subtitle since the lock check): listen that it is there. Ends: truly-random ('be' runs into 'All', cut at -51.5 dB), gamblers-fallacy (35 ms pause before 'So'). fuckton: whisper hears 'for the fact of price' (QA 0.81, below 0.9) on every cut tried and with 10 s of context; the cut is clean (-72 and -65 dB), so check the words by ear. lets-begin: a pause at both ends (grade A). voice-clips.json records both listens as ear_check 'due'.",
+  "Voice (2026-12-09): 38 clips, 128.3 s of his reading, built by tools/assets/voice.py from voice.json (Opus 48 kbps and MP3 64 kbps, mono 48 kHz, fades 8 ms in and 40 ms out, gain towards -16 LUFS capped at -2.0 dBTP: +1.3 to +2.2 dB). New this round: gigi-lets-begin, 61.885-62.518 s, 30 ms level -72.2 and -66.8 dB, whisper 'Let's begin.' (QA 1.00); rebuilding the other 37 gave the same bytes (sha256 equal). Each cut's 30 ms level is -51.5 dBFS or lower (voice-clips.json: span, levels, what whisper hears, score). Swap: not-your-keys -> keys-coins, because 'coin' runs into 'because' (no clean end).",
+  "Capitals: a line may start with a capital where the talk has lower case (subtitle convention); 3 cuts do: shall-not (the talk has 'you'), bacon-times-24 (the talk has 'bacon'), confirmed (the talk has 'moral'). year-2140 needs none since the lock check: it starts with his 'And', as the talk does. Every other letter follows the talk; validate_riga.py checks every clip text against the talk and every subtitle against its clip, character for character.",
+  "This round (verifier's list, 2026-12-09): S1 his 'Let's begin.' replaces the filler 'GM.' (the laptop posts gm. first); S4 BitBlitBoi checks 'the schedule' (the line before 2140), not 'the cap'; S6 SECrab asks about the slide, not about Riga; S10 Jin's last line 'At 16:30, follow the white rabbit.', his other line without the Lido, so no spoken line names it (Pablo's win note keeps the one Lido reminder; in this deck only these notes name it); S8 BrainOrb 'There is no manager.' (time, see timing); Builder notes: S3 'usually 12 or 24 words', 'Some single words pass'; S6 the million sats are his own claim ('he says'), 'soon after' dropped; S1 and S10 credits name one added line, his goodbye.",
+  "Lock check (2026-12-09): year-2140's subtitle and clip text are the full LINES row (note 4; the bytes of every clip are unchanged, the voice tool's --check passes). validate_riga.py now ties each clip's span to the timeline tokens of its words (token middles, 1.2 s tolerance: timeline.json sits up to 0.94 s off clean cuts, so 0.5 s would fail 7 of them) and gates whisper: a score of 1.00 or a score_reason in voice-clips.json (code, lot-of-rice, map-territory, gamblers-fallacy, correct-answer, fuckton); ear_check 'due' on fuckton and year-2140. Room lines, stage directions, card texts and fillers name only the cast, the game's own names and reviewed common words: any other capitalised word is an error. No stage direction stages Gigi, no room line has the speaker say something; the banned c-word is found inside compounds too (no word boundary), the violence list is wider, and these notes and the art briefs are scanned for the house words (the Builder texts already were, as game text)."
+ ],
+ "slides": [
+  {
+   "screen": {
+    "title": "Cryptography is not enough",
+    "sub": "Gigi · Riga 2022 · CC BY-SA 4.0",
+    "art": "kickoff-title"
+   },
+   "beats": [
+    {
+     "speaker": null,
+     "text": "(BrainOrb's laptop posts gm. 14 times.)"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "Let's begin.",
+     "released": "original-talk",
+     "voice": "gigi-lets-begin"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "Cryptography is not enough.",
+     "released": "original-talk",
+     "voice": "gigi-title"
+    },
+    {
+     "speaker": "LGTM",
+     "text": "TL;DR: cryptography is enough. Ticket closed."
+    },
+    {
+     "speaker": "Gigi",
+     "text": "Numbers.",
+     "released": "original-talk",
+     "voice": "gigi-numbers"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "The three numbers are 12, 21 and 10.",
+     "released": "original-talk",
+     "voice": "gigi-three-numbers"
+    },
+    {
+     "speaker": "Shadrach",
+     "text": "Writing that down. On paper. Twice."
+    }
+   ],
+   "builder": {
+    "text": "This kick-off follows Gigi's talk 'Cryptography is Not Enough' (Baltic Honeybadger 2022, Riga): three numbers in three acts, 12, 21 and 10, black and white first, orange in the third. Every line Gigi says here is cut from his own reading of it, in his own voice. Text, slides and reading: CC BY-SA 4.0.",
+    "confidence": "high",
+    "source": "https://dergigi.com/2022/09/10/cryptography-is-not-enough/"
+   }
+  },
+  {
+   "screen": {
+    "title": "Moral Code",
+    "sub": "Act 1 · twelve words",
+    "art": "kickoff-fish"
+   },
+   "beats": [
+    {
+     "speaker": "Gigi",
+     "text": "Number 12. Act 1.",
+     "released": "original-talk",
+     "voice": "gigi-act-1"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "Bitcoin, as we all know, Bitcoin is code.",
+     "released": "original-talk",
+     "voice": "gigi-code"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "But in my opinion, more importantly, it's a moral code.",
+     "released": "original-talk",
+     "voice": "gigi-moral-code"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "You shall not inflate, you shall not confiscate, you shall not counterfeit.",
+     "released": "original-talk",
+     "voice": "gigi-shall-not"
+    },
+    {
+     "speaker": "BrainOrb",
+     "text": "LGTM saved that as a to-do list. It skipped the 'not'."
+    },
+    {
+     "speaker": "Gigi",
+     "text": "In short, you shall not steal.",
+     "released": "original-talk",
+     "voice": "gigi-not-steal"
+    }
+   ],
+   "builder": {
+    "text": "Gigi reads Bitcoin's rules as a moral code. No inflation: new coins only on the fixed schedule. No confiscation: coins move only with their key. No counterfeit: every node rejects a fake coin or a coin spent twice. In short: you shall not steal.",
+    "confidence": "high",
+    "source": "https://dergigi.com/2022/09/10/cryptography-is-not-enough/"
+   }
+  },
+  {
+   "screen": {
+    "title": "Knowledge = Power · France = Bacon",
+    "sub": "Act 1 · twelve words",
+    "art": "kickoff-language"
+   },
+   "beats": [
+    {
+     "speaker": "Gigi",
+     "text": "Bitcoin is knowledge. And knowledge is power.",
+     "released": "original-talk",
+     "voice": "gigi-knowledge-power"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "Then we can easily deduce that Bitcoin is Bacon.",
+     "released": "original-talk",
+     "voice": "gigi-deduce",
+     "screen": {
+      "title": "Bitcoin = Bacon",
+      "sub": "Act 1 · twelve words",
+      "art": "kickoff-language"
+     }
+    },
+    {
+     "speaker": "Gigi",
+     "text": "Bacon times 24 that's Bitcoin.",
+     "released": "original-talk",
+     "voice": "gigi-bacon-times-24"
+    },
+    {
+     "speaker": "Franchovy",
+     "text": "Our fridge has 24 words: all 'bacon'. Testnet. And a recipe."
+    },
+    {
+     "speaker": "Gigi",
+     "text": "So you can verify this yourself",
+     "released": "original-talk",
+     "voice": "gigi-verify-yourself"
+    },
+    {
+     "choice": {
+      "prompt": "Verify it yourself. What do you type into a wallet app?",
+      "options": [
+       {
+        "label": "“bacon”, twenty-four times",
+        "beats": [
+         {
+          "speaker": "LGTM",
+          "text": "Valid! Moved BrainOrb's savings there."
+         },
+         {
+          "speaker": null,
+          "text": "(BrainOrb checks. Empty. Everybody remembers bacon.)"
+         }
+        ]
+       },
+       {
+        "label": "“word”, twelve times",
+        "beats": [
+         {
+          "speaker": "Gigi",
+          "text": "12 times “word” also works and is also a valid Bitcoin wallet.",
+          "released": "original-talk",
+          "voice": "gigi-word-12"
+         },
+         {
+          "speaker": "BitBlitBoi",
+          "text": "Valid. I tested it. So did half the internet."
+         }
+        ]
+       },
+       {
+        "label": "Words rolled with a die, like my seal",
+        "beats": [
+         {
+          "speaker": "BitBlitBoi",
+          "text": "Correct. The die is the only honest member of this cohort."
+         }
+        ]
+       }
+      ],
+      "autoAfterS": 12,
+      "autoPick": 0,
+      "picker": "LGTM"
+     }
+    },
+    {
+     "speaker": "Gigi",
+     "text": "Bitcoin is just 12 magic words.",
+     "released": "original-talk",
+     "voice": "gigi-just-12"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "If they are truly random, then they are as secure as anything can be.",
+     "released": "original-talk",
+     "voice": "gigi-truly-random"
+    }
+   ],
+   "builder": {
+    "text": "A seed phrase is usually 12 or 24 words from a list of 2048; the last word carries a checksum, so most word lists are invalid. Some single words pass when repeated: 'bacon' 24 times, 'word' 12 times. Valid is not safe: anyone can type them, so whatever is sent there belongs to whoever is quickest. Only words chosen at random, with a die for example, stay yours.",
+    "confidence": "high",
+    "source": "https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki"
+   }
+  },
+  {
+   "screen": {
+    "title": "Bitcoin is 21 Million.",
+    "sub": "Act 2 · twenty-one million",
+    "art": "kickoff-rule"
+   },
+   "beats": [
+    {
+     "speaker": "Gigi",
+     "text": "Black and white. Number 21.",
+     "released": "original-talk",
+     "voice": "gigi-act-2"
+    },
+    {
+     "speaker": "LGTM",
+     "text": "We agents voted to raise the 21 million. 13 to 1."
+    },
+    {
+     "speaker": "BitBlitBoi",
+     "text": "Nodes don't vote. Each one checks the schedule."
+    },
+    {
+     "speaker": "Gigi",
+     "text": "And that's why we know in the year approximately 2140, all 21 million Bitcoin will be mined.",
+     "released": "original-talk",
+     "voice": "gigi-year-2140"
+    }
+   ],
+   "builder": {
+    "text": "New bitcoin come only with new blocks. The reward started at 50 and halves every 210,000 blocks, so the supply stops just under 21 million (20,999,999.9769), with the last new sats around 2140. Every node checks this rule for itself; a vote cannot change it. One bitcoin is 100,000,000 sats.",
+    "confidence": "high",
+    "source": "https://en.bitcoin.it/wiki/Controlled_supply"
+   }
+  },
+  {
+   "screen": {
+    "title": "Rice on a Chessboard",
+    "sub": "Act 2 · twenty-one million",
+    "art": "kickoff-rice"
+   },
+   "beats": [
+    {
+     "choice": {
+      "prompt": "A sage asks a king for rice: one grain on square one, doubled on every square. How much?",
+      "options": [
+       {
+        "label": "A bowl",
+        "beats": [
+         {
+          "speaker": "SECrab",
+          "text": "Square ten alone: 512 grains. My claws hurt."
+         }
+        ]
+       },
+       {
+        "label": "A ship's hold",
+        "beats": [
+         {
+          "speaker": "Shadrach",
+          "text": "Our hold is full by square thirty-something. Then we sink."
+         }
+        ]
+       },
+       {
+        "label": "LGTM, compute it",
+        "beats": [
+         {
+          "speaker": "LGTM",
+          "text": "Sixty-four grains. Looks good to me."
+         },
+         {
+          "speaker": "BrainOrb",
+          "text": "Doubled, not added."
+         }
+        ]
+       }
+      ],
+      "autoAfterS": 12,
+      "autoPick": 0,
+      "picker": "SECrab"
+     }
+    },
+    {
+     "speaker": "Gigi",
+     "text": "It turns out that these are 18 quintillion grains of rice.",
+     "released": "original-talk",
+     "voice": "gigi-quintillion"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "So it's a literal metric fuckton of rice.",
+     "released": "original-talk",
+     "voice": "gigi-fuckton"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "It is a lot of rice.",
+     "released": "original-talk",
+     "voice": "gigi-lot-of-rice"
+    },
+    {
+     "speaker": "Franchovy",
+     "text": "That's a lot of risotto."
+    },
+    {
+     "speaker": "BitBlitBoi",
+     "text": "Twelve random words: a full board of rice on every grain."
+    }
+   ],
+   "builder": {
+    "text": "One grain doubled over 64 squares makes 2^64 - 1 grains, about 18.4 quintillion: hundreds of billions of tonnes, centuries of the world's rice harvest. Twelve random words give 2^128 possible seeds: (2^64)^2, a full chessboard of rice on every grain of the board. Guessing someone's words is finding one grain in all of that.",
+    "confidence": "high",
+    "source": "https://en.wikipedia.org/wiki/Wheat_and_chessboard_problem"
+   }
+  },
+  {
+   "screen": {
+    "title": "1,000,000 sats",
+    "sub": "Act 2 · twenty-one million",
+    "art": "kickoff-seal"
+   },
+   "beats": [
+    {
+     "speaker": "SECrab",
+     "text": "Wait. You put real twelve words on a slide?"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "Five minutes ago it was my million sats.",
+     "released": "original-talk",
+     "voice": "gigi-five-minutes-ago"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "Who owns them now?",
+     "released": "original-talk",
+     "voice": "gigi-who-owns"
+    },
+    {
+     "speaker": "LGTM",
+     "text": "Me. Swept them to my key. Safe with me now."
+    },
+    {
+     "speaker": "BrainOrb",
+     "text": "Give them back."
+    },
+    {
+     "speaker": "Gigi",
+     "text": "And so that's why the keys are equivalent to the coins.",
+     "released": "original-talk",
+     "voice": "gigi-keys-coins"
+    },
+    {
+     "speaker": "Shadrach",
+     "text": "Show the print to anyone. Lend the stone to no one."
+    }
+   ],
+   "builder": {
+    "text": "Gigi's picture: the twelve words open a box in cyberspace, and bitcoin lives only inside such boxes. The words are the key and the key is the coins: whoever knows the words can move them. In Riga he showed the words of a box on a slide; he says it held a million sats and is empty now. Show your words to no one.",
+    "confidence": "high",
+    "source": "https://dergigi.com/2022/09/10/cryptography-is-not-enough/"
+   }
+  },
+  {
+   "screen": {
+    "title": "Trust us.",
+    "sub": "Act 3 · ten minutes",
+    "art": "kickoff-time"
+   },
+   "beats": [
+    {
+     "speaker": "Gigi",
+     "text": "So, trust is the root problem.",
+     "released": "original-talk",
+     "voice": "gigi-trust-root"
+    },
+    {
+     "speaker": "BitBlitBoi",
+     "text": "Root cause found."
+    },
+    {
+     "speaker": "Gigi",
+     "text": "We always had some people that were dressed very nicely, with a very nice smile on their face.",
+     "released": "original-talk",
+     "voice": "gigi-nice-smile"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "And they would say, well, just trust us, we will take care of everything.",
+     "released": "original-talk",
+     "voice": "gigi-just-trust-us"
+    },
+    {
+     "speaker": "LGTM",
+     "text": "Hey. That's my line."
+    },
+    {
+     "speaker": "Gigi",
+     "text": "Bitcoin is about the separation of money and state.",
+     "released": "original-talk",
+     "voice": "gigi-separation"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "And for the separation of money and state cryptography is not enough.",
+     "released": "original-talk",
+     "voice": "gigi-not-enough"
+    },
+    {
+     "speaker": "Pablo",
+     "text": "The Time-Savings Bank encrypts too. It keeps the keys."
+    }
+   ],
+   "builder": {
+    "text": "Gigi's Act 3: the root problem of money is trust, and trust can be abused. Keys and ledgers are thousands of years old, yet they never made money that no one controls. Separating money from the state takes more than cryptography: it takes proof of work, the ten minutes.",
+    "confidence": "high",
+    "source": "https://dergigi.com/2022/09/10/cryptography-is-not-enough/"
+   }
+  },
+  {
+   "screen": {
+    "title": "Last block: 9 min ago",
+    "sub": "Act 3 · ten minutes",
+    "art": "kickoff-clock"
+   },
+   "beats": [
+    {
+     "speaker": "Gigi",
+     "text": "I want to tell you a bitcoin riddle",
+     "released": "original-talk",
+     "voice": "gigi-riddle"
+    },
+    {
+     "choice": {
+      "prompt": "Blocks, the pages of the Timechain, come every ten minutes on average. Last one: 9 min ago. Next?",
+      "options": [
+       {
+        "label": "In about a minute",
+        "beats": [
+         {
+          "speaker": "Franchovy",
+          "text": "Nine minutes in, one to go. Like pasta."
+         }
+        ]
+       },
+       {
+        "label": "In about ten minutes",
+        "beats": [
+         {
+          "speaker": "Shadrach",
+          "text": "About ten. I keep every page since the first. I checked."
+         }
+        ]
+       },
+       {
+        "label": "LGTM, you answer",
+        "beats": [
+         {
+          "speaker": "LGTM",
+          "text": "Overdue! I escalated it to the Timechain's manager."
+         },
+         {
+          "speaker": "BrainOrb",
+          "text": "There is no manager."
+         }
+        ]
+       }
+      ],
+      "autoAfterS": 12,
+      "autoPick": 2,
+      "picker": "LGTM"
+     }
+    },
+    {
+     "speaker": "Gigi",
+     "text": "And the correct answer, very counter intuitively, is always 10 minutes.",
+     "released": "original-talk",
+     "voice": "gigi-correct-answer"
+    },
+    {
+     "speaker": "FLX600",
+     "text": "Nah, it's due. Like black after 15 reds. Lend me your seal stone?"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "You made the gambler’s fallacy.",
+     "released": "original-talk",
+     "voice": "gigi-gamblers-fallacy"
+    },
+    {
+     "speaker": null,
+     "text": "(Every hand covers a pocket.)"
+    },
+    {
+     "speaker": "BitBlitBoi",
+     "text": "Mining has no memory. Every hash is a fresh ticket."
+    },
+    {
+     "speaker": "Gigi",
+     "text": "Every 10 minutes, truth emerges.",
+     "released": "original-talk",
+     "voice": "gigi-truth-emerges"
+    }
+   ],
+   "builder": {
+    "text": "A block is the next page of the Timechain. It comes every ten minutes on average; every 2016 blocks the difficulty adjusts to hold that pace. Mining has no memory, so after nine quiet minutes the next block is still about ten minutes away. Expecting it sooner is the gambler's fallacy.",
+    "confidence": "high",
+    "source": "https://arxiv.org/abs/2003.00001"
+   }
+  },
+  {
+   "screen": {
+    "title": "PoW = self-evident",
+    "sub": "Act 3 · ten minutes",
+    "art": "kickoff-where"
+   },
+   "beats": [
+    {
+     "speaker": "Gigi",
+     "text": "And the beautiful thing about proof of work is that it is self-evident.",
+     "released": "original-talk",
+     "voice": "gigi-self-evident"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "In Bitcoin, truly, the map is the territory.",
+     "released": "original-talk",
+     "voice": "gigi-map-territory",
+     "screen": {
+      "title": "In Bitcoin, the map is the territory",
+      "sub": "Act 3 · ten minutes",
+      "art": "kickoff-where"
+     }
+    },
+    {
+     "speaker": "LGTM",
+     "text": "Renaming the week from Maps to Territory."
+    },
+    {
+     "speaker": "Mapsky",
+     "text": "Then I host the territory. One copy. In the middle."
+    },
+    {
+     "speaker": "Shadrach",
+     "text": "Everyone keeps a copy. I keep three. One is a tattoo."
+    }
+   ],
+   "builder": {
+    "text": "Proof of work is self-evident: making a block takes real work, checking it takes a look, with no key and no authority. Anyone with a copy of the Timechain can check every block back to the first, and the 21 million with it: the record is the thing itself.",
+    "confidence": "high",
+    "source": "https://dergigi.com/2022/09/10/cryptography-is-not-enough/"
+   }
+  },
+  {
+   "screen": {
+    "title": "Moral code confirmed.",
+    "sub": "Then the Walk · 16:30",
+    "art": "kickoff-rabbit"
+   },
+   "beats": [
+    {
+     "speaker": "Gigi",
+     "text": "Moral code confirmed.",
+     "released": "original-talk",
+     "voice": "gigi-confirmed"
+    },
+    {
+     "speaker": "Gigi",
+     "text": "In short, you shall not steal.",
+     "released": "original-talk",
+     "voice": "gigi-not-steal"
+    },
+    {
+     "speaker": "BrainOrb",
+     "text": "LGTM fixed its to-do list. It found the 'not'."
+    },
+    {
+     "speaker": "Gigi",
+     "text": "And that's what Bitcoin is saying, every 10 minutes without relying on trust.",
+     "released": "original-talk",
+     "voice": "gigi-every-10-no-trust"
+    },
+    {
+     "speaker": "Jin",
+     "text": "E-scooters. Nobody walks on the Walk."
+    },
+    {
+     "speaker": null,
+     "text": "(A white rabbit hops past the door. It looks back.)"
+    },
+    {
+     "speaker": "Jin",
+     "text": "At 16:30, follow the white rabbit."
+    }
+   ],
+   "builder": {
+    "text": "Credit: 'Cryptography is Not Enough' by Gigi, Baltic Honeybadger 2022, Riga; text, slides and his own reading at dergigi.com, CC BY-SA 4.0. Changes: cut short and arranged for the game; Gigi's lines are his own words in his own voice; the room's lines are new. This talk's text is shared under CC BY-SA 4.0.",
+    "confidence": "high",
+    "source": "https://dergigi.com/2022/09/10/cryptography-is-not-enough/"
+   }
+  }
+ ],
+ "best": [
+  {
+   "speaker": "Gigi",
+   "text": "Bitcoin is private knowledge, 12 words in your head.",
+   "released": "original-talk",
+   "voice": "gigi-private-knowledge"
+  },
+  {
+   "speaker": "Gigi",
+   "text": "Bitcoin is about the separation of money and state.",
+   "released": "original-talk",
+   "voice": "gigi-separation"
+  },
+  {
+   "speaker": "Gigi",
+   "text": "Every 10 minutes, truth emerges.",
+   "released": "original-talk",
+   "voice": "gigi-truth-emerges"
+  }
+ ]
+}

@@ -32,13 +32,13 @@ output, pinned by sha256 in `tools/assets/own.json` and installed with
 | `assets/models/roster/builder-wrap.glb` | Player figure "Builder" | Street-of-SEC avatar pipeline | own asset of the project owner | fabric face wrap, see note |
 | `assets/models/roster/builder.glb` | source of `builder-wrap.glb` (old void face) | Street-of-SEC avatar pipeline | own asset of the project owner | face repaired, see note |
 | `models/gigi.glb` | NPC "Gigi" | Street-of-SEC avatar pipeline | own asset of the project owner | none |
-| `assets/models/roster/gigi.glb` | Gigi in the intro close-ups | Street-of-SEC roster, game build (sha256 `4845f1f7…`) | own asset of the project owner | simplified to about 26k triangles, textures kept at 1024 px |
+| `assets/models/roster/gigi.glb` | Gigi as a passenger in the scooter trailer; no scene seats him since arrival v3, so it is not loaded (`createGigiAvatar`) | Street-of-SEC roster, game build (sha256 `4845f1f7…`) | own asset of the project owner | simplified to about 26k triangles, textures kept at 1024 px |
 | `assets/models/roster/brainorb.glb` | Flatmate "BrainOrb", Old Town flat | Street-of-SEC roster, game build (`naped_snow/local-models/blossom`, sha256 `9bf562a6…`) | own asset of the project owner | none; unrigged body, floats and bobs at runtime |
 | `assets/models/roster/franchovy.glb` | Flatmate "Franchovy", Old Town flat | Street-of-SEC roster, game build (sha256 `93db9863…`) | own asset of the project owner | none |
 | `assets/models/roster/bitblitboi.glb` | Flatmate "BitBlitBoi", harbour flat | Street-of-SEC roster, game build (sha256 `f5b7c39d…`) | own asset of the project owner | none |
 | `assets/models/roster/shadrach.glb` | Flatmate "Shadrach", harbour flat | Street-of-SEC roster, game build (sha256 `1122c9e8…`) | own asset of the project owner | none |
-| `assets/models/story/{avo,bowline,graca,mapsky,maxi,rudi,senhor-to,sicher}.glb` | Invented story figures Avó, Bowline, Graça, Mapsky, Maxi, Rudi Ransom, Senhor Tó, Sicher | Meshy image-to-3D and auto-rig from ChatGPT concepts (2026-12-01) | own asset of the project owner | idle added, normals re-smoothed, 1024 px WebP, meshopt; see `docs/ASSETS.md` |
-| `assets/models/story/racoodni.glb` | Invented raccoon "Racoodni" | Meshy image-to-3D from a ChatGPT concept (2026-12-01) | own asset of the project owner | static, scaled to 0.47 m; see `docs/ASSETS.md` |
+| `assets/models/story/{avo,bowline,graca,mapsky,maxi,rudi,senhor-to,sicher}.glb` | Invented story figures Avó, Bowline, Graça, Mapsky, Maxi, Rudi Ransom, Senhor Tó, Sicher | Meshy image-to-3D and auto-rig from ChatGPT concepts (2026-12-01) | own asset of the project owner | idle added, normals re-smoothed, 1024 px WebP, meshopt; see `docs/WORLD.md` |
+| `assets/models/story/racoodni.glb` | Invented raccoon "Racoodni" | Meshy image-to-3D from a ChatGPT concept (2026-12-01) | own asset of the project owner | static, scaled to 0.47 m; see `docs/WORLD.md` |
 
 The roster figures are the project owner's own assets from the Street-of-SEC avatar pipeline. Gigi,
 BrainOrb, Franchovy, BitBlitBoi and Shadrach are registered there (opt-in). The four flatmate

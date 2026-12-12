@@ -50,6 +50,7 @@ export function voiceLines(story: Story): VoiceLine[] {
       const key = `${slug}/${l.hash}`;
       const known = out.get(key);
       if (known) {
+        if (!known.voice && l.voice) known.voice = l.voice;
         if (!known.units.includes(u)) known.units.push(u);
         if (!known.s && l.s) {
           known.s = l.s;

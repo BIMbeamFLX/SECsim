@@ -11,10 +11,16 @@ export const OUTING_START = {
   walk: { x: 1397.5, z: 1131.73 },
 } as const;
 const CHAIRS = [
+  // needs Pablo's release
   { id: 'pablo', x: 155.1, z: 739.9, text: 'Join Pablo at the hand press' },
   { id: 'jin', x: 157.8, z: 737.25, text: 'File the café copy with Jin' },
 ] as const;
-const COHORT: readonly [string, number, number][] = [
+/**
+ * The cohort at the workshop tables: id, x, z. Gigi's kick-off stages the same cast at its own
+ * places (kickoff/stage.ts): Gigi at KICKOFF_STAGE, the others seated on KICKOFF_SEATS, none at
+ * the workshop spots here.
+ */
+export const COHORT: readonly [string, number, number][] = [
   ['gigi', 152.1, 736.5],
   ['brainorb', 153.5, 732.8],
   ['bitblitboi', 154, 740.1],
@@ -121,6 +127,8 @@ export function createBayOutings(
       const nearest = CHAIRS.map((c) => ({ c, d: Math.hypot(c.x - at.x, c.z - at.z) })).sort(
         (a, b) => a.d - b.d,
       )[0];
+      // The prompt speaks as him.
+      // needs Gigi's release
       prompt = 'Captain Gigi · Choose a workshop table';
       if (nearest.d <= 2.6) {
         prompt = 'E · ' + nearest.c.text;

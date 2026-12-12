@@ -58,6 +58,7 @@ uniform float uStarIntensity;
 uniform float uTime;
 uniform vec2 uCloudOffset;
 uniform float uCloudCover;
+uniform float uAfterglow;
 uniform vec3 uCloudLight;
 uniform vec3 uCloudAmbient;
 uniform vec3 uKeyDir;
@@ -76,7 +77,15 @@ uniform vec3 uHdriGolden;
 varying vec3 vDir;
 ${NOISE_GLSL}
 
-vec3 secSky(vec3 dir) {
+// Warm light towards the sun and a narrow mauve belt across the bay. Track the sun
+// even when the moon becomes the key light for the street and its shadows.
+vec3 secAfterglow(vec3 dir) {
+  float facing = clamp(0.5 + 0.5 * dot(dir, uSunDir), 0.0, 1.0);
+  return mix(vec3(0.055, 0.016, 0.046), vec3(0.28, 0.082, 0.025),
+    facing * facing) * uAfterglow;
+}
+
+vec3 secSky(vec3 dir, vec3 afterglow) {
   float elevation = asin(clamp(dir.y, 0.0, 1.0));
   float v = sqrt(max(elevation, 0.0) / (0.5 * SEC_PI));
   vec2 flat_ = normalize(dir.xz + vec2(1e-6, 0.0));
@@ -92,7 +101,11 @@ vec3 secSky(vec3 dir) {
   vec3 night = mix(uNightHorizon, uNightZenith, pow(clamp(dir.y, 0.0, 1.0), 0.45));
   float town = 0.5 + 0.5 * dot(flat_, uCityBearing);
   night += uCityGlow * town * town * exp(-max(dir.y, 0.0) * 5.0);
-  return uSunE * (rayleigh * pr + mie * min(pm, 6.0)) + night;
+  // Deepen the clear upper sky, preserving the LUT's horizon colour at the waterline.
+  float clearSky = smoothstep(0.03, 0.52, dir.y) * smoothstep(0.04, 0.45, uSunDir.y);
+  vec3 day = uSunE * (rayleigh * pr + mie * min(pm, 6.0));
+  float belt = smoothstep(0.0, 0.08, dir.y) * (1.0 - smoothstep(0.08, 0.40, dir.y));
+  return day * (1.0 - vec3(0.24, 0.11, 0.025) * clearSky) + night + afterglow * belt;
 }
 
 #ifdef SEC_ENV
@@ -164,10 +177,10 @@ float secCloudField(vec2 uv) {
   float base = secFbm2(uv * 0.5);
   float detail = secFbm2(uv * 2.6 + 31.7);
   float fine = secNoise2(uv * 9.0 + 7.3);
-  return base * 0.6 + detail * 0.34 + fine * 0.06;
+  return base * 0.66 + detail * 0.28 + fine * 0.06;
 }
 
-vec4 secClouds(vec3 dir, vec3 sky) {
+vec4 secClouds(vec3 dir, vec3 sky, vec3 afterglow) {
   if (dir.y < 0.004 || uCloudCover < 0.005) return vec4(0.0);
   const float planet = 6360000.0;
   const float layer = 2400.0;
@@ -176,13 +189,17 @@ vec4 secClouds(vec3 dir, vec3 sky) {
   vec2 position = dir.xz * distance_;
   vec2 uv = position / 2600.0 + uCloudOffset;
   float north = 1.0 - smoothstep(-14000.0, 2000.0, position.y);
-  float cover = clamp(uCloudCover * (0.42 + 0.95 * north), 0.0, 1.0);
-  float threshold = mix(0.72, 0.3, cover);
+  // Leave scattered trade-wind clouds over the Atlantic and a denser bank inland.
+  float cover = clamp(uCloudCover * (0.88 + 0.54 * north), 0.0, 1.0);
+  float threshold = mix(0.69, 0.3, cover);
   float density = smoothstep(threshold, threshold + 0.13, secCloudField(uv));
   if (density <= 0.001) return vec4(0.0);
   vec2 toLight = normalize(uKeyDir.xz + vec2(1e-5, 0.0)) * (0.22 + 0.5 * (1.0 - uKeyDir.y));
   #ifdef SEC_CLOUD_SHADING
-  float towards = smoothstep(threshold, threshold + 0.13, secCloudField(uv + toLight * 0.3));
+  // Only broad lobes cast soft shadows. Skip four fine noise samples on this tap.
+  vec2 probe = uv + toLight * 0.3;
+  float shade = secFbm2(probe * 0.5) * 0.66 + secNoise2(probe * 2.6 + 31.7) * 0.28;
+  float towards = smoothstep(threshold, threshold + 0.13, shade + 0.03);
   #else
   float towards = density * 0.6;
   #endif
@@ -191,27 +208,30 @@ vec4 secClouds(vec3 dir, vec3 sky) {
   // The dense base picks up skylight while the thin sunward edge catches the key.
   vec3 colour = uCloudLight * (0.23 + 1.02 * lit + 1.8 * forward)
     + uCloudAmbient * (1.07 - 0.27 * density);
+  // Thin edges catch the last orange light. The town lights up the denser base.
+  colour += afterglow * (1.45 - 1.05 * density) + uCityGlow * (0.14 * density);
   float haze = 1.0 - exp(-distance_ / 45000.0);
   colour = mix(colour, sky, haze);
   float alpha = density * exp(-distance_ / 120000.0) * smoothstep(0.004, 0.05, dir.y);
   return vec4(colour, alpha);
 }
 
-vec4 secCirrus(vec3 dir, vec3 sky) {
+vec4 secCirrus(vec3 dir, vec3 sky, vec3 afterglow) {
   if (dir.y < 0.02 || uCloudCover < 0.005) return vec4(0.0);
   float distance_ = 9000.0 / (dir.y + 0.05);
   vec2 uv = dir.xz * distance_ / 9000.0 + uCloudOffset * 0.35;
   float streaks = secFbm2(vec2(uv.x * 0.5 + uv.y * 0.25, uv.y * 1.6 - uv.x * 0.3));
   float alpha = smoothstep(0.6, 0.86, streaks) * 0.13 * smoothstep(0.02, 0.2, dir.y);
   alpha *= clamp(0.4 + uCloudCover * 1.5, 0.0, 1.0);
-  vec3 colour = uCloudLight * 0.8 + uCloudAmbient * 0.8;
+  vec3 colour = uCloudLight * 0.8 + uCloudAmbient * 0.8 + afterglow * 1.8;
   return vec4(mix(colour, sky, 0.3), alpha);
 }
 #endif
 
 void main() {
   vec3 dir = normalize(vDir);
-  vec3 colour = secSky(dir);
+  vec3 afterglow = secAfterglow(dir);
+  vec3 colour = secSky(dir, afterglow);
   float moonDisc = 0.0;
   vec3 moon = secMoon(dir, moonDisc);
   float aboveHorizon = smoothstep(-0.01, 0.01, dir.y);
@@ -226,10 +246,10 @@ void main() {
   float limb = sqrt(max(1.0 - pow(sunAngle / sunRadius, 2.0), 0.0));
   vec3 sun = uSunDisc * sunDisc * (0.45 + 0.55 * limb) * aboveHorizon;
   #ifdef SEC_CLOUDS
-  vec4 cirrus = secCirrus(dir, colour);
+  vec4 cirrus = secCirrus(dir, colour, afterglow);
   sun *= 1.0 - cirrus.a;
   colour = mix(colour + sun, cirrus.rgb, cirrus.a);
-  vec4 clouds = secClouds(dir, colour);
+  vec4 clouds = secClouds(dir, colour, afterglow);
   colour = mix(colour, clouds.rgb, clouds.a);
   #else
   colour += sun;
@@ -291,6 +311,7 @@ export interface SkyUniforms {
   time: { value: number };
   cloudOffset: Vector2;
   cloudCover: { value: number };
+  afterglow: { value: number };
   cloudLight: Color;
   cloudAmbient: Color;
   /** Direction to the light that shades the clouds: sun by day, moon at night. */
@@ -340,6 +361,7 @@ export function createSkyDome(quality: Quality): SkyDome {
     time: { value: 0 },
     cloudOffset: new Vector2(),
     cloudCover: { value: 0 },
+    afterglow: { value: 0 },
     cloudLight: new Color(0, 0, 0),
     cloudAmbient: new Color(0, 0, 0),
     keyDir: new Vector3(0, 1, 0),
@@ -370,6 +392,7 @@ export function createSkyDome(quality: Quality): SkyDome {
       uTime: values.time,
       uCloudOffset: { value: values.cloudOffset },
       uCloudCover: values.cloudCover,
+      uAfterglow: values.afterglow,
       uCloudLight: { value: values.cloudLight },
       uCloudAmbient: { value: values.cloudAmbient },
       uKeyDir: { value: values.keyDir },

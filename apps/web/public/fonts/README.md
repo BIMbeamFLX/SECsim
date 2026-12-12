@@ -1,7 +1,7 @@
 # Fonts of the intro comic
 
 The menus and the HUD use Inter and Chakra Petch, built by `tools/assets/fonts.json` into the
-gitignored `public/assets/fonts/` (`docs/ASSETS.md`, UI fonts). This folder is only for the
+gitignored `public/assets/fonts/` (`docs/WORLD.md`, UI fonts). This folder is only for the
 intro office's comic lettering below.
 
 Status 2026-11-22: **not downloaded yet.** Fetching the files needs Felix's yes. Until they are

@@ -1,11 +1,22 @@
 import { readStored, safeStorage, writeStored, type StorageLike } from '../collectibles/store';
 import { KEYS, NOTES } from '../lockin/rooms/w1';
 
+// The forged notices' words, shown under his name.
+// needs Gigi's release
 const early = 'Mandatory table tennis at 06:00. Attendance will be checked.';
 const original = NOTES.m.text;
+/**
+ * The three dawn notices on the courtyard board, each under Gigi's name and picture
+ * (encounters.ts) and posted as an order of the week 1 captain: his Monday note (lock-in
+ * NOTES.m, tagged there) and two forgeries in his name. Invented orders in his name, so each
+ * one is marked for his release.
+ */
 export const NOTICES = [
+  // needs Gigi's release
   { text: original, signedText: original, signer: KEYS.captain.print },
+  // needs Gigi's release
   { text: early, signedText: early, signer: KEYS.brainorb.print },
+  // needs Gigi's release
   { text: early, signedText: original, signer: KEYS.captain.print },
 ] as const;
 
@@ -13,6 +24,8 @@ export const NOTICES = [
 export function checkNotice(note: typeof NOTICES[number]) {
   if (note.signer !== KEYS.captain.print) return 'Different key. BrainOrb signed this notice.';
   if (note.text !== note.signedText) return 'Copied seal. The signed text says 18:00.';
+  // What his seal holds: his Monday note.
+  // needs Gigi's release
   return 'Gigi’s seal matches these words. Table tennis at 18:00.';
 }
 

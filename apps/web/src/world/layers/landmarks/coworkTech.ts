@@ -14,7 +14,8 @@
  * one BatchedMesh, so the devices sharing their atlas are one draw call. Tables, the rack, the
  * grill and the fire pit are solid. Missing files leave the courtyard as it was.
  */
-import { Group, Mesh, type MeshStandardMaterial, type Vector3 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BoxGeometry, Group, Mesh, type MeshStandardMaterial, type Vector3 } from 'three';
 import type { Quality } from '../../../config';
 import type { PhysicsWorld } from '../../../physics/world';
 import { batchMeshes, type MeshBatches } from '../../../render/batch';
@@ -444,6 +445,33 @@ async function fetchIndex(url: string): Promise<TechModel[]> {
   }
 }
 
+/**
+ * The decimated picnic mesh loses its top and feet. Keep a closed A-frame,
+ * seats and three planks in 132 triangles within the original 133-face budget.
+ */
+export function picnicTableProxy() {
+  const parts: BoxGeometry[] = [];
+  const board = (x: number, y: number, z: number, w: number, h: number, d: number, tilt = 0) => {
+    const box = new BoxGeometry(w, h, d).rotateX(tilt).translate(x, y, z);
+    // Reuse a continuous strip of the existing wood atlas.
+    const uv = box.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, 0.368 + uv.getY(i) * 0.01, 0.72 + uv.getX(i) * 0.27);
+    }
+    parts.push(box);
+  };
+  for (const z of [-0.35, 0, 0.35]) board(0, 0.716, z, 3, 0.06, 0.34);
+  for (const side of [-1, 1]) {
+    const x = side * 1.19;
+    board(0, 0.4, side * 0.95, 3, 0.06, 0.34);
+    board(x, 0.32, 0, 0.1, 0.1, 2.2);
+    for (const foot of [-1, 1]) board(x, 0.339, foot * 0.49, 0.12, 0.82, 0.1, -foot * 0.53);
+  }
+  const geometry = mergeGeometries(parts);
+  for (const part of parts) part.dispose();
+  return geometry;
+}
+
 /** Load the set and put it into the courtyard; null if no model could be loaded. */
 export async function createCoworkTech(options: CoworkTechOptions): Promise<CoworkTech | null> {
   const folder = `${options.baseUrl}${COWORK_TECH_DIR}`;
@@ -466,6 +494,11 @@ export async function createCoworkTech(options: CoworkTechOptions): Promise<Cowo
     if (asset) assets.set(name, asset);
   });
   if (assets.size === 0) return null;
+  const picnic = assets.get('picnic_table')?.lods[1];
+  if (picnic?.length === 1) {
+    picnic[0].geometry.dispose();
+    picnic[0].geometry = picnicTableProxy();
+  }
 
   // The devices share one atlas: one material, so one batch and one draw call for all of them.
   // The copies other files brought are freed with their asset.
@@ -483,6 +516,17 @@ export async function createCoworkTech(options: CoworkTechOptions): Promise<Cowo
   const root = new Group();
   root.name = 'landmarks-cowork-tech';
   const shown = placed.filter((p) => assets.has(p.item.model));
+  // Attach Friday's carton only when the picnic table itself loaded. Both LODs
+  // have the same tabletop height. Keep clear of the boombox on the west end.
+  const tableIndex = shown.findIndex((p) => p.item.id === 'picnicA');
+  const tray = new Group();
+  if (tableIndex >= 0) {
+    const table = shown[tableIndex];
+    tray.name = 'picnic-a-serving-spot';
+    tray.position.set(table.x - 0.4, table.y + supportTop(table.spec), table.z + 0.18);
+    tray.rotation.y = -0.16;
+    root.add(tray);
+  }
   const meshes: Mesh[][][] = [];
   const all: Mesh[] = [];
   const shadows = options.quality !== 'low';
@@ -539,6 +583,7 @@ export async function createCoworkTech(options: CoworkTechOptions): Promise<Cowo
     root,
     update(eye: Vector3, night: number): void {
       drawn = chooseLevels(shown, eye, budget, next, order, distances);
+      tray.visible = tableIndex >= 0 && next[tableIndex] >= 0 && distances[tableIndex] < 24;
       for (let i = 0; i < shown.length; i += 1) {
         if (next[i] === levels[i]) continue;
         levels[i] = next[i];

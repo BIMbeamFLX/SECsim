@@ -80,21 +80,26 @@ export function welcomePlan(losses: number): WelcomePlan {
   };
 }
 
-/** Rule line of the lobby card: the welcome rule while that match is pending. */
+/** The lobby's promise, one string word for word as on Pablo's released list (RELEASES.md). */
+const PROMISE = 'Win it and Pablo hands over something for your tech stack.';
+
+/**
+ * Rule line of the lobby card: the welcome rule and its promise while that match is pending. A
+ * free match promises nothing: in the story, the welcome win has handed the radio over.
+ */
 export function lobbyRule(welcomePending: boolean): string {
   return welcomePending
-    ? `Welcome match: first to ${WELCOME.pointsToWin}, win by ${RULES.winBy}. Win it and Pablo ` +
-        'hands over something for your tech stack.'
-    : `First to ${RULES.pointsToWin}, win by ${RULES.winBy}. Win once and Pablo hands over ` +
-        'something for your tech stack.';
+    ? `Welcome match: first to ${WELCOME.pointsToWin}, win by ${RULES.winBy}. ${PROMISE}`
+    : `First to ${RULES.pointsToWin}, win by ${RULES.winBy}.`;
 }
 
 /** Note on the result card of a welcome match. */
 export function welcomeNote(won: boolean, plan: WelcomePlan, lossesAfter: number): string {
-  if (won && plan.lgtm) return 'LGTM won it. LGTM says it is yours. LGTM is often wrong.';
-  if (won) return `Pablo: "You are in. Mapsky has a pitch. Follow the arrow, E at Mapsky."`;
+  if (won && plan.lgtm) return 'LGTM won it. Your thumb got the credit.';
+  if (won) return 'Radio won. Demo Day at 14:00. E at the annex wall.';
   if (lossesAfter >= WELCOME.lgtmAfter) return 'BrainOrb: "LGTM can do this." Space lets it try.';
-  if (lossesAfter >= WELCOME.coffeeAfter) return 'Pablo switches to his coffee hand. Space.';
+  // His released words alone: the card's button under the note says "Space · Rematch".
+  if (lossesAfter >= WELCOME.coffeeAfter) return 'Pablo switches to his coffee hand.';
   return 'Space for the rematch. Pablo is already serving.';
 }
 

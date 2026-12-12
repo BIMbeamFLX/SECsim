@@ -4,6 +4,7 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
+  type Object3D,
   Quaternion,
   Vector3,
   type Scene,
@@ -15,12 +16,16 @@ import type { PlayerController, PlayerState } from '../player/controller';
 import { nearestWalkable, type BlockedTest } from '../player/shore';
 import type { Rng } from '../util/random';
 import type { Road, WorldLocation } from '../world/format';
-import { isInside, isWalkable, type HeightGrid } from '../world/heightfield';
+import { heightAt, isInside, isWalkable, type HeightGrid } from '../world/heightfield';
 import { POST_GROUP_BIT } from '../world/layers/props/posts';
-import { SCOOTER, TRAILER_KEY, TRAILER_KEY_LABEL } from './config';
+import { KICK, SCOOTER, TRAILER_KEY, TRAILER_KEY_LABEL } from './config';
+import { createKickModel, KICK_ZONE, type KickRental, provideKickRental } from './kick';
 import type { ScooterEnv, ScooterInput, ScooterState } from './dynamics';
-import { loadScooterModel } from './model';
+import { loadScooterModel, SCOOTER_NODES } from './model';
+import { createRoofHop, HOP } from './roofHop';
+import { installRoofRamp } from './roofRamp';
 import { createRiderRig } from './rider';
+import { createRiderMotion } from './riderMotion';
 import { createRoadIndex, type RoadIndex } from './roadIndex';
 import { createScooter, type Scooter } from './scooter';
 import {
@@ -124,9 +129,14 @@ export interface VehicleTowPose extends TowPose {
 
 /** The figure that rides: any avatar; a rigged one also offers a seated pose. */
 export interface RiderAvatar extends Avatar {
-  /** Switch between the standing and the seated pose (soles on y = 0 of the object). */
-  setPose?(stance: 'stand' | 'ride', immediate?: boolean): void;
+  /** Standing, seated or standing on a kick's deck (soles on y = 0 of the object). */
+  setPose?(stance: 'stand' | 'ride' | 'kick', immediate?: boolean): void;
   info?(): { loaded: boolean; rideHipHeightM: number };
+}
+
+/** The hint on a stalled climb; the kick has no boost to offer. */
+export function stallHint(kick: boolean): string {
+  return kick ? 'Too steep for a kick? S: roll back' : 'Too steep? Shift: boost · S: roll back';
 }
 
 /** What the HUD shows for the vehicles. */
@@ -141,6 +151,8 @@ export interface VehicleHud {
 export interface Vehicles {
   readonly riding: boolean;
   readonly debug: ScooterDebugApi;
+  /** The rental kick of the Monday Walk, also registered for week 1 (vehicles/kick.ts). */
+  readonly kick: KickRental;
   /** Pose for navigation, interactions and framing; null on foot. */
   riderPose(): Omit<PlayerState, 'onGround'> | null;
   /** Current pose with a ground contact check for animation and debug reads. */
@@ -166,6 +178,19 @@ export interface Vehicles {
   toggleTrailer(): boolean;
   /** Horizontal distance from the walking figure to the nearest scooter, metres. */
   nearestScooterM(): number;
+  /**
+   * Where cargo rides (the week 1 heist's box and coffee bag): the rear rack of the scooter
+   * nearest to (x, z) within maxM, or the box of the trailer it tows; null if none is in reach.
+   * The same scooter always gives the same object, which moves and leans with it.
+   */
+  cargoAnchor(x: number, z: number, maxM: number): Object3D | null;
+  /**
+   * Park the player's own scooter on the free spot nearest to (x, z), facing heading if given,
+   * clear of the other scooters: the one the trailer hangs on, else the fleet scooter the player
+   * last got off, else the one from the airport. Its trailer and its cargo come along; the
+   * scooters at the locations stay. False while riding or without a free spot.
+   */
+  parkOwn(x: number, z: number, heading?: number): boolean;
   /** Let the trailer key act, or ignore it while a cinematic or a minigame runs. */
   setKeysEnabled(enabled: boolean): void;
   /** Offset the camera adds to its subject while the view moves over after getting on or off. */
@@ -195,6 +220,8 @@ export interface VehiclesOptions {
   trailerKey?: boolean;
   /** Where the figure starts. */
   spawn: { x: number; z: number };
+  /** Install the optional Beco da Levada ramp only in the bay with its tiled house. */
+  roofHop?: boolean;
   /** Authored parking bay at the arrival landmark. */
   arrivalParking?: Spot;
   rng: Rng;
@@ -282,6 +309,15 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     isWalkable: canStand,
     isRoad: (x, z) => roads.isRoad(x, z, SCOOTER.roadMarginM),
   };
+  const terrain = (x: number, z: number) => heightAt(grid, x, z);
+  const hop = options.roofHop ? createRoofHop(terrain, () => {
+    for (let x = HOP.landX + 2; x >= HOP.landX - 4; x -= 1) {
+      if (!isFree(x, HOP.z) || physics.blockedAt(x, groundAt(x, HOP.z) + 0.6, HOP.z, 0.8)) {
+        return false;
+      }
+    }
+    return fleet.every(s => Math.hypot(s.state.x - HOP.landX, s.state.z - HOP.z) > 3);
+  }) : null;
   const model = await loadScooterModel(options.modelUrl);
   let notice: string | null = null;
   let noticeS = 0;
@@ -335,12 +371,24 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     scene.add(scooter.object);
     return scooter;
   });
+  const removeRamp = hop ? installRoofRamp(scene, physics, terrain) : null;
+  /** The rental kick (the Monday Walk): made when rented, gone when given back. */
+  const kickModel = createKickModel();
+  let kick: Scooter | null = null;
+  /** The rental's slow zone, m/s, or null (KickRental.limit). */
+  let kickZoneMps: number | null = null;
+  /** Everything E can get on: the fleet and the rental kick while it stands in the world. */
+  const rideable = (): readonly Scooter[] => (kick ? [...fleet, kick] : fleet);
+
   const limbs = createRiderLimbs();
   const rig = createRiderRig(avatar.object);
+  const riderMotion = createRiderMotion();
   const handover = new Vector3();
   let braking = false;
 
   let ridden: Scooter | null = null;
+  /** The fleet scooter the player last got off: their own until they ride another one. */
+  let lastRidden: Scooter | null = null;
   let override: Partial<ScooterInput> | null = null;
   let cameraWeight = 0;
   let cameraSpeed = 0;
@@ -505,10 +553,11 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
   /**
    * Scooter whose hitch reaches the resting tongue while it faces away from the trailer: the
    * ridden one, or on foot any nearby. misaligned: none qualifies, but one is in reach facing
-   * the wrong way.
+   * the wrong way. The rental kick has no hitch: it never tows.
    */
   function hitchSearch(): { scooter: Scooter | null; misaligned: boolean } {
     if (!trailer || trailer.scooter) return { scooter: null, misaligned: false };
+    if (ridden && ridden === kick) return { scooter: null, misaligned: false };
     const tongue = tonguePoint(trailer.state);
     const walker = Math.hypot(player.state.x - tongue.x, player.state.z - tongue.z);
     if (!ridden && walker > SCOOTER.rider.mountRadiusM) return { scooter: null, misaligned: false };
@@ -603,7 +652,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
 
   /** Unhitch the trailer where it stands, or hitch it to the scooter in reach. */
   function toggleTrailer(): boolean {
-    if (!trailer) return false;
+    if (!trailer || hop?.active) return false;
     if (trailer.scooter) {
       if (!canUnhitch()) return false;
       if (!trailer.pulling) updateTrailer(0, true);
@@ -649,7 +698,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
   function nearestScooter(maxDistance = Infinity): Scooter | null {
     let best: Scooter | null = null;
     let bestDistance = maxDistance;
-    for (const scooter of fleet) {
+    for (const scooter of rideable()) {
       const distance = Math.hypot(
         scooter.state.x - player.state.x,
         scooter.state.z - player.state.z,
@@ -662,19 +711,63 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     return best;
   }
 
+  /** Rear racks of the fleet's scooters and the trailer's box, made when first asked for. */
+  const racks = new Map<Scooter, Object3D>();
+  let trailerCargo: Group | null = null;
+
+  /**
+   * The rear rack: above the rear axle at the height of the seat, on the scooter's root, which
+   * moves and leans with it (the seat and the wheels hang on the same root).
+   */
+  function rackOf(scooter: Scooter): Object3D {
+    const kept = racks.get(scooter);
+    if (kept) return kept;
+    const rear = scooter.object.getObjectByName(SCOOTER_NODES.rearWheel);
+    const seat = scooter.seat === scooter.object ? null : scooter.seat;
+    const rack = new Group();
+    rack.name = 'cargo-rack';
+    rack.position.set(0, seat?.position.y ?? 0, rear?.position.z ?? seat?.position.z ?? 0);
+    scooter.object.add(rack);
+    racks.set(scooter, rack);
+    return rack;
+  }
+
+  /** Put the trailer's cargo anchor on its bed: the middle of the box, at the bed's height. */
+  function syncTrailerCargo(): void {
+    if (!trailerCargo || !trailer) return;
+    const box = trailerBox(trailer.state);
+    trailerCargo.position.set(box.x, trailer.y + TRAILER.box.bottomM, box.z);
+    trailerCargo.rotation.set(0, box.yaw, 0);
+  }
+
   /** Keep the figure on the seat: a rigged model by its hip, the placeholder squashed. */
-  function seatRider(scooter: Scooter): void {
+  function seatRider(scooter: Scooter, dt: number): void {
     const info = avatar.info?.();
     const rigged = !!avatar.setPose && !!info?.loaded && info.rideHipHeightM > 0;
     if (avatar.object.parent !== scooter.seat) scooter.seat.add(avatar.object);
+    const motion = riderMotion.update(
+      dt, scooter.state, scooter === kick, !!hop?.active, scooter.barAngle,
+    );
     avatar.object.rotation.set(0, 0, 0);
+    if (scooter === kick) {
+      // Standing on the deck (the seat node), leaning into the bar; the rig finds the grips.
+      if (rigged) avatar.object.position.set(motion.hipX, motion.hipY, motion.hipZ);
+      else avatar.object.position.set(0, 0, 0);
+      avatar.object.rotation.x = KICK.stance.leanRad;
+      avatar.object.scale.set(1, 1, 1);
+      limbs.group.removeFromParent();
+      if (rigged) rig.apply(scooter.object, motion);
+      return;
+    }
     if (rigged && info) {
       const { hipAboveSeatM, seatBackM, seatLeanRad } = SCOOTER.rider;
-      avatar.object.position.set(0, hipAboveSeatM - info.rideHipHeightM, -seatBackM);
+      avatar.object.position.set(
+        motion.hipX, hipAboveSeatM - info.rideHipHeightM + motion.hipY, motion.hipZ - seatBackM,
+      );
       avatar.object.rotation.x = seatLeanRad;
       avatar.object.scale.set(1, 1, 1);
       limbs.group.removeFromParent();
-      rig.apply(scooter.object);
+      rig.apply(scooter.object, motion);
     } else {
       avatar.object.position.set(0, -0.04, -0.02);
       avatar.object.scale.set(1, SCOOTER.rider.seatedScaleY, 1);
@@ -691,14 +784,17 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     );
     ridden = scooter;
     scooter.mounted = true;
-    avatar.setPose?.('ride');
-    seatRider(scooter);
+    // The bike already owns the root here. A walking stride would lift the hips off the seat.
+    avatar.setPose?.(scooter === kick ? 'kick' : 'ride', true);
+    riderMotion.reset();
+    seatRider(scooter, 0);
     return true;
   }
 
   function dismount(): boolean {
     const scooter = ridden;
-    if (!scooter) return false;
+    if (!scooter || hop?.active) return false;
+    hop?.reset();
     const { x, y, z, heading } = scooter.state;
     const side = SCOOTER.rider.dismountSideM;
     const sin = Math.sin(heading);
@@ -733,6 +829,8 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     );
     rig.restore();
     ridden = null;
+    // Only a scooter of the fleet becomes the player's own: it stays in the world.
+    if (fleet.includes(scooter)) lastRidden = scooter;
     braking = false;
     override = null;
     scooter.mounted = false;
@@ -743,6 +841,44 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     avatar.object.scale.set(1, 1, 1);
     avatar.object.rotation.set(0, heading, 0);
     avatar.object.position.set(player.state.x, player.state.y, player.state.z);
+    return true;
+  }
+
+  /**
+   * Move a scooter to the free point nearest to (x, z), facing heading if given, past the points
+   * taken() marks; a trailer on it comes along. False without a scooter or a spot.
+   */
+  function placeScooter(
+    scooter: Scooter | null,
+    x: number,
+    z: number,
+    heading?: number,
+    taken: (px: number, pz: number) => boolean = () => false,
+  ): boolean {
+    if (!scooter || !Number.isFinite(x) || !Number.isFinite(z)) return false;
+    const target = nearestWalkable(
+      grid,
+      x,
+      z,
+      undefined,
+      (px, pz) => !isFree(px, pz) || taken(px, pz),
+      (px, pz) => canStand(px, pz),
+    );
+    if (!target) return false;
+    hop?.reset();
+    scooter.place(target.x, target.z, heading);
+    if (scooter === ridden) riderMotion.reset();
+    handover.set(0, 0, 0);
+    if (trailer && trailer.scooter === scooter) {
+      // The rig moves as a whole: the trailer lands straight behind, then clear of walls.
+      trailer.state = straightBehind(towOf(scooter));
+      trailer.pulling = false;
+      jammedS = 0;
+      jamHoldS = 0;
+      dragHoldS = 0;
+      dragLeftM = 0;
+      updateTrailer(0, true);
+    }
     return true;
   }
 
@@ -774,30 +910,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       };
     },
     teleportTo(x: number, z: number, heading?: number): boolean {
-      const scooter = ridden ?? nearestScooter();
-      if (!scooter || !Number.isFinite(x) || !Number.isFinite(z)) return false;
-      const target = nearestWalkable(
-        grid,
-        x,
-        z,
-        undefined,
-        (px, pz) => !isFree(px, pz),
-        (px, pz) => canStand(px, pz),
-      );
-      if (!target) return false;
-      scooter.place(target.x, target.z, heading);
-      handover.set(0, 0, 0);
-      if (trailer && trailer.scooter === scooter) {
-        // The rig moves as a whole: the trailer lands straight behind, then clear of walls.
-        trailer.state = straightBehind(towOf(scooter));
-        trailer.pulling = false;
-        jammedS = 0;
-        jamHoldS = 0;
-        dragHoldS = 0;
-        dragLeftM = 0;
-        updateTrailer(0, true);
-      }
-      return true;
+      return placeScooter(ridden ?? nearestScooter(), x, z, heading);
     },
     drive(input: Partial<ScooterInput> | null): void {
       override = input
@@ -824,11 +937,40 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     toggleTrailer,
   };
 
+  const rental: KickRental = {
+    ride(x: number, z: number, heading: number): boolean {
+      if (ridden && ridden === kick) return true;
+      if (ridden && !dismount()) return false;
+      if (kick) kick.place(x, z, heading);
+      else {
+        kick = createScooter({ ...context, model: kickModel, tuning: KICK }, x, z, heading);
+        // The rider stands on its deck: a kick outside the scene takes the player out of view.
+        scene.add(kick.object);
+      }
+      return mount(kick);
+    },
+    giveBack(): void {
+      kickZoneMps = null;
+      if (!kick || (ridden === kick && !dismount())) return;
+      kick.dispose();
+      kick = null;
+    },
+    get riding(): boolean {
+      return ridden !== null && ridden === kick;
+    },
+    limit(mps: number | null): void {
+      kickZoneMps = mps;
+    },
+  };
+  // The week 1 context has no vehicles: the Walk finds the rental through vehicles/kick.ts.
+  const unprovideKick = provideKickRental(rental);
+
   return {
     get riding(): boolean {
       return ridden !== null;
     },
     debug,
+    kick: rental,
     riderPose() {
       return ridden ? poseOf(ridden) : null;
     },
@@ -837,6 +979,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     },
     toggle(): boolean {
       if (!ridden) return mount(nearestScooter(SCOOTER.rider.mountRadiusM));
+      if (hop?.active) return false;
       if (Math.abs(ridden.state.speed) <= SCOOTER.rider.dismountMaxSpeedMps) return dismount();
       braking = true;
       return true;
@@ -898,6 +1041,35 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       if (!scooter) return Infinity;
       return Math.hypot(scooter.state.x - player.state.x, scooter.state.z - player.state.z);
     },
+    cargoAnchor(x: number, z: number, maxM: number): Object3D | null {
+      let best: Scooter | null = null;
+      let bestM = maxM;
+      for (const scooter of fleet) {
+        const distance = Math.hypot(scooter.state.x - x, scooter.state.z - z);
+        if (distance <= bestM) {
+          best = scooter;
+          bestM = distance;
+        }
+      }
+      if (!best) return null;
+      if (!trailer || trailer.scooter !== best) return rackOf(best);
+      if (!trailerCargo) {
+        trailerCargo = new Group();
+        trailerCargo.name = 'cargo-trailer';
+        scene.add(trailerCargo);
+      }
+      syncTrailerCargo();
+      return trailerCargo;
+    },
+    parkOwn(x: number, z: number, heading?: number): boolean {
+      if (ridden) return false;
+      const own = trailer?.scooter ?? lastRidden ?? fleet[0];
+      // A scooter that waits there already keeps its spot; the own one stands beside it.
+      const apartM = 2 * SCOOTER.park.clearanceM;
+      const taken = (px: number, pz: number): boolean => fleet.some((other) =>
+        other !== own && Math.hypot(other.state.x - px, other.state.z - pz) < apartM);
+      return placeScooter(own, x, z, heading, taken);
+    },
     setKeysEnabled(enabled: boolean): void {
       keysEnabled = enabled;
       if (!enabled) trailerKeyPressed = false;
@@ -912,12 +1084,22 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       if (braking && Math.abs(speed) <= SCOOTER.rider.dismountMaxSpeedMps && dismount()) return;
       const before = ridden.state;
       const throttle = braking ? -Math.sign(speed) : (override?.throttle ?? input.throttle);
-      ridden.drive(dt, {
+      const controls = {
         throttle,
         steer: override?.steer ?? input.steer,
         boost: braking ? false : (override?.boost ?? input.boost),
-      });
+      };
+      const jump = ridden !== kick && hop?.step(before, controls, dt, trailer?.scooter === ridden);
+      if (jump) {
+        ridden.restore(jump);
+        return;
+      }
+      ridden.drive(dt, controls);
       limitByTrailer(ridden, before, dt);
+      if (ridden === kick && kickZoneMps !== null && ridden.state.speed > kickZoneMps) {
+        const speed = Math.max(kickZoneMps, ridden.state.speed - KICK_ZONE.decelMps2 * dt);
+        ridden.state = { ...ridden.state, speed };
+      }
     },
     update(dt: number, camera: CameraHandle, lookActive: boolean): void {
       if (trailerKeyPressed) {
@@ -925,9 +1107,12 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
         toggleTrailer();
       }
       updateTrailer(dt);
+      syncTrailerCargo();
       if (jamHoldS < TRAILER.jamHintAfterS) jammedS = Math.max(jammedS - dt, 0);
       for (const scooter of fleet) scooter.animate(dt);
-      if (ridden) seatRider(ridden);
+      kick?.animate(dt);
+      if (ridden && hop?.active) ridden.object.rotation.y += hop.twist;
+      if (ridden) seatRider(ridden, dt);
       noticeS = Math.max(noticeS - dt, 0);
       handover.multiplyScalar(Math.exp(-SCOOTER.camera.handoverRate * Math.max(dt, 0)));
       if (handover.lengthSq() < 1e-6) handover.set(0, 0, 0);
@@ -945,7 +1130,11 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       lookPauseS = lookActive ? cfg.lookPauseS : Math.max(lookPauseS - dt, 0);
       if (ridden && lookPauseS <= 0 && ridden.state.speed > 0.5) {
         const pull = cfg.followRate * Math.min(ridden.state.speed / 5, 1);
-        const delta = wrapAngle(ridden.state.heading + Math.PI - camera.yaw);
+        const arc = hop?.cameraLift ?? 0;
+        camera.bias.distanceM += arc * 3;
+        camera.bias.pitchRad += arc * 0.37;
+        camera.bias.targetHeightM -= arc * 1.2;
+        const delta = wrapAngle(ridden.state.heading + Math.PI + arc * 1.2 - camera.yaw);
         camera.yaw += delta * (1 - Math.exp(-pull * dt));
       }
     },
@@ -959,6 +1148,8 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
           : null;
       if (ridden) {
         const kmh = Math.abs(ridden.state.speed) * 3.6;
+        const stunt = ridden !== kick && hop?.prompt(ridden.state, trailer?.scooter === ridden);
+        if (stunt) return { prompt: stunt, kmh };
         // Next to the loose trailer, hitching up is the hint that matters, even when stuck.
         if (hitchHint) return { prompt: hitchHint, kmh };
         if (ridden.blockedS > SCOOTER.rider.stuckHintS) {
@@ -971,19 +1162,20 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
           return { prompt: `Trailer jammed: ${way} · ${unhitch}`, kmh };
         }
         if (ridden.stalledS > SCOOTER.rider.stuckHintS) {
-          return { prompt: 'Too steep? Shift: boost · S: roll back', kmh };
+          return { prompt: stallHint(ridden === kick), kmh };
         }
         return { prompt: null, kmh };
       }
       if (noticeS > 0) return { prompt: notice, kmh: null };
-      const inReach = nearestScooter(SCOOTER.rider.mountRadiusM) !== null;
+      const near = nearestScooter(SCOOTER.rider.mountRadiusM);
       const hints = [
-        inReach ? 'E: ride scooter' : null,
+        near === null ? null : near === kick ? 'E: ride kick scooter' : 'E: ride scooter',
         hitchHint ?? (canUnhitch() ? unhitch : null),
       ].filter((hint): hint is string => hint !== null);
       return { prompt: hints.length > 0 ? hints.join(' · ') : null, kmh: null };
     },
     dispose(): void {
+      removeRamp?.();
       if (listenKey) window.removeEventListener('keydown', onTrailerKey);
       if (ridden) {
         rig.restore();
@@ -993,7 +1185,14 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
         ridden = null;
       }
       limbs.dispose();
+      trailerCargo?.removeFromParent();
+      for (const rack of racks.values()) rack.removeFromParent();
+      racks.clear();
       for (const scooter of fleet) scooter.dispose();
+      unprovideKick();
+      kick?.dispose();
+      kick = null;
+      kickModel.dispose();
       physics.world.removeCollider(restCollider, false);
       model.dispose();
     },

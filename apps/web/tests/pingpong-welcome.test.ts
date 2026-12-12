@@ -131,9 +131,11 @@ describe('the welcome match against Pablo', () => {
   });
 
   it('says what comes next on the result card', () => {
-    // The goal chip says "Hear Mapsky's pitch" next: the card points there, not elsewhere.
-    expect(welcomeNote(true, welcomePlan(0), 0)).toMatch(/Mapsky/);
-    expect(welcomeNote(true, welcomePlan(0), 0)).not.toMatch(/grill|taxi|eat/i);
+    const won = welcomeNote(true, welcomePlan(0), 0);
+    expect(won).toMatch(/Demo Day/);
+    expect(won).toMatch(/annex/);
+    expect(won).toMatch(/14:00/);
+    expect(won).not.toMatch(/Walk|Lido|Mapsky|pitch|grill|taxi|\beat\b/i);
     expect(welcomeNote(true, welcomePlan(3), 3)).toMatch(/LGTM/);
     expect(welcomeNote(false, welcomePlan(0), 1)).toMatch(/rematch/i);
     expect(welcomeNote(false, welcomePlan(1), 2)).toMatch(/coffee/i);
@@ -144,6 +146,12 @@ describe('the welcome match against Pablo', () => {
     expect(lobbyRule(true)).toMatch(/first to 3, win by 2/);
     expect(lobbyRule(true)).not.toMatch(/7/);
     expect(lobbyRule(false)).toMatch(new RegExp(`^First to ${RULES.pointsToWin}, win by 2`));
+  });
+
+  it('promises the tech stack reward in the welcome match only', () => {
+    expect(lobbyRule(true)).toContain('Win it and Pablo hands over something for your tech stack.');
+    expect(lobbyRule(false)).toBe(`First to ${RULES.pointsToWin}, win by ${RULES.winBy}.`);
+    expect(lobbyRule(false)).not.toMatch(/tech stack|hands over|reward|radio|win it/i);
   });
 
   it('does not serve at a player who is still reading', () => {

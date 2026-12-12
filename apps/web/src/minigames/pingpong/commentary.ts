@@ -1,6 +1,8 @@
 /**
  * Subtitles of a table tennis match. Pablo is a placeholder host without likeness to the real
- * person (no opt-in yet); his lines are fiction, never quotes. Pure, no DOM.
+ * person (no opt-in yet); his lines are fiction, never quotes. The narrator never makes him the
+ * joke (tone rule, Felix 2026-12-10): its gags land on the ball, the table, a seagull, physics or
+ * the player. Pure, no DOM.
  */
 import type { Rng } from '../../util/random';
 import type { Difficulty, MatchEvent, MatchState } from './logic';
@@ -54,10 +56,10 @@ export const LINES: Record<CommentKey, readonly Line[]> = {
     { speaker: P, text: 'Hyperfocused on this since breakfast. Which breakfast? Yes.' },
   ],
   youScore: [
-    { speaker: N, text: 'Point to you. Pablo files a bug report against physics.' },
+    { speaker: N, text: 'Point to you. Physics merged your pull request without review.' },
     { speaker: P, text: 'I meant to do that. It was a stress test.' },
     { speaker: P, text: 'Works on my machine.' },
-    { speaker: N, text: 'Clean winner. No middleman, no fee, no Pablo.' },
+    { speaker: N, text: 'Clean winner. No middleman, no fee, no return.' },
     { speaker: P, text: 'The sun was in my eyes. Indoors. At the cowork.' },
     {
       speaker: P,
@@ -67,11 +69,8 @@ export const LINES: Record<CommentKey, readonly Line[]> = {
   pabloOut: [
     { speaker: N, text: 'Out! That ball tried to leave the network.' },
     { speaker: P, text: 'That was a feature, not a bug.' },
-    {
-      speaker: N,
-      text: "Pablo's shot sails off the table. Somewhere a seagull files a complaint.",
-    },
-    { speaker: N, text: "Out! Pablo took 'hit it hard' literally." },
+    { speaker: N, text: 'The ball sails off the table. Somewhere a seagull files a complaint.' },
+    { speaker: N, text: 'Out! That ball booked a room with a sea view.' },
   ],
   pabloScores: [
     { speaker: P, text: 'Proof of work. Mostly my work.' },
@@ -98,11 +97,12 @@ export const LINES: Record<CommentKey, readonly Line[]> = {
     { speaker: N, text: 'Deuce. Both brains at 100 %. Nobody has eaten since noon.' },
   ],
   yourMatchPoint: [
-    { speaker: N, text: 'Match point for you. Pablo starts stretching, very seriously.' },
+    { speaker: N, text: 'Match point for you. A seagull lands on the net post for the best seat.' },
     { speaker: P, text: 'Match point? I was just warming up the ball.' },
   ],
   pabloMatchPoint: [
     { speaker: P, text: 'Match point. Breathe. It is only your whole reputation.' },
+    // needs Pablo's release
     { speaker: N, text: 'Match point Pablo. The cowork goes quiet. Somebody drops a cable.' },
   ],
   youWin: [

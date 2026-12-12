@@ -209,7 +209,8 @@
 }
 
 /* A short window: the room's lines would cover the keypad, the drawer lock and the NODE desk.
-   Only the newest two stay; under 680 px only the newest one. */
+   Only the newest two stay; under 680 px only the newest one, or while the opening drips in,
+   the newest one above the pinned instruction. */
 @media (max-height: 800px) {
   .li-lines[data-room] > :nth-last-child(n + 3) {
     display: none;
@@ -219,6 +220,10 @@
 @media (max-height: 680px) {
   .li-lines[data-room] > :not(:last-child) {
     display: none;
+  }
+
+  .li-lines[data-room] > [data-keep] {
+    display: block;
   }
 }
 

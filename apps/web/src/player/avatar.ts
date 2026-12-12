@@ -10,6 +10,13 @@ import {
 import { BUILDER_FILE, GIGI_FALLBACK_FILE, GIGI_FILE } from '../assets';
 import { CONFIG } from '../config';
 import { makeCastIllustration } from '../npc/castIllustration';
+import {
+  applySeatBend,
+  buildSeatPose,
+  type SeatBend,
+  type SeatPose,
+  type SeatPoseOptions,
+} from '../npc/seatPose';
 import { addDistanceCull, cullLod, isSimpleShown } from '../render/distanceCull';
 import { currentDetailTier } from '../render/screenLod';
 import { simplifyGeometry, triangleCount } from '../render/simplify';
@@ -97,14 +104,14 @@ export function createPlaceholderAvatar(): Avatar {
   };
 }
 
-/** Body stance of a character avatar: on foot, or seated on a vehicle. */
+/** Body stance of a character avatar: on foot, seated on a vehicle, or on a seat (sit). */
 export type AvatarStance = Stance;
 
 /** State of a character avatar for the debug API. */
 export interface AvatarInfo {
   /** Model name, or "placeholder" while it is not shown. */
   model: string;
-  /** Dominant clip: idle, walk, run or ride; "none" for the placeholder. */
+  /** Dominant clip: idle, walk, run, ride or seat; "none" for the placeholder. */
   clip: string;
   loaded: boolean;
   /** True once loading has failed; the placeholder then stays. */
@@ -121,6 +128,8 @@ export interface AvatarInfo {
 
 /** Options of createCharacterAvatar. */
 export interface CharacterAvatarOptions {
+  /** Follow the player's acceleration and turns on foot. */
+  playerMotion?: boolean;
   /** Decorative walkers keep moving at constant speed while their rig is distance-culled. */
   constantWalk?: boolean;
   /** Named story actors use their registered art during model loading or pack outages. */
@@ -147,13 +156,22 @@ export interface CharacterAvatar extends Avatar {
   readonly ready: Promise<boolean>;
   /**
    * 'ride' stops the locomotion clips and blends into a seated pose (soles on y = 0 of the
-   * object, hands forward); 'stand' returns to idle, walk and run. Harmless before loading.
+   * object, hands forward); 'kick' holds the idle pose standing on a kick's deck; 'stand'
+   * returns to idle, walk and run. Harmless before loading.
    */
   setPose(stance: AvatarStance, immediate?: boolean): void;
   /** Advance the animation only, for callers that place `object` themselves. */
   tick(dt: number, speed?: number): void;
   /** Extra head turn about the vertical axis, radians; positive turns towards +x. */
   setHeadYaw(yaw: number): void;
+  gesture?(): void;
+  /**
+   * Sit on a seat: build the seated pose on the loaded skeleton (npc/seatPose.ts, in the frame
+   * of `object`, so place it first) and hold it, with a lifted tail written into the geometry
+   * until it stands up. Null if the figure cannot sit: not loaded yet, failed, or without leg
+   * joints. sit(null) stands up.
+   */
+  sit(seat: SeatPoseOptions | null, blend?: boolean): SeatPose | null;
   info(): AvatarInfo;
 }
 
@@ -180,6 +198,8 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
   const details: { mesh: Mesh; full: BufferGeometry; simple: BufferGeometry; distant?: BufferGeometry }[] = [];
   let simple = false;
   let distant = false;
+  /** Bends that put back the vertices a seated pose moved (a lifted tail). */
+  let unbend: SeatBend[] = [];
   let pendingWalkS = 0;
   let walkSpeed = 0;
   const lod = cullLod(root);
@@ -245,7 +265,7 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
       }
       model = loaded;
       if (options.tint) tintCharacter(loaded.object, options.tint);
-      animator = createAnimator(loaded);
+      animator = createAnimator(loaded, options.playerMotion);
       animator.setStance(stance, true);
       animator.setHeadYaw(headYaw);
       placeholder?.dispose();
@@ -269,7 +289,8 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
     object: root,
     ready,
     update(dt: number, pose: AvatarPose): void {
-      const riding = stance === 'ride';
+      // On a vehicle the vehicle places the figure; a detached one follows the pose.
+      const riding = stance === 'ride' || stance === 'kick';
       if (!(riding && isAttached())) {
         root.position.set(pose.x, pose.y, pose.z);
         if (riding) root.rotation.y = pose.heading;
@@ -289,20 +310,44 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
         if (pendingWalkS < 0.2) return;
         animator.update(pendingWalkS, walkSpeed);
       } else {
-        animator?.update(dt + pendingWalkS, walkSpeed);
+        animator?.update(dt + pendingWalkS, walkSpeed, pose);
       }
       pendingWalkS = 0;
     },
     tick(dt: number, speed = 0): void {
       animator?.update(dt, speed);
     },
+    gesture: () => animator?.gesture(),
     setHeadYaw(yaw: number): void {
       headYaw = yaw;
       animator?.setHeadYaw(yaw);
     },
     setPose(next: AvatarStance, immediate = false): void {
-      stance = next === 'ride' ? 'ride' : 'stand';
+      stance = next === 'ride' || next === 'kick' ? next : 'stand';
       animator?.setStance(stance, immediate);
+    },
+    sit(seat: SeatPoseOptions | null, blend = false): SeatPose | null {
+      const figure = model;
+      // The pose measures the standing geometry.
+      for (const bend of unbend) applySeatBend(bend);
+      unbend = [];
+      const pose =
+        seat && figure && animator
+          ? animator.withIdlePose(() => buildSeatPose(figure, seat))
+          : null;
+      if (!pose?.seated) {
+        if (stance === 'sit') {
+          stance = 'stand';
+          animator?.setStance('stand', true);
+        }
+        animator?.setSeat(null);
+        return null;
+      }
+      animator?.setSeat(pose.clip);
+      stance = 'sit';
+      animator?.setStance('sit', !blend);
+      unbend = pose.bends.map(applySeatBend);
+      return pose;
     },
     info(): AvatarInfo {
       const state = animator?.info();
@@ -346,6 +391,7 @@ export function createBuilderAvatar(
 ): CharacterAvatar {
   return createCharacterAvatar({
     name: 'builder',
+    playerMotion: true,
     storyActor: true,
     url: `${baseUrl}${BUILDER_FILE}`,
     onError,

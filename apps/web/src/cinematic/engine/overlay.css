@@ -37,6 +37,123 @@
   background: #000;
 }
 
+/*
+ * A hold's moving picture over the black (the tunnel in s26): lamps and road dashes rush out of
+ * the vanishing point by transform and opacity animations only, which the compositor runs
+ * while the game's rebuild blocks the main thread.
+ */
+.cin-hold-art {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  background: radial-gradient(ellipse 40% 30% at 50% 44%, #2a1a0c 0%, #0b0806 60%, #000 100%);
+  transition: opacity 0.35s linear, visibility 0s linear 0.35s;
+}
+
+.cin-hold-art-on {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.2s linear;
+}
+
+.cin-tunnel-lamp,
+.cin-tunnel-dash {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  border-radius: 999px;
+  will-change: transform, opacity;
+  animation: 1.1s cubic-bezier(0.55, 0, 1, 1) infinite;
+}
+
+.cin-tunnel-lamp {
+  width: 16vw;
+  height: 1.6vh;
+  margin: -0.8vh 0 0 -8vw;
+  background: linear-gradient(90deg, transparent, #ffb347 30%, #fff1c9 50%, #ffb347 70%, transparent);
+  box-shadow: 0 0 2vh #f7931a;
+}
+
+.cin-tunnel-l {
+  animation-name: cin-lamp-l;
+}
+
+.cin-tunnel-r {
+  animation-name: cin-lamp-r;
+}
+
+.cin-tunnel-c {
+  animation-name: cin-lamp-c;
+}
+
+.cin-tunnel-dash {
+  width: 1vw;
+  height: 9vh;
+  margin: -4.5vh 0 0 -0.5vw;
+  border-radius: 2px;
+  background: #d8d2c4;
+  animation-name: cin-dash;
+}
+
+@keyframes cin-lamp-l {
+  from {
+    opacity: 0;
+    transform: translate(-0.4vw, -0.3vh) rotate(38deg) scale(0.02);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: translate(-62vw, -48vh) rotate(38deg) scale(1.4);
+  }
+}
+
+@keyframes cin-lamp-r {
+  from {
+    opacity: 0;
+    transform: translate(0.4vw, -0.3vh) rotate(-38deg) scale(0.02);
+  }
+  30% {
+    opacity: 1;
+  }
+  to {
+    opacity: 1;
+    transform: translate(62vw, -48vh) rotate(-38deg) scale(1.4);
+  }
+}
+
+@keyframes cin-lamp-c {
+  from {
+    opacity: 0;
+    transform: translate(0, -0.4vh) rotate(90deg) scale(0.02);
+  }
+  30% {
+    opacity: 0.9;
+  }
+  to {
+    opacity: 0.9;
+    transform: translate(0, -70vh) rotate(90deg) scale(1.2);
+  }
+}
+
+@keyframes cin-dash {
+  from {
+    opacity: 0;
+    transform: translate(0, 0.5vh) scale(0.02);
+  }
+  30% {
+    opacity: 0.8;
+  }
+  to {
+    opacity: 0.8;
+    transform: translate(0, 70vh) scale(1.6);
+  }
+}
+
 .cin-bar {
   position: absolute;
   left: 0;
@@ -245,6 +362,12 @@
 
 /* One row inside the bottom page margin (about 25 px at 720 lines), clear of every panel. */
 /* Above the start screen too: one click on "Skip intro" skips; the gate never eats it. */
+@media (max-width: 760px) {
+  .cin-controls .cin-keys {
+    display: none;
+  }
+}
+
 .cin-controls {
   position: absolute;
   z-index: 1;
@@ -448,7 +571,14 @@
 
 @media (prefers-reduced-motion: reduce) {
   .cin-gate-press,
-  .cin-hold-line::after {
+  .cin-hold-line::after,
+  .cin-tunnel-lamp,
+  .cin-tunnel-dash {
     animation: none;
+  }
+
+  .cin-tunnel-lamp,
+  .cin-tunnel-dash {
+    opacity: 0;
   }
 }

@@ -270,7 +270,8 @@ const SLOTS: Readonly<Record<string, Slot>> = {
   'zine.z0.title': [40, 58, 320],
   'zine.z0.sub': [90, 232, 220],
   'zine.z1.text': [16, -30, 300],
-  'zine.z1.stamp': [236, 22, 150],
+  // High enough that the motto and its credit clear the bag heads below.
+  'zine.z1.stamp': [236, 8, 150],
   'zine.z1.margin': [300, 252, 96],
   'zine.z2.text': [16, -30, 330],
   'zine.z2.door': [222, 214, 172],

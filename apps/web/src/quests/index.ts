@@ -12,6 +12,7 @@
 import { VENUES } from '../missions/progress';
 import { OBJECTIVES, STORY } from '../objectives/data';
 import type { ChainPhase, GroundPoint } from '../objectives/logic';
+import type { TalkId } from '../talks/types';
 import { cursor, finishStep, isDemoDay, questFinished, venueWeek } from './log';
 import { chipText } from './logbook';
 import { QUESTS } from './quests.data';
@@ -27,8 +28,11 @@ const ORDER: readonly string[] = OBJECTIVES.map((def) => def.id);
 export interface Facts {
   /** Collectible ids on the shelf. */
   owned(): readonly string[];
-  /** How a talk ended: seen is played, skipped is heard, null while it is open. */
-  talk(id: 'pitch' | 'money'): How | null;
+  /**
+   * How a talk ended: seen is played, skipped is heard, null while it is open, its skip card
+   * included (the save says skipped before the card closes).
+   */
+  talk(id: TalkId): How | null;
   /** True while the table tennis table is open: its reward counts once the table is closed. */
   tableOpen(): boolean;
   /** True if the quest's shortcut really did it for the player (LGTM won the welcome match). */
@@ -62,6 +66,8 @@ function isLast(quest: QuestDef, step: string): boolean {
 function signalled(quest: QuestDef, facts: Facts): boolean {
   const signal = quest.endsOn;
   if (signal.kind === 'talk') return facts.talk(signal.id) !== null;
+  // Week 1's Demo Day is a director step: the first show ends it.
+  if (signal.kind === 'show') return facts.shows() >= 1;
   if (signal.kind !== 'collectible' || !facts.owned().includes(signal.id)) return false;
   return quest.opens !== 'pingpong' || !facts.tableOpen();
 }
@@ -85,13 +91,15 @@ function howEnded(
  * What one sync does, in order. `seen` holds the objectives the director ran in this session.
  *
  * 1. A signal ends the director's active objective, if it is the current step and the last of
- *    its quest.
+ *    its quest. The show of the lock-in is the signal of week 1's Demo Day, so the room is read
+ *    only at that step.
  * 2. Only while an objective is active: the log finishes every current step before it. So the
  *    log takes a step exactly when the director has saved the next one (follow() runs this part
  *    at that very moment), and a reload inside a beat replays that step as before the log
  *    existed.
- * 3. The show of the lock-in ends the Demo Day of week 1; the room is read only at that step.
- * 4. Only while an objective is active: a log that is ahead moves the director, never back.
+ * 3. The show of the lock-in ends a Demo Day that is no director step (none in week 1 now).
+ * 4. Only while an objective is active: a log that is ahead moves the director, never back. A
+ *    ride that needs its start goes to the step that starts it (STORY.resumeAs), as a reload.
  */
 export function decide(
   state: QuestState,
@@ -118,8 +126,11 @@ export function decide(
     log = finishStep(log, at.step, 'played');
     at = cursor(log);
   }
-  const target = at?.director ? at.step : STORY.last;
-  if (activeAt >= 0 && ORDER.indexOf(target) > activeAt) actions.push({ type: 'jump', id: target });
+  const ahead = at?.director ? at.step : STORY.last;
+  if (activeAt >= 0 && ORDER.indexOf(ahead) > activeAt) {
+    const target = STORY.resumeAs[ahead] ?? ahead;
+    if (ORDER.indexOf(target) > activeAt) actions.push({ type: 'jump', id: target });
+  }
   return actions;
 }
 
@@ -253,19 +264,27 @@ export function goalChip(
 
 /**
  * Index in the objective order of the step the director is at: the active objective, or the one
- * whose beat plays; -1 while idle and at the end.
+ * whose beat plays; -1 while idle and at the end. Steps may share a beat (the five sleep steps
+ * share "sleep"): the objective that follows the beat, where known, tells them apart.
  */
-export function directorIndex(director: DirectorAt & { beat: string | null }): number {
+export function directorIndex(
+  director: DirectorAt & { beat: string | null; next?: string | null },
+): number {
   if (director.phase === 'active') return ORDER.indexOf(director.objective ?? '');
   if (director.phase !== 'beat') return -1;
-  return OBJECTIVES.findIndex((def) => def.beat !== undefined && def.beat === director.beat);
+  return OBJECTIVES.findIndex(
+    (def) =>
+      def.beat !== undefined &&
+      def.beat === director.beat &&
+      (director.next == null || def.next === director.next),
+  );
 }
 
 /** What the quests need from the game; the real systems fit, and so do small fakes in tests. */
 export interface QuestsOptions {
   store: QuestStore;
   story: {
-    state(): DirectorAt & { beat: string | null };
+    state(): DirectorAt & { beat: string | null; next?: string | null };
     complete(id: string): boolean;
     jump(id: string): boolean;
     /** Calls back when an objective starts; without it the log follows at the next sync. */
@@ -279,9 +298,14 @@ export interface QuestsOptions {
   talks: {
     debug: {
       state(): {
+        /** True while a talk's overlay is open, its skip card included. */
+        open: boolean;
+        /** The talk on screen, or null. */
+        talk: TalkId | null;
+        // The log reads only the talks its quests end on; a talk left out reads as open.
         save: {
-          seen: Readonly<Record<'pitch' | 'money', boolean>>;
-          skipped: Readonly<Record<'pitch' | 'money', boolean>>;
+          seen: Readonly<Partial<Record<TalkId, boolean>>>;
+          skipped: Readonly<Partial<Record<TalkId, boolean>>>;
         };
       };
     };
@@ -315,6 +339,11 @@ export interface QuestsDebugApi {
   finishQuest(): QuestsDebugState;
   /** Cheat: end every open main step of the weeks before `n` as heard. Only forward. */
   jumpToWeek(n: number): QuestsDebugState;
+  /**
+   * Cheat: end every main step before `id` as heard (a passed Demo Day marks its week); the
+   * director follows at the next sync. Only forward.
+   */
+  cheatTo(id: string): QuestsDebugState;
   /** Move the save into a backup, start over on Sunday and reload; false if the backup failed. */
   newGame(): boolean;
 }
@@ -355,7 +384,10 @@ export function createQuests(options: QuestsOptions): Quests {
   const facts: Facts = {
     owned: () => options.shelf.owned(),
     talk(id): How | null {
-      const { save } = options.talks.debug.state();
+      const { open, talk, save } = options.talks.debug.state();
+      // S writes "skipped" and then shows the skip card with its voiced lines: the step ends
+      // when the card closes, so the next beat does not play under it.
+      if (open && talk === id) return null;
       return save.seen[id] ? 'played' : save.skipped[id] ? 'heard' : null;
     },
     tableOpen: () => options.minigames.active,
@@ -443,6 +475,10 @@ export function createQuests(options: QuestsOptions): Quests {
       },
       jumpToWeek(n: number): QuestsDebugState {
         store.cheatJumpToWeek(n);
+        return state();
+      },
+      cheatTo(id: string): QuestsDebugState {
+        store.cheatTo(String(id));
         return state();
       },
       newGame: () => store.newGame(),

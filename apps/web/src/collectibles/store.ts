@@ -3,6 +3,7 @@
  * private windows and blocked site data make localStorage throw or forget, and the game
  * then simply starts with an empty collection.
  */
+import { gameStorage } from '../util/gameStorage';
 import { COLLECTIBLES } from './data';
 
 /** The part of Storage the game uses. */
@@ -16,11 +17,7 @@ export const COLLECTION_KEY = 'secsim.collectibles.v1';
 
 /** window.localStorage, or null where it is missing or blocked. */
 export function safeStorage(): StorageLike | null {
-  try {
-    return typeof localStorage === 'undefined' ? null : localStorage;
-  } catch {
-    return null;
-  }
+  return gameStorage();
 }
 
 /** Read a value; null if missing or unreadable. */

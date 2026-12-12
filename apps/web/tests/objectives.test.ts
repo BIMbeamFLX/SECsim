@@ -1,22 +1,23 @@
-import { readFileSync } from 'node:fs';
-import { type Material, type Mesh, Scene, Sprite, Texture } from 'three';
+import { type Material, type Mesh, Scene, Sprite } from 'three';
 import { describe, expect, it } from 'vitest';
 import { createKit } from '../src/cinematic/scenes/arrival/kit';
 import {
   beaconFade,
+  beaconPlateHeightM,
   beaconRangeFade,
   createBeacon,
+  plateStrength,
   SPOT_BEACON_RANGE,
 } from '../src/cinematic/scenes/arrival/props';
-import { BEATS, GUARD, GUARD_LINES, OBJECTIVES, RIDE_LINES, STORY } from '../src/objectives/data';
+import { BEATS, GUARD, GUARD_LINES, OBJECTIVES, STORY } from '../src/objectives/data';
 import { createStoryDirector, type StoryPorts } from '../src/objectives/director';
+import { createW1Flags } from '../src/week1/flags';
 import { TAXI } from '../src/taxi/data';
 import { createFlatDoor } from '../src/objectives/door';
 import {
   createGuardState,
   createObjectiveChain,
   doorOffset,
-  dueRideLines,
   easeYaw,
   type GroundPoint,
   lineSeconds,
@@ -94,7 +95,7 @@ describe('objective chain', () => {
   });
 });
 
-describe('beats and ride lines', () => {
+describe('beats', () => {
   it('plays steps once in their time window and honours flags', () => {
     const beat = {
       id: 'x',
@@ -111,21 +112,6 @@ describe('beats and ride lines', () => {
     expect(stepsBetween(beat, 2, 5, new Set()).map((s) => s.text)).toEqual(['tri']);
   });
 
-  it('makes ride lines due by distance travelled or to the target, once', () => {
-    const due = (travelledM: number, toTargetM: number, played: string[] = []) =>
-      dueRideLines(RIDE_LINES, 'ride-to-flat', new Set(played), { travelledM, toTargetM })
-        .map((line) => line.id);
-    expect(due(10, 800)).toEqual([]);
-    expect(due(320, 700)).toEqual(['uptime']);
-    expect(due(320, 700, ['uptime'])).toEqual([]);
-    expect(due(400, 550, ['uptime'])).toEqual(['stairs']);
-    // The door line waits until the flat is the next thing, not a bend and a junction away.
-    expect(due(700, 300, ['uptime', 'stairs'])).toEqual([]);
-    expect(due(700, 120, ['uptime', 'stairs'])).toEqual(['door']);
-    expect(dueRideLines(RIDE_LINES, 'go-to-cowork', new Set(), { travelledM: 9e3, toTargetM: 0 }))
-      .toEqual([]);
-  });
-
   it('keeps subtitles readable', () => {
     expect(lineSeconds('Hi')).toBe(2.6);
     expect(lineSeconds('x'.repeat(400))).toBe(6);
@@ -135,10 +121,8 @@ describe('beats and ride lines', () => {
 describe('story content', () => {
   const lines = [
     ...BEATS.flatMap((beat) => beat.steps.filter((step) => step.text !== undefined)),
-    ...RIDE_LINES,
     ...Object.values(GUARD_LINES).flat(),
   ];
-  const source = readFileSync(new URL('../src/objectives/data.ts', import.meta.url), 'utf8');
 
   it('has no empty, bracketed or off-tone line', () => {
     const banned = /\[|placeholder|blockchain|crypto|NIP-?\d|BOLT ?\d/i;
@@ -152,14 +136,8 @@ describe('story content', () => {
     }
   });
 
-  it('marks every line of Gigi as needing his release', () => {
-    const gigi = lines.filter((line) => line.speaker === 'GIGI');
-    expect(gigi.length).toBeGreaterThanOrEqual(5);
-    for (const line of gigi) {
-      const at = source.indexOf(line.text ?? '');
-      expect(at, line.text).toBeGreaterThan(0);
-      expect(source.slice(Math.max(0, at - 220), at), line.text).toContain("needs Gigi's release");
-    }
+  it('keeps Gigi out of scripted story dialogue and guard lines', () => {
+    expect(lines.filter((line) => line.speaker === 'GIGI')).toEqual([]);
   });
 
   it('chains the objectives in story order with existing beats', () => {
@@ -168,11 +146,28 @@ describe('story content', () => {
       'catch-key',
       'dinner',
       'sleep',
-      'walk-lido',
       'go-to-cowork',
-      'play-match',
-      'hear-pitch',
+      'hear-kickoff',
+      'to-lido',
+      'rent-kick',
+      'follow-rabbit',
+      'follow-smoke',
+      'pay-poncha',
+      'taxi-home',
+      'sleep-mon',
+      'market-coffee',
+      'sleep-tue',
+      'notices-0600',
+      'harbour-crate',
+      'sleep-wed',
+      'bank-ticket',
+      'sleep-thu',
       'lock-in',
+      'play-match',
+      'demo-w1',
+      'bbq-friday',
+      'bedside-notes',
+      'week-end',
       'free-time',
     ]);
     const beatIds = new Set(BEATS.map((beat) => beat.id));
@@ -311,31 +306,29 @@ describe('door and spawn helpers', () => {
     expect(beaconFade(42, 6)).toBeCloseTo(0.5);
   });
 
-  it('keeps a spot beacon local: its label never floats over the bay from the sea', () => {
+  it('keeps a spot beacon local: its plate never floats over the bay from the sea', () => {
     const table = OBJECTIVES.find((def) => def.id === 'play-match');
     const flat = OBJECTIVES.find((def) => def.id === 'ride-to-flat');
     expect(beaconRangeFade(30, table?.beaconM ?? 0)).toBe(1);
     expect(beaconRangeFade(SPOT_BEACON_RANGE.farM + 1, table?.beaconM ?? 0)).toBe(0);
     expect(beaconRangeFade(4000, flat?.beaconM ?? 0)).toBe(1);
-    // A kit whose canvas works without a DOM, so the label sprite exists.
-    const kit = { ...createKit(), canvas: () => new Texture() };
-    const beacon = createBeacon(kit, 'Table tennis', table?.beaconM, table?.ringM);
-    const label = beacon.object.children.find((child) => child instanceof Sprite);
-    expect(label).toBeDefined();
+    const kit = createKit();
+    const beacon = createBeacon(kit, table?.beaconM, table?.ringM);
     beacon.update(1, 3000);
-    expect(label?.visible).toBe(false);
     expect(beacon.object.children.filter((child) => child.visible)).toHaveLength(0);
-    beacon.update(1, 60);
-    expect(label?.visible).toBe(true);
-    const town = createBeacon(kit, 'Cowork', flat?.beaconM, flat?.ringM);
+    const size = { heightM: table?.beaconM ?? 0, ringM: table?.ringM ?? 0 };
+    expect(plateStrength(3000, 50, size)).toBe(0);
+    expect(plateStrength(60, 50, size)).toBe(1);
+    const town = createBeacon(kit, flat?.beaconM, flat?.ringM);
     town.update(1, 3000);
     expect(town.object.children.every((child) => child.visible)).toBe(true);
+    kit.dispose();
   });
 
   it('keeps the pulsing arrival line on the slope along its whole perimeter', () => {
     const kit = createKit();
     const slope = (x: number, z: number) => x * 0.12 - z * 0.24;
-    const beacon = createBeacon(kit, 'Cowork', 160, 6, slope);
+    const beacon = createBeacon(kit, 160, 6, slope);
     const ring = beacon.object.getObjectByName('goal-beacon-ring') as Mesh;
     beacon.update(0.5, 4);
     ring.updateMatrix();
@@ -348,35 +341,30 @@ describe('door and spawn helpers', () => {
     kit.dispose();
   });
 
-  it('draws no goal label through walls: every beacon label is depth-tested', () => {
-    const kit = { ...createKit(), canvas: () => new Texture() };
+  it('draws the goal plate in 2D, not in the world: no building can hide it (Felix 2026-12-11)', () => {
+    const kit = createKit();
     for (const def of OBJECTIVES) {
-      const beacon = createBeacon(kit, def.label, def.beaconM, def.ringM);
-      const label = beacon.object.children.find((child) => child instanceof Sprite) as Sprite;
-      expect(label.material.depthTest, def.id).toBe(true);
-      expect(label.material.depthWrite, def.id).toBe(false);
-      expect(label.position.y, def.id).toBeCloseTo(beacon.plateHeightM);
+      const beacon = createBeacon(kit, def.beaconM, def.ringM);
+      expect(beacon.object.children.some((child) => child instanceof Sprite), def.id).toBe(false);
+      expect(beacon.plateHeightM, def.id).toBeCloseTo(beaconPlateHeightM(def.beaconM));
+      // Column and ring stay in the world, depth-tested.
       beacon.object.traverse((child) => {
         const material = (child as Mesh).material as Material | undefined;
         if (material) expect(material.depthTest, `${def.id} ${child.name}`).toBe(true);
       });
     }
+    kit.dispose();
   });
 
-  it('hides the goal label while its line of sight is blocked, the column stays', () => {
-    const kit = { ...createKit(), canvas: () => new Texture() };
-    const flat = OBJECTIVES.find((def) => def.id === 'ride-to-flat');
-    const beacon = createBeacon(kit, 'Your flat', flat?.beaconM, flat?.ringM);
-    const label = beacon.object.children.find((child) => child instanceof Sprite) as Sprite;
-    const column = beacon.object.children.find((child) => child.name === 'goal-beacon-column');
-    beacon.update(1, 800, 0);
-    expect(label.visible).toBe(false);
-    expect(column?.visible).toBe(true);
-    beacon.update(1, 800, 0.5);
-    expect(label.visible).toBe(true);
-    expect(label.material.opacity).toBeCloseTo(0.5);
-    beacon.update(1, 800);
-    expect(label.material.opacity).toBe(1);
+  it('fades the goal plate out once the player stands in the ring', () => {
+    const size = { heightM: 160, ringM: 2 };
+    expect(plateStrength(800, 40, size)).toBe(1);
+    expect(plateStrength(800, 5, size)).toBe(1);
+    expect(plateStrength(800, 2, size)).toBe(0);
+    expect(plateStrength(800, 0.5, size)).toBe(0);
+    const mid = plateStrength(800, 3.5, size);
+    expect(mid).toBeGreaterThan(0);
+    expect(mid).toBeLessThan(1);
   });
 });
 
@@ -493,6 +481,100 @@ function run(
   for (let t = 0; t < seconds; t += 0.1) story.update(0.1, player, cinematic);
 }
 
+describe('interactive exchanges', () => {
+  const at = { x: 174, z: 728, speed: 0, riding: false };
+
+  function visit(id: string, memory = createW1Flags(null)) {
+    const world = fakeWorld();
+    const prompts: string[] = [];
+    world.ports.memory = memory;
+    let time = 0;
+    world.ports.setTime = (hours) => { time = hours; };
+    world.ports.ui.ask = (_, text) => prompts.push(text);
+    world.stored.value = id;
+    const story = createStoryDirector(world.ports);
+    run(story, 1, id === 'go-to-cowork' ? { ...at, x: 600 } : at);
+    expect(story.complete(id)).toBe(true);
+    return { ...world, prompts, story, memory, hour: () => time };
+  }
+
+  it.each([0, 1] as const)('remembers Monday reply %i when the phone rings on Friday', (index) => {
+    const first = visit('hear-kickoff');
+    first.story.update(60, at, false);
+    expect(first.prompts).toHaveLength(1);
+    expect(first.said).toEqual([]);
+    expect(first.story.nextLine()).toBe(false);
+    expect(first.story.reply(index)).toBe(true);
+    expect(first.story.reply(index)).toBe(false);
+    expect(first.said[0]).toMatch(index ? /^LGTM/ : /^SCARF/);
+    expect(first.story.nextLine()).toBe(true);
+    expect(first.said[1]).toMatch(/^PABLO/);
+    run(first.story, 20, at);
+    expect(first.story.objective()?.id).toBe('to-lido');
+    const last = visit('bbq-friday', first.memory);
+    last.story.update(60, at, false);
+    expect(last.prompts[0]).toMatch(index ? /entire office/ : /quick sync/);
+    expect(last.story.reply(index)).toBe(true);
+    run(last.story, 8, at);
+    expect(last.prompts[1]).toMatch(/One order/);
+    expect(last.story.reply(index)).toBe(true);
+    expect(last.said.at(-1)).toContain('Airport Wi-Fi');
+    run(last.story, 15, at);
+    expect(last.log.filter((line) => line === 'act friday-cut')).toHaveLength(1);
+    expect(last.story.objective()?.id).toBe('bedside-notes');
+  });
+
+  it.each([0, 1] as const)('carries bakery reply %i separately from the call', (index) => {
+    const first = visit('go-to-cowork');
+    first.story.update(2, at, false);
+    expect(first.prompts[0]).toContain('bolo');
+    expect(first.story.reply(index)).toBe(true);
+    expect(first.memory.has('bolo-retry')).toBe(index === 0);
+    run(first.story, 15, at);
+    expect(first.hour()).toBe(9);
+    const last = visit('bbq-friday', first.memory);
+    last.story.update(60, at, false);
+    expect(last.story.reply(0)).toBe(true);
+    run(last.story, 8, at);
+    expect(last.prompts[1]).toMatch(index ? /One order/ : /Both vouchers/);
+    expect(last.story.skipBeat()).toBe(true);
+    expect(last.story.reply(1)).toBe(false);
+    expect(last.log.filter(line => line === 'act friday-cut')).toHaveLength(1);
+  });
+
+  it('can skip a pending call without making a choice or leaking the reply', () => {
+    const { story, memory } = visit('hear-kickoff');
+    story.update(1, at, false);
+    expect(story.skipBeat()).toBe(true);
+    expect(story.reply(1)).toBe(false);
+    expect(memory.list()).toEqual([]);
+    expect(story.objective()?.id).toBe('to-lido');
+  });
+
+  it('cuts to the photographer and runs the flash once even when advancing and skipping', () => {
+    const { story, prompts, log } = visit('follow-smoke');
+    story.update(5.8, at, false);
+    expect(story.shot()).toBe('photographer');
+    expect(story.nextLine()).toBe(true);
+    expect(story.nextLine()).toBe(true);
+    expect(story.shot()).toBe('franchovy');
+    run(story, 30, at);
+    expect(prompts).toHaveLength(1);
+    expect(story.skipBeat()).toBe(true);
+    expect(log.filter((line) => line.startsWith('act '))).toEqual(['act slip', 'act frame-photo', 'act photo']);
+    expect(story.objective()?.id).toBe('pay-poncha');
+  });
+
+  it('lets the player ask for the independent review without changing the shipping puzzle', () => {
+    const { story, said } = visit('notices-0600');
+    run(story, 8, at);
+    expect(story.reply(0)).toBe(true);
+    expect(said.at(-1)).toContain('private tab');
+    run(story, 5, at);
+    expect(story.objective()?.id).toBe('harbour-crate');
+  });
+});
+
 describe('story director', () => {
   it('places the flatmates in front of the door at once', () => {
     const world = fakeWorld();
@@ -567,26 +649,29 @@ describe('story director', () => {
     expect(world.said.some((line) => line.startsWith('GIGI'))).toBe(false);
     expect(world.log).toContain('compact false');
 
-    // Dinner at the table outside the door; the flatmates are there already.
+    // Dinner is inside. The old street table cannot trigger it.
     expect(story.state().objective).toBe('dinner');
     expect(world.beacon).toBe('Dinner');
     const door = world.ports.door.spot;
     if (!door) throw new Error('no door');
-    const table = doorOffset(door, STORY.tableFrontM, STORY.tableSideM);
-    for (const id of ['brainorb', 'franchovy']) {
-      const at = world.where.get(id);
-      expect(Math.hypot((at?.x ?? 0) - table.x, (at?.z ?? 0) - table.z), id)
-        .toBeCloseTo(STORY.tableSeatM);
-    }
+    const entry = doorOffset(door, 1.55);
+    for (const id of ['brainorb', 'franchovy']) expect(world.hidden.get(id), id).toBe(true);
     expect(story.objective()?.distanceM).toBeGreaterThan(5);
-    run(story, 0.2, { ...table, speed: 0, riding: false });
+    const street = { ...doorOffset(door, 3.2, 2.6), speed: 0, riding: false };
+    run(story, 0.2, street);
+    expect(story.state().objective).toBe('dinner');
+    run(story, 0.2, { ...entry, speed: 0, riding: false });
     expect(story.state().beat).toBe('dinner');
-    run(story, 15, { ...table, speed: 0, riding: false });
+    expect(world.log).toContain('act housewarming');
+    run(story, 15, { ...entry, speed: 0, riding: false });
+    expect(world.log.filter(line => line === 'act housewarming')).toHaveLength(1);
     expect(world.said.some((line) => line.includes('Cruise ship Tuesday'))).toBe(true);
-    expect(world.said.some((line) => line.includes('Walk tomorrow. Lido'))).toBe(true);
+    expect(world.said.some((line) => line.includes('Kick-off tomorrow at nine'))).toBe(true);
 
     // The bed: E only works at the door, and walking up does not end the day by itself.
     expect(story.state().objective).toBe('sleep');
+    expect(story.usePrompt()).toBe('E: go to bed');
+    run(story, 0.2, street);
     expect(story.usePrompt()).toBeNull();
     expect(story.use()).toBe(false);
     const bed = doorOffset(door, 1.2);
@@ -599,18 +684,13 @@ describe('story director', () => {
     run(story, 0.2, { ...bed, speed: 0, riding: false });
     expect(world.log).toContain('act sleep');
     // During the sleep beat the chip shows Monday's goal with the same words as on Monday.
-    expect(story.upcoming()?.text).toBe('Meet at the Lido · P: taxi');
+    expect(story.upcoming()?.text).toBe('Go to the cowork · kick-off at nine');
     run(story, 8, { ...bed, speed: 0, riding: false });
     expect(world.log).toContain('act wake');
 
-    // Monday: the Lido first (the Walk comes later), then the cowork.
-    expect(story.state().objective).toBe('walk-lido');
-    expect(story.day()).toBe('monday');
-    expect(world.beacon).toBe('Lido');
-    run(story, 0.2, { x: 300, z: 700, speed: 0, riding: false });
-    expect(story.state().beat).toBe('lido-early');
-    run(story, 5.2, { x: 300, z: 700, speed: 0, riding: false });
+    // Monday: the cowork, a short walk from the flat.
     expect(story.state().objective).toBe('go-to-cowork');
+    expect(story.day()).toBe('monday');
     expect(story.scripted()).toBe(false);
     expect(world.beacon).toBe('Cowork');
     expect(world.suppressed).toEqual([2]);
@@ -620,11 +700,50 @@ describe('story director', () => {
     run(story, 0.2, { x: 120, z: 800, speed: 4, riding: false });
     expect(world.log).not.toContain('home gigi');
 
-    // At the cowork Pablo takes over and points at the table.
+    // At the cowork Jin points at the annex; Gigi's kick-off talk ends the next step.
     run(story, 0.2, { x: 174, z: 736, speed: 3, riding: false });
+    expect(story.state().beat).toBe('annex');
+    run(story, 5.4, { x: 174, z: 736, speed: 0, riding: false });
+    expect(world.said.some((line) => line.startsWith('JIN: '))).toBe(true);
+    expect(story.state().objective).toBe('hear-kickoff');
+    expect(world.beacon).toBe('Kick-off');
+    expect(story.complete('hear-kickoff')).toBe(true);
     expect(story.state().beat).toBe('pablo');
-    run(story, 11, { x: 174, z: 736, speed: 0, riding: false });
+    run(story, 5.2, { x: 174, z: 736, speed: 0, riding: false });
     expect(world.said.some((line) => line.startsWith('PABLO: '))).toBe(true);
+    const invitation = BEATS.find((beat) => beat.id === 'pablo')!;
+    // Every line of the beat points where the chip points next: Gigi, no grill, no taxi home.
+    const said = invitation.steps.flatMap((step) => (step.text ? [step.text] : []));
+    expect(said.some((text) => text.includes('Gigi'))).toBe(true);
+    for (const text of said) expect(text).not.toMatch(/grill|taxi|home|food/i);
+    run(story, invitation.endS + 0.2, { x: 174, z: 736, speed: 0, riding: false });
+    // The first ride already unlocked the taxi ("Sats only"): no second toast here.
+    expect(world.log).not.toContain('toast Unlocked: taxi');
+    expect(story.state().objective).toBe('to-lido');
+    expect(world.beacon).toBe('Gigi');
+    expect(story.objective()).toMatchObject({ x: 174, z: 728 });
+
+    // E at Gigi: the white rabbit and LGTM hand the Walk over (no Gigi line), then the cut to
+    // the Lido (src/week1 plays it).
+    run(story, 0.2, { x: 174, z: 730, speed: 0, riding: false });
+    expect(story.usePrompt()).toBe('E · Walk with Gigi');
+    expect(story.use()).toBe(true);
+    expect(story.state().beat).toBe('lido');
+    run(story, 9, { x: 174, z: 730, speed: 0, riding: false });
+    expect(world.log).toContain('act lido-cut');
+    expect(world.said.some((line) => line.startsWith('GIGI: '))).toBe(false);
+    expect(world.said.some((line) => line.includes('white rabbit'))).toBe(true);
+    expect(story.state().objective).toBe('rent-kick');
+
+    // The rest of the week runs on its parts (tests/quests-director.test.ts). Friday: the
+    // lock-in, the show, the barbecue, the messages and the end card, then free time.
+    expect(story.jump('lock-in')).toBe(true);
+    expect(story.day()).toBe('friday');
+    let hour = 8.5;
+    world.ports.setTime = (hours) => { hour = hours; };
+    expect(story.complete('lock-in')).toBe(true);
+    expect(hour).toBe(13);
+    run(story, 0.2, { x: 174, z: 736, speed: 0, riding: false });
     expect(story.state().objective).toBe('play-match');
     expect(story.objective()?.text).toBe('Beat Pablo once');
     expect(world.beacon).toBe('Table tennis');
@@ -632,34 +751,28 @@ describe('story director', () => {
     expect(story.objective()?.distanceM).toBeCloseTo(Math.hypot(4, 8));
     expect(world.stored.value).toBe('play-match');
 
-    // A won match ends it; Pablo hands over the taxi and points at Mapsky.
+    // The result points back to the stage.
     expect(story.complete('go-to-cowork')).toBe(false);
     expect(story.complete('play-match')).toBe(true);
     expect(story.state().beat).toBe('won');
     const won = BEATS.find((beat) => beat.id === 'won')!;
-    // Every line of the beat points where the chip points next: Mapsky, no grill, no taxi home.
-    const said = won.steps.flatMap((step) => (step.text ? [step.text] : []));
-    expect(said.some((text) => text.includes('Mapsky'))).toBe(true);
-    for (const text of said) expect(text).not.toMatch(/grill|taxi|home|food/i);
+    expect(won.steps.some((step) => step.text?.includes('stage'))).toBe(true);
     run(story, won.endS + 0.2, { x: 174, z: 736, speed: 0, riding: false });
-    // The first ride already unlocked the taxi ("Sats only"): no second toast here.
-    expect(world.log).not.toContain('toast Unlocked: taxi');
-    expect(story.state().objective).toBe('hear-pitch');
-    expect(world.beacon).toBe('Mapsky');
-    expect(story.objective()?.x).toBe(161.5);
-
-    // The pitch, then the lock-in at the annex wall, then free time: the chip is never empty.
-    expect(story.complete('hear-pitch')).toBe(true);
-    expect(story.state().objective).toBe('lock-in');
-    expect(story.objective()).toMatchObject({ x: 148.6, z: 736 });
-    run(story, 0.2, { x: 150, z: 736, speed: 0, riding: false });
-    expect(world.beacon).toBe('Lock-in');
-    expect(story.complete('lock-in')).toBe(true);
+    expect(story.state().objective).toBe('demo-w1');
+    expect(hour).toBe(14);
+    expect(story.complete('demo-w1')).toBe(true);
+    expect(story.complete('bbq-friday')).toBe(true);
+    expect(story.state().beat).toBe('friday-bbq');
+    run(story, 14, { x: 174, z: 736, speed: 0, riding: false });
+    expect(world.log).toContain('act friday-cut');
+    expect(story.complete('bedside-notes')).toBe(true);
+    run(story, 5, { x: 174, z: 736, speed: 0, riding: false });
+    expect(story.state().objective).toBe('week-end');
+    expect(world.beacon).toBe('Week one');
+    expect(story.complete('week-end')).toBe(true);
     expect(story.state().objective).toBe('free-time');
-    // Free time has no target: the lock-in's ring and label go (repair round 1).
+    // Free time has no target: the last ring and label go (repair round 1).
     expect(world.beacon).toBeNull();
-    expect(story.day()).toBe('monday');
-    story.setDay('friday');
     expect(story.day()).toBe('friday');
     expect(story.objective()?.text).toMatch(/^Free time/);
     expect(Number.isNaN(story.objective()?.distanceM)).toBe(true);
@@ -668,17 +781,35 @@ describe('story director', () => {
     expect(world.stored.value).toBe('free-time');
   });
 
+  it('keeps the poncha on the chip until the evening cut names the taxi', () => {
+    const world = fakeWorld();
+    world.stored.value = 'pay-poncha';
+    const story = createStoryDirector(world.ports);
+    run(story, 1, { x: 0, z: 0, speed: 0, riding: false });
+    expect(story.state().objective).toBe('pay-poncha');
+    expect(story.complete('pay-poncha')).toBe(true);
+    expect(story.state().beat).toBe('poncha');
+    expect(story.upcoming()?.id).toBe('pay-poncha');
+    run(story, 5, { x: 0, z: 0, speed: 0, riding: false });
+    expect(story.upcoming()?.id).toBe('pay-poncha');
+    run(story, 0.6, { x: 0, z: 0, speed: 0, riding: false });
+    expect(story.upcoming()?.text).toBe('Home · P: taxi');
+  });
+
   it('starts by itself without the intro: Pablo greets, stored progress resumes', () => {
     const fresh = fakeWorld();
     const story = createStoryDirector(fresh.ports);
     run(story, 2, { x: 174, z: 733, speed: 0, riding: false }, true);
     expect(story.state().phase).toBe('idle');
     run(story, 1, { x: 174, z: 733, speed: 0, riding: false });
-    expect(story.state().beat).toBe('pablo');
+    expect(story.state().beat).toBe('annex');
     expect(fresh.said.some((line) => line.startsWith('GIGI'))).toBe(false);
-    expect(fresh.hidden.get('brainorb')).toBeUndefined();
+    // Monday starts outside. The flatmates are still indoors.
+    expect(fresh.hidden.get('brainorb')).toBe(true);
+    expect(fresh.placed).toHaveLength(1);
 
-    for (const id of ['play-match', 'hear-pitch', 'lock-in', 'free-time']) {
+    for (const id of ['hear-kickoff', 'play-match', 'to-lido', 'market-coffee', 'lock-in',
+      'free-time']) {
       const back = fakeWorld();
       back.stored.value = id;
       const resumed = createStoryDirector(back.ports);
@@ -712,48 +843,91 @@ describe('story director', () => {
       expect(resumed.state().objective, id).toBe(id);
       expect(resumed.day(), id).toBe('sunday');
       expect(evening.placed, id).toHaveLength(1);
+      expect(evening.hidden.get('brainorb')).toBe(true);
+      expect(evening.hidden.get('franchovy')).toBe(true);
     }
-    // Monday resumes where it was, without a jump to the flat.
+    // Monday's way to the cowork starts at the wake, in front of the flat's door: the game's
+    // spawn lies inside the cowork's reach and would end the step at once.
     const monday = fakeWorld();
-    monday.stored.value = 'walk-lido';
-    const lido = createStoryDirector(monday.ports);
-    run(lido, 1, { x: 0, z: 0, speed: 0, riding: false });
-    expect(lido.state().objective).toBe('walk-lido');
-    expect(monday.placed).toHaveLength(0);
+    monday.stored.value = 'go-to-cowork';
+    const cowork = createStoryDirector(monday.ports);
+    run(cowork, 1, { x: 0, z: 0, speed: 0, riding: false });
+    expect(cowork.state().objective).toBe('go-to-cowork');
+    expect(cowork.day()).toBe('monday');
+    expect(monday.placed).toHaveLength(1);
+    expect(monday.placed[0].z).toBeCloseTo(885 - STORY.resumeFrontM);
+    // A morning of the heist starts at the flat door; the Walk where it starts, by Gigi.
+    for (const [id, day] of [['market-coffee', 'tuesday'], ['to-lido', 'monday']] as const) {
+      const morning = fakeWorld();
+      morning.stored.value = id;
+      const resumed = createStoryDirector(morning.ports);
+      run(resumed, 1, { x: 0, z: 0, speed: 0, riding: false });
+      expect(resumed.day(), id).toBe(day);
+      expect(morning.placed, id).toHaveLength(1);
+    }
   });
 
-  it('names the taxi on the Monday chip, and draws no walking route while the Lido is far', () => {
+  it('lets the incoming scene show both flatmates when resuming at the talk', () => {
     const world = fakeWorld();
-    world.stored.value = 'walk-lido';
+    world.stored.value = 'hear-kickoff';
     const story = createStoryDirector(world.ports);
-    const def = OBJECTIVES.find((item) => item.id === 'walk-lido');
+    story.onStart((step) => {
+      if (step !== 'hear-kickoff') return;
+      world.ports.npcs.setHidden('brainorb', false);
+      world.ports.npcs.setHidden('franchovy', false);
+    });
+    run(story, 1, { x: 0, z: 0, speed: 0, riding: false });
+    expect(world.hidden.get('brainorb')).toBe(false);
+    expect(world.hidden.get('franchovy')).toBe(false);
+  });
+
+  it('looks at a resumed step from where it placed the player, not from the spawn', () => {
+    // The game's spawn lies inside the cowork's reach; the resume moves the player to the flat
+    // door. The frame of the resume still carries the spawn and must not end the step.
+    for (const stored of ['go-to-cowork', null]) {
+      const world = fakeWorld();
+      world.stored.value = stored;
+      const story = createStoryDirector(world.ports);
+      let at = { x: 174, z: 733, speed: 0, riding: false };
+      for (let t = 0; t < 2; t += 0.1) {
+        story.update(0.1, at, false);
+        const placed = world.placed.at(-1);
+        if (placed) at = { ...at, x: placed.x, z: placed.z };
+      }
+      expect(world.placed, String(stored)).toHaveLength(1);
+      expect(story.state(), String(stored)).toMatchObject({
+        phase: 'active',
+        objective: 'go-to-cowork',
+      });
+    }
+  });
+
+  it('names the taxi on the chip of a far goal, and draws no walking route while it is far', () => {
+    const world = fakeWorld();
+    world.stored.value = 'taxi-home';
+    const story = createStoryDirector(world.ports);
+    const def = OBJECTIVES.find((item) => item.id === 'taxi-home');
     const beyondM = def?.taxi?.beyondM ?? 0;
     expect(beyondM).toBeGreaterThan(def?.reachM ?? Infinity);
-    // At the flat, on foot: the chip names the taxi and its call key, no way on foot.
-    const chip = 'Meet at the Lido · P: taxi';
-    run(story, 1, { x: 0, z: 890, speed: 0, riding: false });
-    expect(story.objective()).toMatchObject({ id: 'walk-lido', text: chip, byTaxi: true, x: 300,
-      z: 700 });
+    // Far off on foot: the chip names the taxi and its call key, no way on foot.
+    const chip = 'Home · P: taxi';
+    run(story, 1, { x: 300, z: 1300, speed: 0, riding: false });
+    expect(story.objective()).toMatchObject({ id: 'taxi-home', text: chip, byTaxi: true, x: 0,
+      z: 890 });
     expect(story.objective()?.text).toContain(`${TAXI.callLabel}: taxi`);
     // On the scooter the route is the step again; the words stay the same.
-    run(story, 0.1, { x: 0, z: 890, speed: 5, riding: true });
+    run(story, 0.1, { x: 300, z: 1300, speed: 5, riding: true });
     expect(story.objective()?.text).toBe(chip);
     expect(story.objective()?.byTaxi).toBeUndefined();
-    // After the ride (a short walk left) the route is back, then the Lido takes over.
-    run(story, 0.1, { x: 300, z: 700 + beyondM - 20, speed: 0, riding: false });
-    expect(story.objective()).toMatchObject({ id: 'walk-lido', text: chip });
+    // After the ride (a short walk left) the route is back, then home takes over.
+    run(story, 0.1, { x: 0, z: 890 + beyondM - 20, speed: 0, riding: false });
+    expect(story.objective()).toMatchObject({ id: 'taxi-home', text: chip });
     expect(story.objective()?.byTaxi).toBeUndefined();
-    run(story, 0.2, { x: 300, z: 705, speed: 0, riding: false });
-    expect(story.state().beat).toBe('lido-early');
-    // The second Monday leg is a ride too: far off on foot the chip names the taxi, no route.
-    run(story, 5.2, { x: 300, z: 705, speed: 0, riding: false });
-    expect(story.state().objective).toBe('go-to-cowork');
-    run(story, 0.1, { x: 300, z: 1300, speed: 0, riding: false });
-    expect(story.objective()).toMatchObject({ id: 'go-to-cowork', byTaxi: true });
-    expect(story.objective()?.text).toContain(`${TAXI.callLabel}: taxi`);
-    // Only the two Monday legs send the player to the taxi that way.
+    run(story, 0.2, { x: 0, z: 895, speed: 0, riding: false });
+    expect(story.state().beat).toBe('home');
+    // Only the far stops of the week send the player to the taxi; the cowork is a walk.
     expect(OBJECTIVES.filter((item) => item.taxi !== undefined).map((item) => item.id))
-      .toEqual(['walk-lido', 'go-to-cowork']);
+      .toEqual(['taxi-home', 'market-coffee', 'harbour-crate', 'bank-ticket']);
   });
 
   it('skips the rest of a beat with its actions, without its lines', () => {
@@ -785,7 +959,7 @@ describe('story director', () => {
     run(bed, 0.2, { x: 1, z: 884, speed: 0, riding: false });
     expect(bed.skipBeat()).toBe(true);
     expect(night.log).toContain('act wake');
-    expect(bed.state().objective).toBe('walk-lido');
+    expect(bed.state().objective).toBe('go-to-cowork');
   });
 
   it('keeps the player on track: one line past the leash, back on track when lost', () => {
@@ -847,12 +1021,12 @@ describe('story director', () => {
     // A jump to an objective with a target shows that one's beacon on the next frame.
     const next = fakeWorld();
     next.stored.value = 'go-to-cowork';
-    const pitch = createStoryDirector(next.ports);
-    run(pitch, 1, { x: 0, z: 890, speed: 0, riding: false });
-    expect(pitch.jump('hear-pitch')).toBe(true);
+    const kickoff = createStoryDirector(next.ports);
+    run(kickoff, 1, { x: 0, z: 890, speed: 0, riding: false });
+    expect(kickoff.jump('hear-kickoff')).toBe(true);
     expect(next.beacon).toBeNull();
-    run(pitch, 0.1, { x: 0, z: 890, speed: 0, riding: false });
-    expect(next.beacon).toBe('Mapsky');
+    run(kickoff, 0.1, { x: 0, z: 890, speed: 0, riding: false });
+    expect(next.beacon).toBe('Kick-off');
   });
 
   it('jumps off the Sunday ride into the state the skipped steps would have left', () => {
@@ -865,17 +1039,14 @@ describe('story director', () => {
     expect(story.day()).toBe('sunday');
     world.log.length = 0;
     expect(story.jump('free-time')).toBe(true);
-    // The flatmates are home at the table, Gigi is off the trailer, and it is Monday.
-    expect(world.hidden.get('brainorb')).toBe(false);
-    expect(world.hidden.get('franchovy')).toBe(false);
-    expect(world.log).toEqual(['move brainorb', 'move franchovy', 'home gigi']);
-    const table = doorOffset(world.ports.door.spot!, STORY.tableFrontM, STORY.tableSideM);
-    const orb = world.where.get('brainorb') ?? { x: 0, z: 0 };
-    expect(Math.hypot(orb.x - table.x, orb.z - table.z)).toBeCloseTo(STORY.tableSeatM);
+    // The flatmates stay inside, Gigi is off the trailer, and it is Friday night.
+    expect(world.hidden.get('brainorb')).toBe(true);
+    expect(world.hidden.get('franchovy')).toBe(true);
+    expect(world.log).toEqual(['home gigi']);
     expect(world.seated).toBe(false);
     expect(world.hidden.get('gigi')).toBe(false);
     expect(story.state().gigiInTrailer).toBe(false);
-    expect(story.day()).toBe('monday');
+    expect(story.day()).toBe('friday');
 
     // A jump to the fob keeps Sunday and leaves the flatmates at the door.
     const next = fakeWorld();
@@ -891,27 +1062,27 @@ describe('story director', () => {
 
   it('refuses a jump to an unknown id, while idle, in a beat and backwards', () => {
     const world = fakeWorld();
-    world.stored.value = 'hear-pitch';
+    world.stored.value = 'to-lido';
     const story = createStoryDirector(world.ports);
     // Before the start nothing jumps, and a refused jump leaves the auto-resume alone.
     expect(story.jump('nowhere')).toBe(false);
     expect(story.jump('lock-in')).toBe(false);
     expect(story.state().phase).toBe('idle');
     run(story, 1, { x: 174, z: 733, speed: 0, riding: false });
-    expect(story.state().objective).toBe('hear-pitch');
+    expect(story.state().objective).toBe('to-lido');
     expect(story.jump('nowhere')).toBe(false);
-    expect(story.jump('hear-pitch')).toBe(false);
-    expect(story.jump('play-match')).toBe(false);
-    expect(story.state().objective).toBe('hear-pitch');
-    expect(world.stored.value).toBe('hear-pitch');
+    expect(story.jump('to-lido')).toBe(false);
+    expect(story.jump('hear-kickoff')).toBe(false);
+    expect(story.state().objective).toBe('to-lido');
+    expect(world.stored.value).toBe('to-lido');
 
     const beat = fakeWorld();
     beat.stored.value = 'go-to-cowork';
     const greeting = createStoryDirector(beat.ports);
     run(greeting, 1, { x: 174, z: 733, speed: 0, riding: false });
-    expect(greeting.state().beat).toBe('pablo');
+    expect(greeting.state().beat).toBe('annex');
     expect(greeting.jump('free-time')).toBe(false);
-    expect(greeting.state().beat).toBe('pablo');
+    expect(greeting.state().beat).toBe('annex');
   });
 
   it('still reaches and plays beats while muted, without the leash', () => {
@@ -943,10 +1114,10 @@ describe('story director', () => {
     expect(story.lost()).toBeNull();
     // Muted is not cinematic: the goal is still reached and its beat plays to the end.
     muted(0.2, 174, 733, 0);
-    expect(story.state().beat).toBe('pablo');
+    expect(story.state().beat).toBe('annex');
     muted(40, 174, 733, 0);
-    expect(story.state().objective).toBe('play-match');
-    expect(world.said.some((line) => line.startsWith('PABLO'))).toBe(true);
+    expect(story.state().objective).toBe('hear-kickoff');
+    expect(world.said.some((line) => line.startsWith('JIN'))).toBe(true);
   });
 });
 

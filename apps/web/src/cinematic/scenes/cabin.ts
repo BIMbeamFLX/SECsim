@@ -267,7 +267,8 @@ export function createCabinSet(): CabinSet {
   };
   const panelCameras = new Map<string, PerspectiveCamera>();
   let clock = 0;
-  const hemi = new HemisphereLight(0xeef2f8, 0xb3aa9a, 0.9);
+  // Cool sky above the seats, a warmer diffuse bounce under the bins.
+  const hemi = new HemisphereLight(0xe4efff, 0xe2c9ac, 0.9);
   const sun = new DirectionalLight(0xffffff, 1.5);
   const m = new Matrix4();
   const cold = new Color(0xc8d4e2);
@@ -527,7 +528,8 @@ export function createCabinSet(): CabinSet {
       const mood = moodAt(shot);
       sun.intensity = mood.sun;
       sun.color.copy(cold).lerp(warm, mood.warm);
-      hemi.intensity = mood.ambient;
+      // A gentle lift in the unlit half of faces and the gate shot. No extra light pass.
+      hemi.intensity = mood.ambient * (shot === 11 ? 1.26 : 1.12);
       scene.environmentIntensity = 0.35 * mood.ambient;
       parts.strips.color.setRGB(1, 0.95, 0.86).multiplyScalar(shot === 11 ? 0.7 : 1.1);
       applyView(shot, t);

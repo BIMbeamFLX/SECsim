@@ -149,6 +149,7 @@ uniform float uTime;
 uniform vec3 uGridShape;
 varying vec3 vWorld;
 #ifdef SEC_OCEAN
+varying float vOpenHeight;
 ${DEPTH_GLSL}
 ${wavesGlsl()}
 #else
@@ -166,7 +167,10 @@ void main() {
     vec2 profile = secSeaProfile(world.xz);
     float depth = profile.x;
     float swell = ${SWELL_GLSL} * (1.0 - ${CALM_SWELL_CUT} * profile.y);
-    world.xyz += secWaveDisplace(world.xz, uTime, spacing) * swell;
+    vec3 wave = secWaveDisplace(world.xz, uTime, spacing);
+    // The incident crest still carries energy where shallow water damps the geometry.
+    vOpenHeight = wave.y;
+    world.xyz += wave * swell;
   #else
     vTint = color;
   #endif
@@ -226,6 +230,7 @@ ${NOISE_GLSL}
 ${PASSENGER_WAKE_GLSL}
 #endif
 #ifdef SEC_OCEAN
+varying float vOpenHeight;
 ${DEPTH_GLSL}
 ${wavesGlsl()}
 #else
@@ -252,8 +257,9 @@ vec3 secSky(vec3 dir) {
 
 #ifdef SEC_OCEAN
 float secShoreBubbles(vec2 p, vec2 drift, float ripple) {
-  float cells = secNoise2(p * 1.3 + drift * 9.0) * 0.55 + secNoise2(p * 4.1 - drift * 14.0) * 0.45;
-  return smoothstep(0.38, 0.73, cells + 0.12 * ripple);
+  // The fine breakup already lives in the mip-filtered ripple normal.
+  float cells = secNoise2(p * 1.6 + drift * 9.0);
+  return smoothstep(0.33, 0.76, cells + 0.22 * ripple);
 }
 #endif
 
@@ -300,13 +306,18 @@ void main() {
     sky = secWaterfront(sky, V, R, shelter, waterfrontOcclusion);
   #endif
 
-  float through = 1.0 - exp(-max(depth, 0.0) * mix(0.46, 0.69, shelter));
-  vec3 shallow = mix(uShallow, uHarbour, shelter);
-  vec3 body = mix(shallow, uDeep, through) * uLight;
-  float facing = max(N.x * uSunDir.x + N.z * uSunDir.z, 0.0);
-  body += shallow * uLight * 0.25 * (1.0 - through * 0.7) * facing;
-  #ifndef SEC_OCEAN
-    body = vTint * uLight * (0.9 + 0.2 * secNoise2(vWorld.xz * 1.7 + drift * 6.0));
+  #ifdef SEC_OCEAN
+    // A clear turquoise shelf falls off into cobalt. Inside the mole the basin
+    // stays greener and the long swell loses its backlit edge.
+    float through = 1.0 - exp(-max(depth, 0.0) * mix(0.235, 0.37, shelter));
+    vec3 shallow = mix(uShallow, uHarbour, shelter);
+    vec3 body = mix(shallow, uDeep, through) * uLight;
+    float crest = smoothstep(-0.12, 0.35, vOpenHeight);
+    float backlit = max(0.0, -dot(V.xz, uSunDir.xz));
+    float scatter = crest * (1.0 - shelter) * (0.11 + 0.38 * backlit);
+    body += shallow * uDaylight * scatter * (1.0 - through * 0.64);
+  #else
+    vec3 body = vTint * uLight * (0.9 + 0.2 * secNoise2(vWorld.xz * 1.7 + drift * 6.0));
     fresnel *= mix(0.4, 1.0, smoothstep(0.15, 0.4, max(vTint.g, vTint.b)));
   #endif
 
@@ -318,10 +329,10 @@ void main() {
   float shine = mix(420.0, 70.0, far);
   float sunHit = max(dot(R, uSunDir), 0.0);
   float glitter = pow(sunHit, shine) * (shine + 2.0) * 0.02 + pow(sunHit, 14.0) * 0.05;
-  colour += uSunColor * glitter * smoothstep(-0.02, 0.06, uSunDir.y);
+  colour += uSunColor * glitter * smoothstep(-0.02, 0.06, uSunDir.y) * (1.0 - waterfrontOcclusion);
   float moonHit = max(dot(R, uMoonDir), 0.0);
   colour += vec3(0.55, 0.62, 0.75) * (pow(moonHit, 160.0) * 1.6 + pow(moonHit, 20.0) * 0.03)
-    * uMoonlight;
+    * uMoonlight * (1.0 - waterfrontOcclusion);
 
   float alpha = 1.0;
   #ifdef SEC_OCEAN
@@ -329,18 +340,27 @@ void main() {
     alpha = 1.0 - (1.0 - fresnel) * see * 0.75;
     vec2 shoreDx = dFdx(vWorld.xz);
     vec2 shoreDy = dFdy(vWorld.xz);
+    // Incoming swell breaks in the last few metres of exposed water. Use
+    // the same displacements and filtered normals as the moving surface.
+    if (depth > 0.0 && depth < 2.4 && shelter < 1.0 && dist < 280.0) {
+      float surf = smoothstep(0.0, 0.38, depth) * (1.0 - smoothstep(0.55, 2.4, depth));
+      float broken = 0.42 * r2.y + 0.29 * r1.x + 0.16 * r3.x;
+      float cap = smoothstep(0.59, 1.04, crest + broken);
+      float spray = cap * surf * (1.0 - shelter) * (1.0 - smoothstep(150.0, 280.0, dist));
+      colour = mix(colour, vec3(0.46, 0.69, 0.72) * uLight, spray * 0.59);
+    }
     // The wash reaches at most 0.72 m; the outer lip ends at 0.56 * reach + 0.16.
     if (depth > -0.12 && depth < 0.73 && dist < 2500.0) {
-      float lapping = 0.5 + 0.5 * sin(uTime * 0.8 + secNoise2(vWorld.xz * 0.07) * 6.2832);
+      float lapping = clamp(0.16 + 0.84 * crest + 0.18 * r3.y, 0.0, 1.0);
       float reach = 0.16 + 0.56 * lapping;
       float band = 1.0 - smoothstep(0.0, reach, depth);
       // Four stratified positions cover a long, narrow pixel when looking across the water.
       vec2 u = 0.375 * shoreDx + 0.125 * shoreDy;
       vec2 v = 0.125 * shoreDx - 0.375 * shoreDy;
-      float bubbles = 0.25 * (secShoreBubbles(vWorld.xz + u, drift, r3.x)
-        + secShoreBubbles(vWorld.xz - u, drift, r3.x)
-        + secShoreBubbles(vWorld.xz + v, drift, r3.x)
-        + secShoreBubbles(vWorld.xz - v, drift, r3.x));
+      float bubbles = 0.25 * (secShoreBubbles(vWorld.xz + u, drift, r1.x)
+        + secShoreBubbles(vWorld.xz - u, drift, r1.x)
+        + secShoreBubbles(vWorld.xz + v, drift, r1.x)
+        + secShoreBubbles(vWorld.xz - v, drift, r1.x));
       float lip = 1.0 - smoothstep(0.02, 0.16, abs(depth - reach * 0.56));
       float foam = max(lip * bubbles, band * bubbles * (0.28 + 0.48 * lapping));
       foam *= smoothstep(-0.12, 0.02, depth);
@@ -367,10 +387,10 @@ void main() {
 
 const ZENITH_DAY = new Color(0.07, 0.2, 0.52);
 const ZENITH_NIGHT = new Color(0.006, 0.01, 0.026);
-const SHALLOW = new Color(0.033, 0.205, 0.222);
+const SHALLOW = new Color(0.021, 0.276, 0.293);
 /** Shallow colour inside a marina: darker and greener than the open bay. */
-const HARBOUR = new Color(0.026, 0.115, 0.12);
-const DEEP = new Color(0.004, 0.036, 0.11);
+const HARBOUR = new Color(0.017, 0.164, 0.162);
+const DEEP = new Color(0.003, 0.032, 0.105);
 
 /** Create the water material for the ocean or for still water on land. */
 export function createWaterMaterial(options: WaterMaterialOptions): WaterMaterial {

@@ -17,10 +17,10 @@ import type { WorldContext } from '../../context';
 import type { Vec2, WorldLocation } from '../../format';
 import { MeshBuilder } from '../landmarks/geometry';
 import { drape } from '../landmarks/furniture';
+import { lidoBaths } from '../landmarks/lidoBaths';
 import type { LampPost, PropBox } from './posts';
 import { lidoLocal } from './lidoLocals';
 import { buildZarco, ZARCO_STEPS } from './zarco';
-import { terrainSurfaceSampler } from '../terrain/sampling';
 import { ART2D } from '../../../art2d';
 import { paintedTexture, plateCanvas } from '../../painted';
 import {
@@ -47,9 +47,7 @@ import {
 } from './cityArt';
 
 type CityContext = Pick<WorldContext, 'data' | 'heightAt' | 'time' | 'chapter'> &
-  Partial<Pick<WorldContext, 'focus' | 'grid' | 'settings'>>;
-/** Height of the drawn ground, which the low tier's coarser terrain can lift above heightAt. */
-type Surface = (x: number, z: number) => number;
+  Partial<Pick<WorldContext, 'focus'>>;
 
 /** Standing positions on the Funchal bake, in front of the scene furniture. */
 export const CITY_APPROACHES = {
@@ -505,6 +503,7 @@ function geometryOf(builder: MeshBuilder): BufferGeometry {
 /** Ground-hugging finishes use the very same height sampler as the player's feet. */
 function lidoSurfaces(ctx: CityContext, material: MeshStandardMaterial): Mesh {
   const b = new MeshBuilder();
+  lidoBaths(b, ctx.heightAt, ctx.data.features.areas);
   const terrace: Vec2[] = [
     [-1683, 2353],
     [-1668, 2349],
@@ -572,7 +571,6 @@ function makePlacement(
   p: Placement,
   shared: MeshStandardMaterial,
   week: number,
-  surfaceAt: Surface,
 ) {
   const asset = new Group();
   asset.name = p.id;
@@ -750,9 +748,9 @@ function makePlacement(
     asset.add(silhouettes);
   }
   if (p.asset === 'branch' && week === 6) {
-    // He stands free on the steep street: on the drawn ground, which the low tier lifts.
+    // He stands free on the steep street.
     const [x, z] = transformPoint(p, 0, 1.55);
-    const feet = surfaceAt(x, z) - y;
+    const feet = ctx.heightAt(x, z) - y;
     addStoryFigure(asset, 'sicher', 0, feet, 1.55);
     const card = new Mesh(geometryOf(cardboard()), shared);
     card.name = 'cardboard-job-sign';
@@ -794,12 +792,9 @@ export function createCityStory(ctx: CityContext) {
   const steps: LampPost[] = [];
   const shared = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   const dynamic = new Map<Placement, Group>();
-  const surfaceAt: Surface =
-    ctx.grid && ctx.settings
-      ? terrainSurfaceSampler(ctx.grid, ctx.settings.terrainStride)
-      : ctx.heightAt;
   const readWeek = () => Math.max(1, Math.min(6, ctx.chapter?.() ?? 1));
   let week = readWeek();
+  let lido: Mesh | undefined;
   let clerks: Mesh | undefined;
   let slip: Group | undefined;
   let pen: Mesh | undefined;
@@ -807,7 +802,7 @@ export function createCityStory(ctx: CityContext) {
   let approachAt: number | null = null;
   if (hasCityStory(ctx.data.locations)) {
     for (const p of CITY_PROPS) {
-      const g = makePlacement(ctx, p, shared, week, surfaceAt);
+      const g = makePlacement(ctx, p, shared, week);
       root.add(g);
       if (p.asset === 'zarco') {
         for (const step of ZARCO_STEPS)
@@ -818,7 +813,8 @@ export function createCityStory(ctx: CityContext) {
       const [x, z] = transformPoint(p, sx, sz);
       solids.push({ x, z, y: ctx.heightAt(p.x, p.z), rot: p.yaw, half: [w / 2, h, d / 2] });
     }
-    root.add(lidoSurfaces(ctx, shared));
+    lido = lidoSurfaces(ctx, shared);
+    root.add(lido);
     clerks = root.getObjectByName('moonlit-bank-clerks') as Mesh | undefined;
     slip = root.getObjectByName('atm-printed-slip') as Group | undefined;
     pen = root.getObjectByName('released-pen') as Mesh | undefined;
@@ -829,12 +825,16 @@ export function createCityStory(ctx: CityContext) {
     solids,
     steps,
     update() {
+      if (lido && ctx.focus) {
+        const dx = ctx.focus.x + 1697, dz = ctx.focus.z - 2340;
+        lido.visible = dx * dx + dz * dz < 310 * 310;
+      }
       const next = readWeek();
       if (next !== week) {
         week = next;
         for (const [p, old] of dynamic) {
           releasePlacement(old, shared);
-          const g = makePlacement(ctx, p, shared, week, surfaceAt);
+          const g = makePlacement(ctx, p, shared, week);
           root.add(g);
           dynamic.set(p, g);
         }

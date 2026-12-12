@@ -5,6 +5,7 @@
  * story shows it (arrival v3, A3) or the dev hook ?wallet=1 does; ?swap=kiosk|phone opens the
  * overlay on the first free frame.
  */
+import { gameStorage } from '../util/gameStorage';
 import {
   CLOSED_FLOW,
   hasSwapped,
@@ -84,11 +85,7 @@ export function walletParams(search: string): { strip: boolean; swap: SwapVia | 
 }
 
 function defaultStorage(): Storage | null {
-  try {
-    return typeof window === 'undefined' ? null : window.localStorage;
-  } catch {
-    return null;
-  }
+  return gameStorage();
 }
 
 /** Build the wallet from its save (or the last salary). */

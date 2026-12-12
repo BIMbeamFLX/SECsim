@@ -1,3 +1,4 @@
+import { openHome } from '../flat/home';
 import { inspectEncounter } from './encounters';
 import { INTERIORS, type Interior } from './rooms';
 import { createInteriorView } from './view';
@@ -20,12 +21,21 @@ export function openChapterInterior(week: number, host: HTMLElement, onExit: () 
   root.className = 'chapter-interior';
   host.replaceChildren(root);
   let view: ReturnType<typeof createInteriorView> | undefined;
-  function release() { view?.dispose(); view = undefined; }
+  let home: ReturnType<typeof openHome> | undefined;
+  function release() { home?.dispose(); home = undefined; view?.dispose(); view = undefined; }
   function dispose() { release(); root.remove(); }
   const exit = () => { dispose(); onExit(); };
 
   function enter(room: Interior) {
     release();
+    if (room.id === 'old-town-flat') {
+      try {
+        root.replaceChildren();
+        home = openHome(root, rooms.length > 1 ? list : exit, false,
+          (host, refresh) => inspectEncounter(host, room.id, 0, refresh));
+        return;
+      } catch { /* Keep the accessible station list on devices without WebGL. */ }
+    }
     const title = document.createElement('h3'), stage = document.createElement('div');
     title.textContent = room.name; title.tabIndex = -1;
     stage.className = 'interior-stage';

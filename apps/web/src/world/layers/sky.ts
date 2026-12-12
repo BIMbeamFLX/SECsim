@@ -40,6 +40,7 @@ import {
   BLUE_HOUR_ZENITH,
   blueHour,
   BOUNCE_ALBEDO,
+  cloudAfterglow,
   guideLight,
   hdriWeights,
   lampsOn,
@@ -175,6 +176,7 @@ export function createSkyLayer(date: Partial<SkyDate> = {}): Layer {
     } else sunLight.setRGB(1, 0.5, 0.25);
     const gain = SUN_IRRADIANCE * SKY_GAIN * twilightGain(sunElevation);
     const blue = blueHour(sunElevation);
+    dome.uniforms.afterglow.value = cloudAfterglow(sunElevation);
     for (const c of [0, 1, 2] as const) {
       nightZenith[c] = NIGHT_ZENITH[c] + BLUE_HOUR_ZENITH[c] * blue;
       nightHorizon[c] = NIGHT_HORIZON[c] + BLUE_HOUR_HORIZON[c] * blue;

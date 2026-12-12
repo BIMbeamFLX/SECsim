@@ -1,19 +1,22 @@
 /**
  * The coworking space (place 2, fictional): an old town house of four storeys with the SEC gate,
- * a double-height hall for talks and Demo Day, and a covered courtyard with tiles, plants,
+ * a double-height hall for talks and Demo Day, and a covered courtyard with calçada, plants,
  * string lights, long tables and the grill. The table tennis table comes from the props layer.
  */
 import type { Vec2 } from '../../format';
 import { facade, hipRoof, type Detail, type Palette } from './facade';
-import { drape, longTable, plant, stringLights, type GroundAt } from './furniture';
+import { longTable, plant, stringLights, type GroundAt } from './furniture';
 import { frameBox, frameOf, framePoint, hash01, type MeshBuilder, type V3 } from './geometry';
+import { paveCowork } from './coworkCalcada';
+import { gallery, passageTiles, portal } from './coworkPortal';
 import { SIGN_UV } from './signs';
 import { COWORK, rectRing, type Rect } from './sites';
 import { coffeeMachine, ledgerPress } from './coffeeWorkshop';
 
 const HOUSE: Palette = {
-  wall: 0xe9b9a0,
-  stone: 0x3d3b3a,
+  wall: 0xf8e8cc,
+  // The shared stone map is warm brown. Cool it towards volcanic grey.
+  stone: 0x809fda,
   shutter: 0x2f6b4a,
   door: 0x5a3a22,
   railing: 0x1f2422,
@@ -29,8 +32,6 @@ const HALL: Palette = {
   lit: [0xffd08a, 0x8ff0ff],
 };
 
-/** Tile colours of the courtyard: terracotta with a band of patterned cement tiles. */
-const TILES = [0xb9643f, 0xc7744a, 0xe8dcc4, 0x2f6f73] as const;
 const BULBS = [0xffd38a, 0xffb86b, 0xfff0c8] as const;
 
 /** Ground floor level of the house and the hall, from the ground at the courtyard side. */
@@ -103,6 +104,7 @@ function house(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
       ground: 'blank',
       pilasters: false,
     });
+    if (detail !== 'far') passageTiles(b, frame, groundAt);
     if (detail !== 'far' && x === gate1) {
       const y = floor + 1.25;
       b.decal('sign', [
@@ -118,8 +120,9 @@ function house(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
     rooftopSign(b, levels[levels.length - 1], detail);
     return;
   }
-  gate(b, south, gate0 - whole.x0, gate1 - whole.x0, floor, gateTop, true);
-  gate(b, north, whole.x1 - gate1, whole.x1 - gate0, floor, gateTop, false);
+  gallery(b, south, (gate0 + gate1) / 2 - whole.x0, levels);
+  gate(b, south, gate0 - whole.x0, gate1 - whole.x0, groundAt, gateTop, true);
+  gate(b, north, whole.x1 - gate1, whole.x1 - gate0, groundAt, gateTop, false);
   rooftopSign(b, levels[levels.length - 1], detail);
 }
 
@@ -129,19 +132,11 @@ function gate(
   f: ReturnType<typeof frameOf>,
   s0: number,
   s1: number,
-  floor: number,
+  groundAt: GroundAt,
   top: number,
   sign: boolean,
 ): void {
-  frameBox(b, f, 'stone', s0 - 0.45, s0, floor - 4, top, 0, 0.18, HOUSE.stone);
-  frameBox(b, f, 'stone', s1, s1 + 0.45, floor - 4, top, 0, 0.18, HOUSE.stone);
-  frameBox(b, f, 'stone', s0 - 0.6, s1 + 0.6, top, top + 0.45, 0, 0.22, HOUSE.stone);
-  // Keystone.
-  frameBox(b, f, 'stone', (s0 + s1) / 2 - 0.25, (s0 + s1) / 2 + 0.25, top - 0.15, top + 0.6, 0,
-    0.28, HOUSE.stone);
-  // Gate wings folded back against the passage walls.
-  frameBox(b, f, 'paint', s0 + 0.02, s0 + 0.1, floor, top - 0.1, -1.7, -0.1, HOUSE.shutter);
-  frameBox(b, f, 'paint', s1 - 0.1, s1 - 0.02, floor, top - 0.1, -1.7, -0.1, HOUSE.shutter);
+  portal(b, f, s0, s1, top, sign, groundAt);
   if (!sign) return;
   const y0 = top + 0.5;
   const y1 = y0 + 0.75;
@@ -150,12 +145,7 @@ function gate(
   frameBox(b, f, 'paint', s0 - 0.38, s1 + 0.38, y0 - 0.08, y1 + 0.08, 0.05, 0.28, 0x151515);
   b.decal('sign', [a, framePoint(f, s1 + 0.3, y0, 0.3), c, framePoint(f, s0 - 0.3, y1, 0.3)],
     SIGN_UV.secWide, 0xffffff);
-  // Two little lanterns beside the gate.
-  for (const s of [s0 - 0.75, s1 + 0.75]) {
-    const p = framePoint(f, s, top - 0.6, 0.35);
-    frameBox(b, f, 'paint', s - 0.03, s + 0.03, top - 0.55, top - 0.25, 0, 0.35, 0x1d1d1d);
-    b.blob('glow', p[0], p[1], p[2], 0.12, 0.18, 0.12, 0xffc56e);
-  }
+  frameBox(b, f, 'paint', s0 - 0.5, s1 + 0.5, y1 + 0.08, y1 + 0.23, 0, 0.4, 0x625f57);
 }
 
 /** Big SEC sign on the roof facing the bay, with two antennas: the old house went online. */
@@ -225,17 +215,9 @@ function hall(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
   ], SIGN_UV.talks, 0xffffff);
 }
 
-/** Courtyard: tiles, pergola, plants, tables, grill and string lights. */
+/** Courtyard: calçada, pergola, plants, tables, grill and string lights. */
 function courtyard(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
-  const ring = COWORK.courtyard;
-  if (detail !== 'far') {
-    const cell = detail === 'full' ? 1 : 2;
-    drape(b, 'paint', ring, cell, groundAt, (x, z) => {
-      const band = Math.abs(z - 735.5) < 1 || Math.abs(x - 160) < 1;
-      if (band) return TILES[(Math.floor(x) + Math.floor(z)) % 2 === 0 ? 2 : 3];
-      return TILES[(Math.floor(x / cell) + Math.floor(z / cell)) % 2];
-    });
-  }
+  if (detail !== 'far') paveCowork(b, groundAt, detail === 'full');
   pergola(b, groundAt, detail);
   if (detail === 'far') return;
   const { x0, x1, z0, z1 } = COWORK.pergola;
@@ -281,6 +263,17 @@ export function pergolaTop(groundAt: GroundAt): number {
   return high + 3.3;
 }
 
+// Keep the approach from the long tables to the drum grill clear and the
+// south-west post outside the stone hood of the second barbecue.
+export function pergolaPosts(): Vec2[] {
+  const { x0, x1, z0, z1 } = COWORK.pergola;
+  const east = [x0 + ((x1 - x0) * 2) / 3, x1 - 0.35];
+  return [
+    ...[x0 + 0.15, 151.5, ...east].map((x): Vec2 => [x, z0 + 0.15]),
+    ...[151.0, 155.5, ...east].map((x): Vec2 => [x, z1 - 0.35]),
+  ];
+}
+
 /** Timber pergola with slats and climbing plants. */
 function pergola(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
   const { x0, x1, z0, z1 } = COWORK.pergola;
@@ -291,12 +284,9 @@ function pergola(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
     b.aabox('paint', x0, top - 0.2, z0, x1 - x0, 0.25, z1 - z0, 0x6f8f4a);
     return;
   }
-  const postX = [x0 + 0.15, x0 + (x1 - x0) / 3, x0 + ((x1 - x0) * 2) / 3, x1 - 0.35];
-  for (const x of postX) {
-    for (const z of [z0 + 0.15, z1 - 0.35]) {
-      const y = groundAt(x + 0.1, z + 0.1) - 0.2;
-      b.aabox('paint', x, y, z, 0.22, top - y, 0.22, wood);
-    }
+  for (const [x, z] of pergolaPosts()) {
+    const y = groundAt(x + 0.1, z + 0.1) - 0.2;
+    b.aabox('paint', x, y, z, 0.22, top - y, 0.22, wood);
   }
   for (const z of [z0 + 0.15, (z0 + z1) / 2, z1 - 0.35]) {
     b.aabox('paint', x0, top - 0.32, z, x1 - x0, 0.32, 0.2, dark);
@@ -305,16 +295,29 @@ function pergola(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
   for (let x = x0 + 0.2; x < x1; x += slatStep) {
     b.aabox('paint', x, top, z0, 0.08, 0.16, z1 - z0, wood);
   }
-  // Vines and bougainvillea on the slats.
-  const blobs = detail === 'full' ? 34 : 14;
-  for (let i = 0; i < blobs; i += 1) {
-    const x = x0 + hash01(i, 1) * (x1 - x0);
-    const z = z0 + hash01(i, 2) * (z1 - z0);
-    const flower = hash01(i, 3) < 0.35;
-    const s = 0.5 + hash01(i, 4) * 0.7;
-    const tint = flower ? 0xc8327e : 0x4b7d37;
-    if (detail === 'full') b.ball('paint', x, top + 0.2, z, s * 1.2, s * 0.4, s, tint);
-    else b.blob('paint', x, top + 0.2, z, s * 1.2, s * 0.4, s, tint);
+  // Funchal's quinta verandas carry bougainvillea over the beams. Keep the
+  // growth on the wood, out of the radio and the solar panel on the NE corner.
+  for (const [x, z] of pergolaPosts()) {
+    if (x > 165 && z < 731) continue;
+    const length = Math.min(3.5, x1 - x - 0.1);
+    const sign = length < 1 ? -1 : 1;
+    const count = detail === 'full' ? 12 : 6;
+    for (let i = 0; i < count; i++) {
+      const t = i / (count - 1);
+      const px = x + 0.1 + (sign * Math.max(0, t - 0.3) * 4.5);
+      const py = top + 0.04 - Math.max(0, 0.36 - t) * 3.5 + 0.15 * hash01(i, x, z);
+      const pz = z + 0.1 + (hash01(i, x) - 0.5) * 0.34;
+      const r = 0.34 + hash01(i, z) * 0.34;
+      const leaf = hash01(i, x, z) < 0.5 ? 0x407343 : 0x66883b;
+      if (detail === 'full') b.ball('paint', px, py, pz, r, r * 0.72, r, leaf);
+      else b.blob('paint', px, py, pz, r, r * 0.76, r, leaf);
+      for (let j = 0; j < (detail === 'full' ? 4 : 2); j++) {
+        const angle = Math.PI * (hash01(i, x, j) + j);
+        const tint = hash01(i, z, j) < 0.55 ? 0xbe215f : 0xf04d93;
+        b.blob('paint', px + Math.cos(angle) * r * 0.73, py - r * hash01(i, j) * 0.6,
+          pz + Math.sin(angle) * r * 0.73, 0.17, 0.24, 0.16, tint);
+      }
+    }
   }
 }
 
@@ -340,6 +343,16 @@ export function buildCowork(b: MeshBuilder, groundAt: GroundAt, detail: Detail):
   hall(b, groundAt, detail);
   courtyard(b, groundAt, detail);
   if (detail === 'far') return;
-  // Potted plants at the street side of the gate.
-  for (const x of [156.1, 162.4]) plant(b, x, 756.3, groundAt, 1.0, 0x3f7a3a, 0xe06a2c, detail);
+  // Slender cypresses in terracotta tubs stand clear of the scooter lane.
+  for (const x of [156.1, 162.4]) {
+    const z = 756.3;
+    const y = groundAt(x, z);
+    b.prism('paint', x, y - 0.16, z, 0.38, 0.63, 9, 0xb15634);
+    b.prism('paint', x, y + 0.41, z, 0.42, 0.11, 9, 0xd37a48);
+    b.prism('paint', x, y + 0.52, z, 0.36, 0.01, 9, 0x583c2e);
+    b.prism('paint', x, y + 0.53, z, 0.07, 0.57, 6, 0x764d3a);
+    b.ball('paint', x, y + 1.49, z, 0.45, 0.76, 0.45, 0x255739);
+    b.ball('paint', x, y + 2.18, z, 0.35, 0.86, 0.36, 0x366641);
+    b.cone('paint', x, y + 2.62, z, 0.3, 0.8, 7, [0x366641, 0x457442], false);
+  }
 }

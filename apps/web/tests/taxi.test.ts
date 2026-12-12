@@ -4,12 +4,14 @@ import { OBJECTIVES } from '../src/objectives/data';
 import { holdsAtFlat } from '../src/objectives/logic';
 import { TAXI, TAXI_LINES, TAXI_UI } from '../src/taxi/data';
 import {
+  approachPath,
   atLastDrop,
   createRide,
   type DestinationInput,
   nearestPickup,
   parseTaxiSave,
   pickerKeys,
+  pickupStop,
   rankCallOffered,
   refusal,
   type TaxiPlace,
@@ -157,6 +159,43 @@ describe('taxi pickup', () => {
     expect(TAXI_UI.rankPrompt).toContain(`${TAXI.callLabel} · call a taxi`);
   });
 
+  it('stops on a staged lane first, then a road in reach, then the last drop-off', () => {
+    const lane = { x: -20, z: 40, dx: 1, dz: 0 };
+    const street = { x: 5, z: 0, dx: 0, dz: 1 };
+    const atDrop = { x: LIDO.x, z: LIDO.z, dx: 1, dz: 0 };
+    const base = {
+      at: { x: 0, z: 0 },
+      lane: null,
+      road: null,
+      lastDrop: null,
+      dropM: TAXI.dropPickupM,
+      roadAt: () => atDrop,
+    };
+    expect(pickupStop({ ...base, lane, road: street })).toEqual({ ...lane, staged: true });
+    expect(pickupStop({ ...base, road: street })).toEqual(street);
+    expect(pickupStop(base)).toBeNull();
+    // Still at the Lido, where no road is in reach: the taxi comes to the drop-off's road.
+    expect(pickupStop({ ...base, at: LIDO, lastDrop: LIDO })).toEqual(atDrop);
+    const away = { x: LIDO.x, z: LIDO.z + TAXI.dropPickupM + 1 };
+    expect(pickupStop({ ...base, at: away, lastDrop: LIDO })).toBeNull();
+  });
+
+  it('pulls up along the streets to a road stop, but straight down a staged lane', () => {
+    const m = TAXI.approachM;
+    const streets = [{ x: 0, z: -200 }, { x: 0, z: -100 }, { x: 0, z: 0 }];
+    const road = { x: 0, z: 0, dx: 1, dz: 0 };
+    const viaStreets = approachPath(road, streets, m);
+    expect(viaStreets[0]).toEqual({ x: 0, z: -m });
+    expect(viaStreets.at(-1)).toEqual({ x: 0, z: 0 });
+    // No usable streets: straight in from behind, in the direction of the segment.
+    expect(approachPath(road, null, m)).toEqual([{ x: -m, z: 0 }, { x: 0, z: 0 }]);
+    expect(approachPath(road, [{ x: 0, z: 0 }], m)).toEqual([{ x: -m, z: 0 }, { x: 0, z: 0 }]);
+    // A staged lane lies off the street graph: whatever the router finds, the taxi comes in
+    // along the lane.
+    const lane = { x: 0, z: 0, dx: 0, dz: -1, staged: true };
+    expect(approachPath(lane, streets, m)).toEqual([{ x: 0, z: m }, { x: 0, z: 0 }]);
+  });
+
   it('offers the rank call only when nothing holds the player (one clear next step)', () => {
     const free = { idle: true, nearRank: true, riding: false, held: false };
     expect(rankCallOffered(free)).toBe(true);
@@ -173,10 +212,13 @@ describe('taxi pickup', () => {
     const held = blocked.slice(0, blocked.indexOf('riding: () =>'));
     expect(held).toContain('story.scripted()');
     expect(held).toContain('holdsAtFlat(OBJECTIVES, story.objective()?.id)');
-    // Sunday evening at the flat holds the player: dinner and bed, not the Monday taxi.
+    // The evenings at the flat hold the player: dinner and every bed, not the day's ways out.
     expect(holdsAtFlat(OBJECTIVES, 'dinner')).toBe(true);
-    expect(holdsAtFlat(OBJECTIVES, 'sleep')).toBe(true);
-    expect(holdsAtFlat(OBJECTIVES, 'walk-lido')).toBe(false);
+    for (const id of ['sleep', 'sleep-mon', 'sleep-tue', 'sleep-wed', 'sleep-thu']) {
+      expect(holdsAtFlat(OBJECTIVES, id), id).toBe(true);
+    }
+    expect(holdsAtFlat(OBJECTIVES, 'go-to-cowork')).toBe(false);
+    expect(holdsAtFlat(OBJECTIVES, 'market-coffee')).toBe(false);
     expect(holdsAtFlat(OBJECTIVES, 'ride-to-flat')).toBe(false);
     expect(holdsAtFlat(OBJECTIVES, null)).toBe(false);
   });
@@ -280,7 +322,32 @@ describe('the taxi model and its hooks', () => {
     expect(game).toContain('const taxiOpen = taxi.active; // flow hook');
     expect(game).toContain('!story.scripted() && !taxiOpen) {');
     // The frame idles the input while the taxi takes it: update() is true during the talk.
-    expect(game).toContain('taxi.update(dt, subject(), raw.interact) || // flow hook');
+    expect(game).toContain(
+      'taxi.update(dt, subject(), raw.interact && !scooterAtHand && !week1Offers) || // flow hook');
+  });
+
+  it('keeps E off a rank in reach while week 1 offers its own E (Friday night at the door)', () => {
+    // The Old Town rank's E reaches the spot a Friday night reload resumes at; the door's prompt
+    // shows first on the line, so E must go there too, not to the taxi.
+    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
+    expect(game).toContain('const week1Offers = !story.scripted() && week1.prompt() !== null;');
+    const offers = game.indexOf('const week1Offers =');
+    expect(offers).toBeLessThan(game.indexOf('taxi.update(dt'));
+    expect(game.indexOf('(story.scripted() ? null : week1.prompt()) ??')).toBeLessThan(
+      game.indexOf('(scooterAtHand ? null : taxi.prompt()) ??'));
+  });
+
+  it('leaves E and the prompt line to a scooter at hand by a rank sign; P still calls', () => {
+    // The morning's scooter stands about 2 m from the flat's rank sign: E there rides it.
+    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
+    expect(game).toContain(
+      '!vehicles.riding && vehicles.nearestScooterM() <= SCOOTER.rider.mountRadiusM;');
+    expect(game).toContain('(scooterAtHand ? null : taxi.prompt()) ?? // flow hook');
+    expect(game.indexOf('const scooterAtHand =')).toBeLessThan(game.indexOf('taxi.update(dt'));
+    // P queues the call on its own key, whatever E does.
+    const taxi = readFileSync(new URL('../src/taxi/index.ts', import.meta.url), 'utf8');
+    expect(taxi).toContain(
+      'const asked = callQueued || (interact && nearRank && !options.riding());');
   });
 });
 

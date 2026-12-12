@@ -21,7 +21,7 @@ import { runInSlices } from '../../render/slices';
 import { type Chunk, ChunkGroup, chunkKey, type ChunkLevel } from '../chunks';
 import type { Layer, WorldContext } from '../context';
 import type { HeightGrid } from '../heightfield';
-import { beachTileKeys, terrainTileStride } from './terrain/sampling';
+import { beachTileKeys } from './terrain/sampling';
 import {
   adaptiveTileLevels,
   buildTerrainTileArrays,
@@ -54,20 +54,19 @@ import {
   type TerrainMaterial,
 } from './terrain/material';
 
-/** A tile at its finest stride without a skirt, and its detail levels. */
+/** A tile on the full grid without a skirt, and its detail levels. */
 interface PlannedTile {
   rect: TileRect;
   base: TileArrays;
   levels: TileLevel[];
 }
 
-/** Planned tiles per height grid and stride: they survive setQuality between equal strides. */
-const PLANS = new WeakMap<HeightGrid, Map<number, Promise<PlannedTile[]>>>();
+/** Planned tiles per height grid: they survive setQuality. */
+const PLANS = new WeakMap<HeightGrid, Promise<PlannedTile[]>>();
 
 /** Cut the grid into tiles and simplify each into its levels, pausing after every tile. */
 function* planTilesInSteps(
   grid: HeightGrid,
-  stride: number,
   care: TerrainCare,
 ): Generator<void, PlannedTile[]> {
   const tiles: PlannedTile[] = [];
@@ -75,15 +74,14 @@ function* planTilesInSteps(
   const beachNodes = beachTileKeys(grid);
   for (const rect of terrainTileRects(grid, BAY_TILE_CELLS)) {
     const beach = beachNodes.has(chunkKey(rect.col0/BAY_TILE_CELLS, rect.row0/BAY_TILE_CELLS));
-    // Skipping every second height sample can put the bank in front of a vertical quay.
-    // At the waterline, build from the same grid used to place the wall and its collider.
-    const tileStride = terrainTileStride(grid, rect, stride, beach);
-    const base = buildTerrainTileArrays(grid, rect, tileStride, 0);
+    // Level 0 is the full grid on every tier: the colliders, the roads and everything that
+    // stands on the ground read that grid, so the nearest drawn ground must be it too.
+    const base = buildTerrainTileArrays(grid, rect, 1, 0);
     const levels = adaptiveTileLevels(
       grid,
       rect,
       base,
-      tileStride,
+      1,
       beach ? [0.06, 0.14] : LOD_TARGET_ERRORS_M,
       simplifyToError,
       care,
@@ -95,23 +93,14 @@ function* planTilesInSteps(
 }
 
 /**
- * The tiles of a grid at a stride with their levels: about 1.5 s of work for the bay at
- * stride 1, done once per world in slices between frames.
+ * The tiles of a grid with their levels: about 1.5 s of work for the bay, done once per world
+ * in slices between frames.
  */
-function plannedTiles(
-  grid: HeightGrid,
-  stride: number,
-  care: () => TerrainCare,
-): Promise<PlannedTile[]> {
-  let byStride = PLANS.get(grid);
-  if (!byStride) {
-    byStride = new Map();
-    PLANS.set(grid, byStride);
-  }
-  let plan = byStride.get(stride);
+function plannedTiles(grid: HeightGrid, care: () => TerrainCare): Promise<PlannedTile[]> {
+  let plan = PLANS.get(grid);
   if (!plan) {
-    plan = simplifierReady().then(() => runInSlices(planTilesInSteps(grid, stride, care())));
-    byStride.set(stride, plan);
+    plan = simplifierReady().then(() => runInSlices(planTilesInSteps(grid, care())));
+    PLANS.set(grid, plan);
   }
   return plan;
 }
@@ -201,8 +190,8 @@ const BAY_BLEND_M = 260;
 
 /**
  * Terrain surface: tiles with distance LOD and skirts, textured by land cover splatting.
- * The finest level of a tile is the regular grid (at stride 1 exactly heightAt() and the
- * collider); the further levels are that grid simplified, with the nodes on edges and cliffs
+ * The finest level of a tile is the full regular grid on every tier (exactly heightAt() and
+ * the collider); the further levels are that grid simplified, with the nodes on edges and cliffs
  * kept, and deviate by at most LOD_ERROR_PX pixels on screen, whatever the viewport and the
  * lens, while the triangle budget holds. All tiles and levels sit in one BatchedMesh: the whole terrain is one draw
  * call per pass.
@@ -275,7 +264,7 @@ export function createTerrainLayer(): Layer {
 
       const material = surface.material;
       const built = surface;
-      const planned = await plannedTiles(grid, settings.terrainStride, () =>
+      const planned = await plannedTiles(grid, () =>
         terrainCare(
           grid,
           ctx.data.roads.filter((road) => !road.bridge && !road.tunnel).map((road) => road.points),

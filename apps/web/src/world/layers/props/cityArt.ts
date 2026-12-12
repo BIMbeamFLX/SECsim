@@ -80,7 +80,8 @@ export const NOTICE_LINES: readonly (readonly (readonly NoticeLine[])[])[] = [
   [
     [['LOST CAT', 106, 70, 20, 84, '#3a3128']],
     [
-      ['Table tennis 18:00.', 160, 60, 21, 220, '#2b2622'],
+      ['Table tennis', 160, 40, 21, 220, '#2b2622'],
+      ['Friday 13:00', 160, 65, 21, 220, '#2b2622'],
       ['Mandatory.', 160, 92, 27, 220, '#b8402c'],
     ],
     [],

@@ -1,107 +1,59 @@
 /**
- * Monday barbecue state machine (V3-6), logic only: grill, poncha, Pablo's table, the welcome
- * match, the free evening, the ride home and sleep. Every phase has a next step and a chip; the
- * poncha never blocks (an empty wallet is trusted, see wallet pay()).
+ * Monday's barbecue as logic (docs/W1-DEMO-SPEC.md row 12): what a poncha costs and leaves,
+ * what Zé answers to each way of paying, the prompt at the grill and the portrait beside his
+ * lines. The week 1 part (week1/monday/bbq.ts) plays it. The poncha never blocks: a short
+ * balance is trusted (wallet pay()), and a story is always free.
  */
 import type { Art2dKey } from '../art2d';
-import { pay, type WalletState } from '../wallet/logic';
+import type { PayOutcome } from '../wallet/logic';
+import { formatSats } from '../wallet/logic';
 import { PRICES } from '../wallet/prices.data';
+import type { W1Flag } from '../week1/flags';
 import {
-  CHIPS,
-  DAY_GATES,
-  EVENING_LINES,
-  FLX_HOOK,
-  GRILL_BEAT,
-  PABLO_TABLE,
-  PONCHA_PAID,
-  WON_BEAT,
   type BbqLine,
   type BbqSpeaker,
+  PONCHA_PAID,
+  PONCHA_PROMPT,
+  PONCHA_STORY,
+  PONCHA_TRUSTED,
 } from './barbecue.data';
 
 /**
  * Portrait beside a speaker's lines, like Dona Graça's on the swap (wallet/view.ts SPEAKER_ART):
- * Zé's badge (b4-ze, crew portrait framing, 160 px). Pablo has no likeness until his opt-in;
- * FLX600 and the tourist speak without one. Shown once the barbecue has a view; no scene yet.
+ * Zé's badge (b4-ze, crew portrait framing, 160 px). The player and a passing tourist speak
+ * without one; Pablo has no likeness until his opt-in. Shown once the subtitles carry a
+ * portrait; today the name stands over the line.
  */
 export const BBQ_SPEAKER_ART = {
   ze: 'portraits-ze',
-  pablo: null,
-  flx600: null,
+  you: null,
   tourist: null,
+  pablo: null,
 } as const satisfies Record<BbqSpeaker, Art2dKey | null>;
 
-export type BbqPhase = 'grill' | 'poncha' | 'pablo' | 'match' | 'evening' | 'home' | 'done';
+/** How the player pays for the poncha: E pays sats, 2 tells a story. */
+export type PonchaWay = 'sats' | 'story';
 
-export interface BbqState {
-  phase: BbqPhase;
-  wallet: WalletState;
-  eveningIndex: number;
+/** What a way of paying costs and the week 1 flag it leaves. */
+export interface PonchaDeal {
+  sats: number;
+  flag: W1Flag;
 }
 
-export type BbqEvent = 'arrive' | 'use' | 'match-won' | 'match-lost' | 'taxi' | 'sleep';
-
-/** A fresh barbecue on the given wallet. */
-export function createBarbecue(wallet: WalletState): BbqState {
-  return { phase: 'grill', wallet, eveningIndex: 0 };
+/** The deal of a way of paying: 3,000 sats and "poncha", or nothing and "poncha-story". */
+export function ponchaDeal(how: PonchaWay): PonchaDeal {
+  return how === 'sats'
+    ? { sats: PRICES.poncha.value, flag: 'poncha' }
+    : { sats: 0, flag: 'poncha-story' };
 }
 
-/** Advance on one event; returns the lines to say. Unknown events in a phase change nothing. */
-export function stepBarbecue(s: BbqState, e: BbqEvent): BbqLine[] {
-  switch (s.phase) {
-    case 'grill':
-      if (e !== 'arrive' && e !== 'use') return [];
-      s.phase = 'poncha';
-      return [...GRILL_BEAT];
-    case 'poncha': {
-      if (e !== 'use') return [];
-      s.wallet = pay(s.wallet, 'poncha', PRICES.poncha.value, 'Monday').state;
-      s.phase = 'pablo';
-      return [PONCHA_PAID, PABLO_TABLE];
-    }
-    case 'pablo':
-      if (e !== 'use') return [];
-      s.phase = 'match';
-      return [];
-    case 'match':
-      if (e !== 'match-won') return [];
-      s.phase = 'evening';
-      return [...WON_BEAT, FLX_HOOK];
-    case 'evening': {
-      if (e === 'taxi') {
-        s.wallet = pay(s.wallet, 'taxi home', PRICES.taxiBay.value, 'Monday').state;
-        s.phase = 'home';
-        return [];
-      }
-      if (e !== 'use') return [];
-      const line = EVENING_LINES[s.eveningIndex % EVENING_LINES.length];
-      s.eveningIndex += 1;
-      return line ? [line] : [];
-    }
-    case 'home':
-      if (e !== 'sleep') return [];
-      s.phase = 'done';
-      return [];
-    case 'done':
-      return [];
-  }
+/** Zé's answer: to the paid poncha, to a trusted one (short of sats), or the story. */
+export function ponchaLines(how: PonchaWay, outcome: PayOutcome | null): readonly BbqLine[] {
+  if (how === 'story') return PONCHA_STORY;
+  return outcome === 'trusted' ? PONCHA_TRUSTED : PONCHA_PAID;
 }
 
-/** The objective chip for a phase; never empty. */
-export function barbecueChip(phase: BbqPhase): string {
-  const map: Record<BbqPhase, string> = {
-    grill: CHIPS.grill,
-    poncha: CHIPS.poncha,
-    pablo: CHIPS.pablo,
-    match: CHIPS.pablo,
-    evening: CHIPS.evening,
-    home: CHIPS.sleep,
-    done: CHIPS.tomorrow,
-  };
-  return map[phase];
-}
-
-/** True when a story goal may run on this cohort day (Mapsky's pitch and the lock-in wait). */
-export function goalOpenOnDay(goal: string, day: number): boolean {
-  return day >= (DAY_GATES[goal] ?? 0);
+/** The prompt at the grill: "E: Poncha · 3,000 sats   2: A story". */
+export function ponchaPrompt(): string {
+  return PONCHA_PROMPT.replace('{price}', formatSats(PRICES.poncha.value));
 }

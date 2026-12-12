@@ -78,11 +78,11 @@ function relay({ field, controls, tell, finish }: Stage) {
       ball.animate(frames, { duration: left ? 360 : 560 });
     }
     if (!left) {
-      tell('He blocks down the line. His backhand corner is open.');
+      tell('He guards the right edge like a password. Try his backhand on the left.');
       return;
     }
     title.textContent = '11–9 · Your point';
-    tell('The operator puts down his paddle and takes out his tablet.');
+    tell('He puts down his paddle and picks up his tablet. The rematch takes one tap.');
     controls.replaceChildren(
       button('Look towards the bench', () => {
         field.replaceChildren(
@@ -90,12 +90,12 @@ function relay({ field, controls, tell, finish }: Stage) {
           node('p', 'Mum liked your match result.'),
           node('p', 'Account suspended. Reason: ✨'),
         );
-        tell('He taps the tablet again. His mother’s screen goes grey. She looks up at him.');
+        tell('His own mother’s screen goes grey. She looks up. He studies his shoes.');
         controls.replaceChildren(
           button('Send the barbecue invitation', () => {
             field.replaceChildren();
             controls.replaceChildren();
-            tell('Keep your signature. Pick the boards your guests still read.');
+            tell('BrainOrb reads the courtyard board. Shadrach reads the pier. Pin the same signed invite to both.');
             pinInvitation({ field, controls, tell, finish });
           }),
         );
@@ -136,7 +136,7 @@ function pinInvitation({ field, controls, tell, finish }: Stage) {
   for (const [i, name] of boards.entries()) {
     const pin = button(name, () => {
       if (!i) {
-        tell('My board. My rules. Try a board your guests still read.');
+        tell('The Lido rejects your pin. You still have your signature. Try the courtyard or the pier.');
         return;
       }
       delivered.add(i);
@@ -144,8 +144,9 @@ function pinInvitation({ field, controls, tell, finish }: Stage) {
       stamps[i - 1].prepend(icon(CHECK_ICON, { size: 's', lead: true }));
       pin.disabled = true;
       receipt.textContent = `Delivery receipts: ${delivered.size} / 2`;
-      tell('Same invitation. Same signature.');
       if (delivered.size === 2) finish();
+      else if (i === 1) tell('BrainOrb has a copy. Send the same signed invite to the pier.');
+      else tell('Shadrach has a copy. Send the same signed invite to the courtyard.');
     });
     controls.append(pin);
   }
@@ -193,7 +194,7 @@ export function cards({ field, controls, tell, finish }: Stage) {
         finish();
         return;
       }
-      tell('The bank printed a second deck. The next coffee now costs six.');
+      tell('The bank printed another deck. Same cup, same beans. Six pips now.');
       draw();
     }),
   );
@@ -219,10 +220,10 @@ function bankRun({ field, controls, tell, finish }: Stage) {
     {
       title: '1 · Plan the withdrawal',
       paper: 'ATM slip · No cash available.',
-      brief: 'The crew needs proof of whose money is on deposit.',
+      brief: 'The crew can get you to the counter. Which paper proves how much the bank owes you?',
       options: ['Take the bank’s coupon', 'Bring your account statement'],
       correct: 1,
-      retry: 'The coupon names a shop. Your name and balance are on the statement.',
+      retry: 'The coupon gets you a discount on shampoo. Bring the paper with your name and balance.',
     },
     {
       title: '2 · Buy the crew a moment',
@@ -231,7 +232,7 @@ function bankRun({ field, controls, tell, finish }: Stage) {
         'Sicher has opened the second counter. Keep him occupied while the crew presents the statement.',
       options: ['Take a seat for the haircut', 'Send the whole crew to the chair'],
       correct: 0,
-      retry: 'Someone still needs to hand over the statement.',
+      retry: 'Lovely haircuts. Nobody left to hand over the statement. Take the seat yourself.',
     },
     {
       title: '3 · Collect the payout',
@@ -240,7 +241,7 @@ function bankRun({ field, controls, tell, finish }: Stage) {
         'Two envelopes slide under the glass. Collect the withdrawal against your stamped slip.',
       options: ['Take store credit', 'Collect your cash'],
       correct: 1,
-      retry: 'Store credit still leaves the bank holding your money.',
+      retry: 'With store credit the bank keeps your cash. Ask for the withdrawal.',
     },
   ];
   function draw() {
@@ -280,7 +281,7 @@ function bankRun({ field, controls, tell, finish }: Stage) {
     usePlateArt(plate(bankPlate, 'atm', 'ATM dispensing an empty withdrawal slip.'), 'bank-atm'),
     atmSlip(),
   );
-  tell('Sorry, no cash available');
+  tell('No cash available. The printer works beautifully.');
   const plan = button('Plan the withdrawal', draw);
   plan.disabled = true;
   controls.replaceChildren(plan);
@@ -330,10 +331,13 @@ function pool({ field, controls, tell, finish }: Stage) {
       ball.setAttribute('cy', String(end[1]));
     }
     if (!shot.won) {
-      tell(`${shot.points.length - 2} cushion hits. Aim the dotted line at the lit gate.`);
+      const hits = shot.points.length - 2;
+      if (hits < 2) tell('One bounce. Raise the slope until the dotted line hits both cushions.');
+      else if (hits > 2) tell('Three bounces. Lower the slope to lose the extra one.');
+      else tell('Two bounces. Now line up the end of the dotted line with the lit gate.');
       return;
     }
-    tell('The cook sends the headcount back. One more game?');
+    tell('The cook sends the headcount back. Just enough plates. Time for a rematch?');
     controls.replaceChildren(
       button('Take the rematch shot', () => {
         field.replaceChildren(node('strong', 'Update · 80 GB'), node('p', '0% · 3 days remaining'));
@@ -403,13 +407,14 @@ function unplug({ field, controls, tell, finish }: Stage) {
         );
       }
       if (!liveBuoy(deliveries, aimed)) {
-        tell('Spray hits an empty mooring. Aim at a live buoy.');
+        tell('You’ve watered the Atlantic. Pick a buoy marked live.');
         return;
       }
       deliveries++;
       draw();
       if (deliveries === 3) finish();
-      else tell(`Message aboard. ${BUOYS[deliveries - 1]} just went offline.`);
+      else if (deliveries === 1) tell('First message aboard. Pier went dark. Roof and Solar still work.');
+      else tell('Second message aboard. Roof went dark. Solar has one last job.');
     }),
   );
   draw();
@@ -442,19 +447,19 @@ function parcel({ field, controls, tell, finish }: Stage) {
           for (const candidate of [hash.slice(0, -4) + '7691', hash]) {
             const file = button(candidate, () => {
               if (candidate === CREW_HASH) finish();
-              else tell('Checksum mismatch. Leave that copy on the bench.');
+              else tell('Checksum mismatch. Look at the last four characters. Check the other copy.');
             });
             file.classList.add('mission-digest');
             controls.append(file);
           }
-          tell('Parcel decrypted. Check it before loading.');
+          tell('The key opened it. Now check every character against the signed copy.');
         } catch {
           decrypt.disabled = false;
           tell('The browser could not open the parcel. Use HTTPS or localhost and retry.');
         }
       });
       controls.replaceChildren(decrypt);
-      tell('Private words kept private.');
+      tell('Your wallet stays closed. The brass key beside the parcel fits this file.');
     }),
   );
 }

@@ -20,7 +20,7 @@ import type {
   WarmView,
 } from './engine/types';
 import { READING } from './script/reading';
-import { lineText, pageReadS } from './script/text';
+import { lineWithCredit, pageReadS } from './script/text';
 
 /**
  * First playable second (INTRO.md section 7), also the target of a skip: on the seafront,
@@ -71,30 +71,41 @@ const WIDE: readonly PanelSpec[] = [{ id: 'main', rect: 'wide' }];
 /** One FULL panel over the page area. */
 const FULL: readonly PanelSpec[] = [{ id: 'main', rect: 'full' }];
 
+// A fixed-length cold open. The loading gate belongs to the first playable shot.
+export const CARD_S = 21;
+
 /** Chapter 1 · FLOOR 4: from the riddle to "Who sent it?" (act 1, noir with orange). */
 const CHAPTER_1: readonly ShotSpec[] = [
   {
     id: 'c00',
     nr: 0,
     chapter: 1,
-    durationS: 7,
+    durationS: CARD_S,
     scene: 'card',
     stage: 'studio',
+    realTime: true,
+    ticking: true,
     place: 'Riddle card',
     kind: 'page',
     camera: null,
     saturation: 0,
     palette: 'card',
     panels: [{ id: 'main', rect: 'splash', content: 'dom', borderless: true }],
-    textAt: 0.2,
+    textAt: 0.6,
     text: [
       { key: 'card.c00.riddle.1', place: 'center' },
+      { pause: 3.7 },
       { key: 'card.c00.riddle.2', place: 'center' },
+      { pause: 4.1 },
       { key: 'card.c00.riddle.3', place: 'center' },
       { key: 'card.c00.credit', place: 'bottom-left' },
       { key: 'card.c00.sfx', pos: [0.9, 0.86] },
+      { key: 'card.c00.yours', prop: true },
+      { key: 'card.c00.account', prop: true },
+      { key: 'card.c00.bank', prop: true, at: 12.3 },
+      { key: 'card.c00.stamp', prop: true, at: 16.8 },
     ],
-    sfx: [0.5, 1.5, 2.5, 3.5, 4.5, 5.5, 6.5].map((at) => ({ at, name: 'tick' as const })),
+    sfx: [{ at: 16.8, name: 'stamp', gain: 0.7 }],
     ambience: 'none',
   },
   {
@@ -121,7 +132,6 @@ const CHAPTER_1: readonly ShotSpec[] = [
     ],
     ambience: 'office',
     music: 'INTRO_GREY',
-    waitAll: true,
     hold: 'hold.clockin',
     holdSub: 'hold.clockin.sub',
     out: 'slide',
@@ -265,6 +275,9 @@ const CHAPTER_1: readonly ShotSpec[] = [
     palette: 'noir',
     panels: [{ id: 'main', rect: 'full', content: 'still' }],
     textAt: 0,
+    // Protect the first input window and later jumps from world uploads.
+    waitAll: true,
+    waitQuiet: true,
     hold: 'hold.mg1',
     text: [
       { key: 'mg1.verb', place: 'top-left' },
@@ -625,12 +638,12 @@ function keysOf(text: readonly TextCue[]): string[] {
 }
 
 /**
- * Seconds a page of printed words needs: every word on it, signs and margin notes included
- * (jury 2026-11-22: the Nostr page turned before its two sentences and its small print were
- * read), from the turn of the page before, plus the tail of rule 1.10.
+ * Seconds a page of printed words needs: every word on it, signs, margin notes and the credit
+ * of a quote included (jury 2026-11-22: the Nostr page turned before its two sentences and its
+ * small print were read), from the turn of the page before, plus the tail of rule 1.10.
  */
 export function printedPageS(keys: readonly string[]): number {
-  return ZINE_TURN_S + pageReadS(keys.map((key) => lineText(key))) + READING.tailS;
+  return ZINE_TURN_S + pageReadS(keys.map((key) => lineWithCredit(key))) + READING.tailS;
 }
 
 /** A zine page over the soft cabin: the cabin as a blurred still, the page as DOM. */
@@ -1142,6 +1155,8 @@ const CHAPTER_7: readonly ShotSpec[] = [
     nr: 20,
     durationS: 5,
     place: 'Baggage hall: unclaimed',
+    // The game gets its own tier ready from here, so the switch in s26 mostly swaps.
+    prepareTier: true,
     camera: { kind: 'spline', path: [[12450, 62, -4500]], look: [12500, 58, -4520], fov: 45 },
     ambience: 'none',
     panels: FULL,
@@ -1345,7 +1360,11 @@ const CHAPTER_7: readonly ShotSpec[] = [
     // Out of the tunnel the eyes adapt: up from black over 1.4 s, no white flash.
     fadeIn: { color: 'black', seconds: 1.4 },
     stageRider: true,
+    // The game drops from the intro's high to its own tier here, in the tunnel: while it
+    // rebuilds, the ride goes on through the tunnel's lamps (a CSS picture), not on black.
+    gameTier: true,
     hold: 'hold.tunnel',
+    holdArt: 'tunnel',
     panels: [{ id: 'main', rect: 'splash', borderless: true }],
     textAt: 0.9,
     text: [

@@ -316,15 +316,22 @@ function paintFine(c: TileCanvas, rng: Rng): void {
 }
 
 function paintFlowers(c: TileCanvas, rng: Rng): void {
+  // Broad clusters survive the small mip levels. At street level the same tile resolves
+  // into petals with bright centres and a darker collar under each spray.
   for (let k = 0; k < 9; k += 1) {
-    const cx = rng.range(0.2, 0.8);
-    const cy = rng.range(0.2, 0.8);
-    for (let i = 0; i < 16; i += 1) {
-      const x = cx + rng.gauss(0, 0.075);
-      const y = cy + rng.gauss(0, 0.075);
-      if (Math.hypot(x - 0.5, y - 0.5) > 0.45) continue;
-      const lum = rng.range(0.72, 1);
-      c.disc(x, y, rng.range(0.022, 0.042), [lum, lum * rng.range(0.9, 1), lum], 5);
+    const angle = k * 2.4;
+    const radius = 0.34 * Math.sqrt(k / 8);
+    const cx = 0.5 + radius * Math.cos(angle) + rng.range(-0.03, 0.03);
+    const cy = 0.5 + radius * Math.sin(angle) + rng.range(-0.03, 0.03);
+    c.disc(cx, cy, 0.105, [0.57, 0.51, 0.55], 5);
+    for (let i = 0; i < 12; i += 1) {
+      const a = angle + i * 2.4;
+      const out = 0.11 * Math.sqrt(1 - i / 12);
+      const x = cx + out * Math.cos(a);
+      const y = cy + out * Math.sin(a);
+      const lum = rng.range(0.7, 0.88) + i * 0.016;
+      c.disc(x, y, rng.range(0.035, 0.055), [lum, 0.95 * lum, lum], 5);
+      c.disc(x, y, 0.009, [1, 1, 0.87]);
     }
   }
 }

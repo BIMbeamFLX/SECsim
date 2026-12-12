@@ -2,7 +2,7 @@
 
 /** Views in tab order; the first is the default. */
 export const VIEW_NAMES = [
-  'open', 'map', 'missions', 'npcs', 'assets', 'lore', 'media', 'structure',
+  'open', 'map', 'missions', 'npcs', 'assets', 'lore', 'media', 'structure', 'screenplay',
 ] as const;
 
 export type ViewName = (typeof VIEW_NAMES)[number];

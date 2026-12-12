@@ -83,7 +83,7 @@ describe('place markers (pure)', () => {
     expect(Math.hypot(moved.x - inside.x, moved.z - inside.z)).toBeLessThan(20);
   });
 
-  it('moves a point in the water onto land and keeps mapped trees out of the ring', () => {
+  it('moves a point in the water onto land and keeps mapped trees clear of the marker', () => {
     const trees: Vec2[] = [[0, -2]];
     const ground = markerGround(coast, [], trees);
     const moved = placeMarker(location(92, 0, 12), ground);
@@ -202,15 +202,15 @@ describe.skipIf(!hasWorld)('places in the baked world', () => {
       const name = `${place.nr} ${place.name}`;
       expect(isWalkable(grid, marker.x, marker.z), `${name} marker on land`).toBe(true);
       expect(footprints.contains(marker.x, marker.z), `${name} marker in a building`).toBe(false);
-      // The ring around the axis stays off every wall.
-      const ring = CONFIG.markers.ringRadiusM + CONFIG.markers.ringWidthM / 2;
-      expect(footprints.blocks(marker.x, marker.z, ring), `${name} ring on a wall`).toBe(false);
+      // Keep the arrival area clear of walls.
+      const radius = CONFIG.markers.openRadiusM;
+      expect(footprints.blocks(marker.x, marker.z, radius), `${name} too close to a wall`).toBe(false);
       const moved = Math.hypot(marker.x - place.x, marker.z - place.z);
       expect(moved, `${name} marker distance`).toBeLessThan(MARKER_REACH_M);
       if (moved > 0.5) {
         expect(footprints.blocks(marker.x, marker.z, MARKER_CLEARANCE_M), name).toBe(false);
         for (const [tx, tz] of world.features.trees) {
-          expect(Math.hypot(tx - marker.x, tz - marker.z), `${name} tree`).toBeGreaterThan(ring);
+          expect(Math.hypot(tx - marker.x, tz - marker.z), `${name} tree`).toBeGreaterThan(radius);
         }
       }
     }
@@ -228,11 +228,11 @@ describe.skipIf(!hasWorld)('places in the baked world', () => {
     return false;
   }
 
-  it('keeps every marker ring and arrival out of pools and other inland water', () => {
-    const ring = CONFIG.markers.ringRadiusM + CONFIG.markers.ringWidthM / 2;
+  it('keeps every marker area and arrival out of pools and other inland water', () => {
+    const radius = CONFIG.markers.openRadiusM;
     for (const { place, marker, arrival } of places()) {
       const name = `${place.nr} ${place.name}`;
-      expect(inWater(marker.x, marker.z, ring), `${name} marker ring in water`).toBe(false);
+      expect(inWater(marker.x, marker.z, radius), `${name} marker area in water`).toBe(false);
       expect(inWater(arrival.x, arrival.z, CONFIG.player.radiusM), `${name} arrival`).toBe(false);
     }
   });

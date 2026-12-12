@@ -46,8 +46,10 @@ export interface Overlay {
   setSubtitleLift(px: number): void;
   setHint(text: string | null): void;
   setSlate(text: string | null): void;
-  /** Hold line; frozen keeps the last page visible under it instead of black. */
+  /** A frozen hold leaves the last studio page under the message. */
   setHold(text: string | null, sub?: string | null, frozen?: boolean): void;
+  /** A moving picture over the black of a hold, run by CSS on the compositor (null: none). */
+  setHoldArt(name: 'tunnel' | null): void;
   setProgress(fraction: number): void;
   setPrompt(screen: PhoneScreen | null, pressed: boolean): void;
   setSkipHold(fraction: number): void;
@@ -74,6 +76,10 @@ function element<K extends keyof HTMLElementTagNameMap>(
   return node;
 }
 
+/** Lamps per row of the tunnel hold picture, and seconds one lamp takes from far to near. */
+const TUNNEL_LAMPS = 5;
+const TUNNEL_LAMP_S = 1.1;
+
 /** Build the overlay inside a container (usually document.body). */
 export function createOverlay(container: HTMLElement, handlers: OverlayHandlers): Overlay {
   const root = document.createElement('div');
@@ -82,6 +88,9 @@ export function createOverlay(container: HTMLElement, handlers: OverlayHandlers)
   const canvas = element('canvas', 'cin-canvas', root);
   const stage = element('div', 'cin-stage', root);
   const fade = element('div', 'cin-fade', root);
+  const holdArt = element('div', 'cin-hold-art', root);
+  holdArt.setAttribute('aria-hidden', 'true');
+  let holdArtName: string | null = null;
   element('div', 'cin-bar cin-bar-top', root);
   element('div', 'cin-bar cin-bar-bottom', root);
   const slate = element('div', 'cin-slate', root);
@@ -210,6 +219,26 @@ export function createOverlay(container: HTMLElement, handlers: OverlayHandlers)
       if (text !== null && holdText.textContent !== text) holdText.textContent = text;
       holdSub.hidden = !sub;
       if (sub && holdSub.textContent !== sub) holdSub.textContent = sub;
+    },
+    setHoldArt(name: 'tunnel' | null): void {
+      if (name === holdArtName) return;
+      holdArtName = name;
+      holdArt.classList.toggle('cin-hold-art-on', name !== null);
+      if (name === null) return;
+      holdArt.replaceChildren();
+      holdArt.dataset.art = name;
+      // Lamps rush out of the vanishing point on both walls and the ceiling; the road's dashes
+      // come up from below. Every motion is a transform or opacity animation (compositor).
+      for (const side of ['l', 'r', 'c']) {
+        for (let i = 0; i < TUNNEL_LAMPS; i += 1) {
+          const lamp = element('div', `cin-tunnel-lamp cin-tunnel-${side}`, holdArt);
+          lamp.style.animationDelay = `${(-i * TUNNEL_LAMP_S) / TUNNEL_LAMPS}s`;
+        }
+      }
+      for (let i = 0; i < TUNNEL_LAMPS; i += 1) {
+        const dash = element('div', 'cin-tunnel-dash', holdArt);
+        dash.style.animationDelay = `${(-i * TUNNEL_LAMP_S) / TUNNEL_LAMPS}s`;
+      }
     },
     setProgress(fraction: number): void {
       progress.style.transform = `scaleX(${Math.min(Math.max(fraction, 0), 1).toFixed(4)})`;

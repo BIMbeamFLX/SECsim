@@ -21,6 +21,34 @@ export interface HeightGrid {
   /** Road grading weight per node, 0..255, row-major; absent in hand-built grids. */
   roadmask?: Uint8Array;
   seaLevel: number;
+  /** Ground staged off the grid (world/stage): heightAt and isWalkable ask it first. */
+  overlay?: GroundOverlay;
+}
+
+/** A rectangle [minX, minZ, maxX, maxZ] in the local frame, metres. */
+export type Rect = readonly [number, number, number, number];
+
+/**
+ * Ground the grid does not have, such as the Câmara stage (world/stage): within reach heightAt
+ * answers with groundAt, and within walk, minus the blocked rectangles, a character may stand,
+ * inside the grid extent or not. Everything that places or moves a figure (controller floor,
+ * shore lock, teleport, NPC placement) goes through heightAt and isWalkable, so it all sees
+ * the staged ground. Installed on the grid before anything copies it.
+ */
+export interface GroundOverlay {
+  /** Where a character may stand. */
+  readonly walk: Rect;
+  /** Rectangles inside walk where nobody may stand (buildings, furniture). */
+  readonly blocked: readonly Rect[];
+  /** Where heightAt asks groundAt; contains walk. */
+  readonly reach: Rect;
+  /** Ground height within reach, metres. */
+  groundAt(x: number, z: number): number;
+}
+
+/** Whether (x, z) lies in rect, edges included. */
+export function inRect(rect: Rect, x: number, z: number): boolean {
+  return x >= rect[0] && z >= rect[1] && x <= rect[2] && z <= rect[3];
 }
 
 /** Surface normal, unit length. */
@@ -84,8 +112,11 @@ function sampleCell(grid: HeightGrid, x: number, z: number): CellSample {
  * Ground height in metres at (x, z), clamped to the grid edge.
  * Linear on the two triangles of each cell, see buildTerrainTileArrays in mesh/terrain.ts.
  * This matches the rendered terrain mesh and the Rapier heightfield collider exactly.
+ * Within the reach of a ground overlay it is the overlay's ground instead.
  */
 export function heightAt(grid: HeightGrid, x: number, z: number): number {
+  const overlay = grid.overlay;
+  if (overlay !== undefined && inRect(overlay.reach, x, z)) return overlay.groundAt(x, z);
   const { h00, h10, h01, h11, fx, fz } = sampleCell(grid, x, z);
   if (fx + fz <= 1) return h00 + (h10 - h00) * fx + (h01 - h00) * fz;
   return h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
@@ -131,7 +162,14 @@ export function isSea(grid: HeightGrid, x: number, z: number): boolean {
   return heightAt(grid, x, z) < grid.seaLevel + CONFIG.shore.minLandHeightM;
 }
 
-/** Whether a character may stand at (x, z): inside the world and not in the sea. */
+/**
+ * Whether a character may stand at (x, z): inside the world and not in the sea, or on the
+ * overlay's walk area outside its blocked rectangles.
+ */
 export function isWalkable(grid: HeightGrid, x: number, z: number): boolean {
+  const overlay = grid.overlay;
+  if (overlay !== undefined && inRect(overlay.walk, x, z)) {
+    return !overlay.blocked.some((rect) => inRect(rect, x, z));
+  }
   return isInside(grid, x, z, CONFIG.shore.worldEdgeMarginM) && !isSea(grid, x, z);
 }

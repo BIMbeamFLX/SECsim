@@ -7,12 +7,10 @@ import { Scene } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { NavRoad } from '../src/navigation/graph';
 import { createNavigation, type NavigationFrame } from '../src/navigation/index';
-import { SPEAKERS } from '../src/navigation/lines.data';
 import { findRoute } from '../src/navigation/route';
 import { GUARD } from '../src/objectives/data';
 import { createStoryDirector, type StoryPorts } from '../src/objectives/director';
 import { pathEnd, pathStart, poseOnPath, usablePath } from '../src/taxi/logic';
-import { createRng } from '../src/util/random';
 
 /** One long street east and a cross street at its end. */
 const ROADS: NavRoad[] = [
@@ -23,25 +21,21 @@ const ROADS: NavRoad[] = [
 function makeNav() {
   const said: { speaker: string; text: string }[] = [];
   let speaking = 0;
-  const rng = createRng('first-hour');
   const nav = createNavigation({
     scene: new Scene(),
     roads: ROADS,
-    places: [],
-    pois: [],
     groundAt: () => 0,
     say: (speaker, text, seconds) => {
       said.push({ speaker, text });
       speaking = seconds;
     },
     speakingS: () => speaking,
-    random: () => rng.next(),
     storage: null,
   });
   const tick = (dt: number, frame: Partial<NavigationFrame>): void => {
     speaking = Math.max(speaking - dt, 0);
     nav.update(dt, {
-      x: 0, y: 0, z: 0, heading: Math.PI / 2, speed: 0, riding: false, gigiAboard: false,
+      x: 0, y: 0, z: 0, heading: Math.PI / 2, speed: 0, riding: false,
       visible: true, goal: { id: 'g', label: 'Goal', x: 2000, z: 150 }, ...frame,
     });
   };
@@ -71,7 +65,7 @@ describe('the navigation as the guard sees it', () => {
   it('says story lines on foot through its queue and plans afresh after a jump', () => {
     const { nav, said, tick } = makeNav();
     tick(0.1, { x: 100, z: 0 });
-    expect(nav.storyLine('BRAINORB', 'The cowork is the other way.')).toBe(true);
+    nav.storyLine('BRAINORB', 'The cowork is the other way.');
     for (let i = 0; i < 10; i += 1) tick(0.1, { x: 100, z: 0 });
     expect(said.at(-1)).toEqual({ speaker: 'BRAINORB', text: 'The cowork is the other way.' });
     nav.jumped();
@@ -80,27 +74,19 @@ describe('the navigation as the guard sees it', () => {
     expect(nav.remainingM('g') as number).toBeLessThan(80);
   });
 
-  it('says no "turn round" while the handover pose settles', () => {
-    const { said, tick } = makeNav();
-    // Gigi boards with the scooter staged facing away; a frame later it faces the route.
-    tick(0.1, { x: 1000, z: 0, heading: -Math.PI / 2, riding: true, gigiAboard: true });
-    for (let i = 0; i < 20; i += 1) {
-      tick(0.1, { x: 1000 + i * 0.5, z: 0, heading: Math.PI / 2, speed: 5, riding: true,
-        gigiAboard: true });
-    }
-    expect(said.some((line) => /behind|turn/i.test(line.text))).toBe(false);
-  });
-
-  it('drops the leash line while Gigi has just said "turn round" from the trailer', () => {
+  it('says the leash line while the route lies behind: nobody else says turn round', () => {
     const { nav, said, tick } = makeNav();
     // Riding west, away from the goal: the route starts behind the scooter.
     for (let i = 0; i < 30; i += 1) {
-      tick(0.1, { x: 1000 - i, z: 0, heading: -Math.PI / 2, speed: 8, riding: true,
-        gigiAboard: true });
+      tick(0.1, { x: 1000 - i, z: 0, heading: -Math.PI / 2, speed: 8, riding: true });
     }
     expect(nav.state().turnAround).toBe(true);
-    expect(said.some((line) => line.speaker === SPEAKERS.gigi)).toBe(true);
-    expect(nav.storyLine('GIGI', 'The flat is the other way.')).toBe(false);
+    expect(said).toEqual([]);
+    nav.storyLine('BRAINORB', 'The flat is behind you. My agents can see it from here.');
+    for (let i = 0; i < 10; i += 1) {
+      tick(0.1, { x: 970 - i, z: 0, heading: -Math.PI / 2, speed: 8, riding: true });
+    }
+    expect(said.map((line) => line.speaker)).toEqual(['BRAINORB']);
   });
 });
 

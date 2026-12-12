@@ -136,7 +136,7 @@ const ARRIVAL_NEAR_M = 12;
 const MARKER_CELL_M = 32;
 /** Roofs reach past the walls and cover notches of a footprint: margin on the box, metres. */
 const ROOF_REACH_M = 0.8;
-/** A moved marker keeps mapped trees this far away, out of its ring, metres. */
+/** A moved marker keeps mapped trees this far away, in metres. */
 export const MARKER_TREE_M = 3.5;
 
 /** Distance from (x, z) to a rectangle on the ground, 0 inside, metres. */
@@ -166,7 +166,7 @@ export function markerGround(
     if (cell) cell.push(tree);
     else treeCells.set(key, [tree]);
   }
-  /** True if a mapped tree stands within MARKER_TREE_M of (x, z): it would grow in the ring. */
+  /** True if a mapped tree stands within MARKER_TREE_M of (x, z): keep the arrival clear. */
   const treeNear = (x: number, z: number): boolean => {
     const cx = Math.floor(x / MARKER_CELL_M);
     const cz = Math.floor(z / MARKER_CELL_M);
@@ -206,20 +206,20 @@ export function markerGround(
   }
   const near = (x: number, z: number): readonly { ring: Building['ring']; box: RoofRect }[] =>
     buckets.get(`${Math.floor(x / MARKER_CELL_M)}:${Math.floor(z / MARKER_CELL_M)}`) ?? [];
-  const ringM = CONFIG.markers.ringRadiusM + CONFIG.markers.ringWidthM / 2;
-  /** True if a footprint covers (x, z) or a point of the marker ring around it. */
-  const ringOnWall = (x: number, z: number): boolean => {
+  const radiusM = CONFIG.markers.openRadiusM;
+  /** True if a footprint covers (x, z) or a point of the clearance circle around it. */
+  const overlapsWall = (x: number, z: number): boolean => {
     const entries = near(x, z);
     for (let i = 0; i <= 8; i += 1) {
       const angle = (i / 8) * Math.PI * 2;
-      const px = i === 8 ? x : x + Math.cos(angle) * ringM;
-      const pz = i === 8 ? z : z + Math.sin(angle) * ringM;
+      const px = i === 8 ? x : x + Math.cos(angle) * radiusM;
+      const pz = i === 8 ? z : z + Math.sin(angle) * radiusM;
       if (entries.some((entry) => pointInRing(entry.ring, px, pz))) return true;
     }
     return false;
   };
   return {
-    open: (x, z) => isWalkable(grid, x, z) && !ringOnWall(x, z),
+    open: (x, z) => isWalkable(grid, x, z) && !overlapsWall(x, z),
     free: (x, z) =>
       isWalkable(grid, x, z) &&
       !treeNear(x, z) &&

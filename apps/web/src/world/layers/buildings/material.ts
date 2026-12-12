@@ -276,6 +276,42 @@ void secFitting(int surface) {
     secAlbedo = tint;
     return;
   }
+  if (surface == ${Surface.MarketGlass} || surface == ${Surface.MarketStall}) {
+    // Tall panes catch the sky. The lintel and jambs shelter the edges of the glass.
+    float jamb = min(uv.x, vSecParams.z - uv.x);
+    float rim = smoothstep(0.0, 0.13, min(jamb, uv.y));
+    secAlbedo = tint * mix(0.36, 1.09, smoothstep(0.0, 2.7, uv.y)) * (0.48 + 0.52 * rim);
+    secRough = 0.11;
+    secGlass = 0.78;
+    if (surface == ${Surface.MarketStall}) {
+      // A pair of stepped timber trays, 28 cm behind the glass. Slip the display past the
+      // external mullions at walking speed. The low tier keeps just the two painted shelves.
+      vec2 p = uv;
+      #ifndef SEC_FACADE_LITE
+      vec3 n = normalize(vSecWorldNormal);
+      vec3 eye = cameraPosition - vSecWorldPos;
+      p -= 0.28 * vec2(dot(eye.xz, vec2(n.z, -n.x)), eye.y) / max(dot(eye, n), 0.45);
+      #endif
+      float tray = secRect(p, vec2(0.03, -0.6), vec2(vSecParams.z - 0.03, 0.82), fw);
+      float row = floor(p.y / 0.41);
+      float slot = p.x + row * 0.34;
+      float bin = mod(floor(slot / 0.68) + row, 3.0);
+      vec3 crop = bin < 0.5 ? vec3(0.93, 0.28, 0.028)
+        : (bin < 1.5 ? vec3(0.48, 0.64, 0.065) : vec3(0.74, 0.073, 0.036));
+      float wood = secSpan(mod(p.y, 0.41), 0.0, 0.135, fw.y);
+      #ifndef SEC_FACADE_LITE
+      float divider = secSpan(mod(slot, 0.68), 0.0, 0.034, fw.x);
+      wood = max(wood, divider);
+      vec2 fruit = fract(vec2(slot / 0.136 + 0.5 * floor(p.y / 0.136), p.y / 0.136)) - 0.5;
+      float mound = 1.0 - smoothstep(0.35, 0.52, length(fruit - vec2(-0.045, 0.09)));
+      crop *= mix(0.32 + 0.66 * mound, 0.71, smoothstep(0.012, 0.062, px));
+      #endif
+      vec3 goods = mix(crop, vec3(0.29, 0.14, 0.057), wood);
+      secAlbedo = mix(secAlbedo, goods * 0.6, tray);
+      secEmissive = mix(vec3(0.038, 0.024, 0.011), goods * 0.31, tray) * uLit * rim;
+    }
+    return;
+  }
   if (surface == ${Surface.GlassRail}) {
     float rail = secSpan(uv.y, 0.99, 1.06, fw.y);
     float post = secSpanP(fract(vSecUv.x / 1.6) * 1.6, 0.0, 0.05, fw.x, 1.6);
@@ -448,7 +484,7 @@ export function createBuildingMaterial(
   material.name = 'buildings';
   applyBuildingTextures(material, uniforms, sets);
   extendMaterial(material, {
-    key: lite ? 'sec-buildings-2-lite' : 'sec-buildings-2',
+    key: lite ? 'sec-buildings-3-lite' : 'sec-buildings-3',
     uniforms,
     edit(shader) {
       addWorldVaryings(shader);

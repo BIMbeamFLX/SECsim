@@ -115,11 +115,50 @@ function floorLevels(plan: BuildingPlan, frame: EdgeFrame): number[] {
   return out;
 }
 
+/** Flower boxes hang from the top rail. The folded foliage and blooms share the house mesh. */
+function emitGeraniums(w: Writer, f: EdgeFrame, s: number, y: number, half: number, seed: number): void {
+  const point = (x: number, h: number, d: number): Vec3 => {
+    const [px, pz] = f.point(s + x, d);
+    return [px, y + h, pz];
+  };
+  const pot: Rgb = [179, 79, 48];
+  const rim: Rgb = [226, 126, 79];
+  const leaves: Rgb[] = [[43, 91, 44], [72, 123, 37], [96, 139, 52]];
+  const flowers: Rgb[] = [[242, 44, 53], [241, 76, 143], [255, 162, 64], [213, 53, 155]];
+  const random = mulberry32(seed);
+  const colour = flowers[Math.floor(random() * flowers.length)];
+  const centre = f.point(s, 0.56);
+  const rect = { cx: centre[0], cz: centre[1], ux: f.along[0], uz: f.along[2], halfL: half, halfW: 0.116 };
+  w.box(rect, y - 0.19, y - 0.035, Surface.Plain, pot, Surface.Plain, pot, true);
+  w.box({ ...rect, halfL: half + 0.02, halfW: 0.14 }, y - 0.035, y + 0.02,
+    Surface.Plain, rim, Surface.Plain, leaves[0], true);
+  const uv = [0, 0, 1, 0, 0.5, 1];
+  // Low-poly clusters have volume from the street below and from the scooter jump above.
+  function cluster(x: number, h: number, d: number, r: number, tint: Rgb) {
+    const a = point(x - r, h, d), b = point(x, h, d + r), c = point(x + r, h, d);
+    const top = point(x, h + r, d - r * 0.35), bottom = point(x, h - r, d);
+    for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+      w.face([p, q, top], uv, Surface.Plain, tint, UP);
+      w.face([p, q, bottom], uv, Surface.Plain, tint, DOWN);
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    const x = (i - 2) * half * 0.47, h = 0.045 + random() * 0.08;
+    cluster(x, h, 0.58, half * 0.38, leaves[i % 3]);
+    cluster(x + 0.025, h + 0.10, 0.66, 0.07 + random() * 0.045, colour);
+    if (i % 2 === 0) {
+      cluster(x, h - 0.12, 0.71, 0.12, leaves[0]);
+      cluster(x - 0.03, h - 0.19, 0.77, 0.073, colour);
+    }
+  }
+}
+
 /** Wrought iron balconies of traditional houses: basalt slab and a railing per window bay. */
 export function emitBalconies(w: Writer, plan: BuildingPlan): void {
   if (plan.style.facade !== Facade.Traditional) return;
   const outer = plan.outline;
   let budget = BALCONY.maxPerBuilding;
+  let boxes = 3;
   for (let i = 0; i < outer.length && budget > 0; i += 1) {
     if (!hasBalconyGeometry(plan, i, 0)) continue;
     const layout: WallLayout = plan.layouts[i];
@@ -147,6 +186,13 @@ export function emitBalconies(w: Writer, plan: BuildingPlan): void {
         w.wall(corners[1], corners[2], top, railTop, Surface.Rail, IRON, frame.out, top);
         w.wall(corners[0], corners[1], top, railTop, Surface.Rail, IRON, back, top);
         w.wall(corners[3], corners[2], top, railTop, Surface.Rail, IRON, frame.along, top);
+        // Dress only the lowest balcony row looking onto the walk. No separate draw or collider.
+        const boxSeed = hashInt(plan.seed32 ^ (i * 37 + bay));
+        if (layout.street && boxes > 0 && reach > 0.53 &&
+          floorY < frame.ground + plan.style.floorHeightM * 1.9 && boxSeed % 4 !== 0) {
+          emitGeraniums(w, frame, s, railTop, Math.min(reach - 0.08, 0.58), boxSeed);
+          boxes--;
+        }
         budget -= 1;
       }
     }

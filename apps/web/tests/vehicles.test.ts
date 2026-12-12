@@ -151,7 +151,7 @@ describe('stepScooter speed', () => {
 describe('stepScooter steering', () => {
   it('allows less steering angle the faster it goes', () => {
     const speeds = [0, 2, 4, 8, 12, 16, 22];
-    const angles = speeds.map(maxSteerAngle);
+    const angles = speeds.map((speed) => maxSteerAngle(speed));
     expect(angles[0]).toBe(SCOOTER.drive.steerMaxRad);
     for (let i = 1; i < angles.length; i += 1) {
       expect(angles[i]).toBeLessThanOrEqual(angles[i - 1]);

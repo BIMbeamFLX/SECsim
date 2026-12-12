@@ -11,6 +11,7 @@ import {
   keyHints,
   parseHints,
   reshowHints,
+  type RideKind,
   toggleHints,
   UI_KEYS,
 } from './controls';
@@ -43,7 +44,7 @@ export interface HudState {
   seaLevel: number;
   /** Speed of the ridden vehicle, km/h; null or absent on foot. */
   vehicleKmh?: number | null;
-  /** Hint shown at the bottom centre, e.g. "E: ride scooter". */
+  /** Interaction hint above the goal on the lower right, e.g. "E: ride scooter". */
   prompt?: string | null;
   /**
    * Active objective; replaces the nearest place in the goal chip. x, z: where it is. With a
@@ -65,6 +66,8 @@ export interface HudState {
   heading?: GroundPoint | null;
   /** False while First Light waits for its week: no Tab key hint. Default true. */
   antennas?: boolean;
+  /** What the player rides; the kick has no boost and no trailer. Default 'scooter'. */
+  vehicleKind?: RideKind;
 }
 
 /** Heads-up display: goal chip, key hints, prompts, the map attribution and the menu. */
@@ -258,7 +261,7 @@ export function createHud(
   slot('top', 'top');
   const bottom = slot('bottom', 'bottom');
 
-  const goal = el('div', 'hud-panel hud-goal', topLeft);
+  const goal = el('div', 'hud-panel hud-goal', bottom);
   const compass = el('div', 'hud-compass', goal);
   // The needle points up; the chip turns it towards the goal.
   const needle = icon('goal');
@@ -295,10 +298,12 @@ export function createHud(
   const prompt = el('div', 'hud-panel hud-prompt', bottom);
   prompt.hidden = true;
 
-  const attribution = el('button', 'hud-attrib', container);
+  const attribution = el('button', 'hud-panel hud-attrib', topRight);
   attribution.type = 'button';
-  attribution.textContent = OSM_CREDIT;
+  topRight.insertBefore(attribution, hints);
+  attribution.textContent = 'ⓘ';
   attribution.title = 'Credits and data sources';
+  attribution.setAttribute('aria-label', attribution.title);
 
   let statsShown = options.stats ?? readStored(STATS_KEY) === '1';
   stats.hidden = !statsShown;
@@ -337,12 +342,14 @@ export function createHud(
   let shownPrompt = '';
   let shownRiding: boolean | null = null;
   let shownAntennas: boolean | null = null;
+  let shownKind: RideKind | null = null;
   let quietUntil = 0;
   let clock: HintClock = { mode: 'auto', untilMs: performance.now() + HINTS_SHOW_S * 1000 };
 
-  function drawHints(riding: boolean, antennas: boolean): void {
+  function drawHints(riding: boolean, antennas: boolean, kind: RideKind): void {
+    shownKind = kind;
     hints.replaceChildren(
-      ...keyHints(riding, antennas).map((hint) => {
+      ...keyHints(riding, antennas, kind).map((hint) => {
         const item = el('span', 'hud-hint');
         item.append(...keyCaps(hint.keys), hint.label);
         return item;
@@ -399,16 +406,19 @@ export function createHud(
       // second showing whenever the way of moving changes.
       if (container.style.visibility === 'hidden') clock = reshowHints(clock, now, HINTS_SHOW_S);
       const antennas = state.antennas ?? true;
+      const kind = state.vehicleKind ?? 'scooter';
       if (riding !== shownRiding) {
         if (shownRiding !== null) clock = reshowHints(clock, now);
         shownRiding = riding;
         shownAntennas = antennas;
-        drawHints(riding, antennas);
+        drawHints(riding, antennas, kind);
       } else if (antennas !== shownAntennas) {
         // First Light opened: the Tab hint joins the line, shown once more.
         clock = reshowHints(clock, now);
         shownAntennas = antennas;
-        drawHints(riding, antennas);
+        drawHints(riding, antennas, kind);
+      } else if (kind !== shownKind) {
+        drawHints(riding, antennas, kind);
       }
       if (quietUntil > 0 && now >= quietUntil) {
         // The quiet after a handover is over: the first moment the keys matter.
