@@ -252,7 +252,7 @@ describe('deck2ts.mjs on a made-up deck', () => {
     const warned = run(odd);
     expect(warned.status).toBe(0);
     expect(warned.err).toMatch(/clip gigi-not-steal says "In short, you shall not steal\."/);
-    expect(warned.err).toMatch(/clip gigi-nowhere is not in \S*deck2ts-voice\.json/);
+    expect(warned.err).toContain(`clip gigi-nowhere is not in ${VOICE}`);
     // Without --voice the repo's own manifest is the one the cuts are checked against.
     expect(run(odd, null).err).toMatch(/clip gigi-nowhere is not in tools\/assets\/voice\.json/);
   });
@@ -345,7 +345,7 @@ describe("deck2ts.mjs refuses a deck that breaks Gigi's release", () => {
 
   it('fails when --voice names no file, rather than check nothing', () => {
     const result = run(deck(), `${VOICE}.missing`);
-    expect(result.err).toMatch(/--voice \S+\.missing: no such file/);
+    expect(result.err).toContain(`--voice ${VOICE}.missing: no such file`);
     expect(result.status).toBe(1);
   });
 });

@@ -134,7 +134,7 @@ const server = createServer((req, res) => {
   (gzip ? stream.pipe(createGzip({ level: 6 })) : stream).pipe(res);
 });
 
-// Only the local Windows launcher opts into port selection. A hosted preview must
+// Only local playtest launchers opt into port selection. A hosted preview must
 // fail on a busy port so a reverse proxy cannot quietly point to a different server.
 const localPlay = process.argv.includes('--local-play') && host === '127.0.0.1' && port === 5378;
 let current = port;
@@ -149,9 +149,14 @@ server.on('error', error => {
 });
 server.once('listening', () => {
   const login = open ? 'no login' : `login as "${user}"`;
-  const url = `http://${host}:${server.address().port}/?theme=local`;
+  const origin = `http://${host}:${server.address().port}`;
   console.log(`SECsim preview (${login}), serving ${root}`);
-  console.log(url);
+  if (localPlay && !fileFor('/world/meta.json') && fileFor('/world-fixture/meta.json')) {
+    console.log(`Small test world  ${origin}/?world=fixture&theme=local&intro=0`);
+    console.log(`With an external island server  ${origin}/?theme=local`);
+  } else {
+    console.log(`${origin}/?theme=local`);
+  }
   if (localPlay) console.log('Keep this window open. Press Ctrl+C to stop.');
 });
 server.listen(current, host);

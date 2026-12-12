@@ -6,7 +6,7 @@ import { findJoints, type JointKey } from '../src/player/avatar/joints';
 import { type FootSample, groundSpeed } from '../src/player/avatar/locomotion';
 import { applyDepthFix, type CharacterModel } from '../src/player/avatar/model';
 import { buildRidePose } from '../src/player/avatar/pose';
-import { describeLoadError } from '../src/player/avatar/warning';
+import { describeLoadError, modelWarnings } from '../src/player/avatar/warning';
 
 /** A standing stick figure: hips at 0.9 m, thighs and shins 0.4 m, ankles 0.1 m above y = 0. */
 function stubModel(): CharacterModel & { disposed: number } {
@@ -176,6 +176,21 @@ describe('createCharacterAvatar', () => {
     expect(onError).not.toHaveBeenCalled();
     expect(avatar.info().loaded).toBe(false);
   });
+});
+
+it('groups missing fixture models while preserving island and unexpected errors', () => {
+  const show = vi.fn();
+  const missing = describeLoadError(new Error('404'));
+  const fixture = modelWarnings(true, show);
+  fixture(`Builder: ${missing}`);
+  fixture(`Jin: ${missing}`);
+  fixture('Animation failed');
+  expect(show.mock.calls).toEqual([
+    ['Test world · Using stand-in characters'], ['Animation failed'],
+  ]);
+  const island = modelWarnings(false, show);
+  island(`Jin: ${missing}`);
+  expect(show).toHaveBeenLastCalledWith(`Jin: ${missing}`);
 });
 
 describe('describeLoadError', () => {

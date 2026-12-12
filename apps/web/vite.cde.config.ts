@@ -14,6 +14,7 @@ import {
 } from './scripts/cde';
 import { localOwner, saveUrl, signedSave } from './scripts/cde-write';
 import { rapierWasmFile } from './scripts/rapier-wasm';
+import { localWorld } from './scripts/local-world';
 
 /** Marker of every CDE endpoint in a URL path. */
 const API = '/__cde/';
@@ -194,7 +195,7 @@ function cdePlugin(): Plugin {
 export default defineConfig({
   base: './',
   publicDir: process.env.CDE_PUBLIC ?? 'public',
-  plugins: [rapierWasmFile(), cdePlugin()],
+  plugins: [rapierWasmFile(), localWorld(), cdePlugin()],
   server: {
     fs: {
       deny: [

@@ -232,6 +232,7 @@ let placesOnce: Promise<Map<number, string>> | null = null;
 
 /** Place names by nr from the game's world/locations.json; empty when it does not load. */
 export function loadPlaces(): Promise<Map<number, string>> {
+  if (!getIndex().worlds.includes('world')) return Promise.resolve(new Map());
   placesOnce ??= (async () => {
     try {
       const res = await fetch(`${GAME}world/locations.json`, { cache: 'no-store' });

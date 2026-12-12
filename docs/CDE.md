@@ -4,7 +4,8 @@ The Common Data Environment (CDE) puts the screenplay, playable lines, cast and 
 
 ## Open the editor
 
-Complete [Getting started](DEVELOPMENT.md#getting-started), then run this from the repository root on your working branch.
+On Linux, run `./dev.sh cde` from the repository root on your working branch. On any
+platform with the [dependencies installed](DEVELOPMENT.md#getting-started), you can also run
 
 ```sh
 corepack pnpm cde
@@ -45,9 +46,9 @@ The linked-source count measures coverage. Alternative replies can appear togeth
 ## Submit a proposal through GitHub
 
 Contributors and agents can review scenes without a Nostr account. Export the queue as
-`cde-changes.json` and share it in a GitHub issue in the private repository, or inspect the
-file and apply it on your own working branch. From the repository root, run the following
-with the path to your export.
+`cde-changes.json` and review it before sharing. Issues in the public repository are visible to everyone.
+Keep private drafts out of public issues. You can also apply the file on your working branch.
+From the repository root, run the following with the path to your export.
 
 ```sh
 node apps/web/scripts/cde.ts apply cde-changes.json

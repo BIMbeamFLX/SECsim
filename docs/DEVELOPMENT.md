@@ -4,6 +4,12 @@ For movement, UI or a first pull request, start with the small world included in
 
 ## Getting started
 
+On Linux, run `./dev.sh` for the game or `./dev.sh cde` for the editor. The launcher
+installs the locked JavaScript packages on first use and accepts Vite flags, for example
+`./dev.sh --port 5185`. Use a regular project directory outside `.cache/` or
+`private-archive/`. Both servers restrict access to these directories. For WSL, clone
+in your Linux home directory so Linux owns the dependencies and file watching works.
+
 Use a dedicated checkout and branch. Keep Windows and Linux virtual environments in separate checkouts. Install Node.js 24+, Corepack, Python 3.12+ and uv. Corepack reads the pinned pnpm version from `package.json`. If your Node installation omits Corepack, install it first. Run commands from the repository root unless stated otherwise.
 
 ```sh
@@ -12,7 +18,9 @@ corepack pnpm install --frozen-lockfile
 corepack pnpm dev
 ```
 
-Open [the fixture](http://127.0.0.1:5183/?world=fixture&theme=local&intro=0). If Vite picks another port, keep the query string and change the port. Walk with **WASD**, drag to look around and use **E** at a prompt. The fixture is small enough to check a camera fix before downloading any terrain. Browser saves belong to the exact origin, including host and port.
+The game and the editor's **Game** link use the bundled world if the local island is missing
+and no `VITE_ASSET_BASE` is configured. Restart Vite after adding or removing the island.
+To test that world even when you have the full pack, open [the fixture](http://127.0.0.1:5183/?world=fixture&theme=local&intro=0). If Vite picks another port, keep the query string and change the port. Walk with **WASD**, drag to look around and use **E** at a prompt. The fixture is small enough to check a camera fix before downloading any terrain. Browser saves belong to the exact origin, including host and port.
 
 ## The full island
 
@@ -86,4 +94,4 @@ uv run python -m tools.assets.music --check --dist apps/web/dist
 node apps/web/scripts/serve-private.mjs apps/web/dist 5378 127.0.0.1 --local-play
 ```
 
-The launcher retries busy ports through 5388. Use the printed URL. For Windows, package `dist/` alongside `Play-W1.cmd` and `serve-private.mjs` from `apps/web/scripts/`. Keep the editor, source inbox and private archives outside the package. Follow [Contributing](../CONTRIBUTING.md) to submit the change with test results and limitations.
+The launcher retries busy ports through 5388. Use the printed URL. For a portable ZIP, place `dist/` at the archive root alongside `Play-W1.sh`, `Play-W1.cmd` and `serve-private.mjs` from `apps/web/scripts/`. Test `sh Play-W1.sh` from the extracted folder on Linux. The launcher also prints a test-world link for a build that only contains the fixture. Keep the editor, source inbox and private archives outside the package. Follow [Contributing](../CONTRIBUTING.md) to submit the change with test results and limitations.

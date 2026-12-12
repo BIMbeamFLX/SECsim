@@ -1,6 +1,7 @@
 import { defineConfig } from 'vitest/config';
 import { portableTable } from './scripts/table-export';
 import { rapierWasmFile } from './scripts/rapier-wasm';
+import { localWorld } from './scripts/local-world';
 
 /**
  * The playtest beta (`pnpm build:beta`, mode `beta`) ends after week 1: VITE_DEMO_END=w1
@@ -16,6 +17,7 @@ export default defineConfig(({ mode }) => ({
   define: mode === 'beta' ? BETA_DEFINE : {},
   plugins: [
     rapierWasmFile(),
+    localWorld(),
     portableTable(),
     mode === 'beta' && {
       name: 'secsim-week-one-audio',
@@ -39,6 +41,6 @@ export default defineConfig(({ mode }) => ({
         '**/.git/**', '**/.cache/**', '**/private-archive/**',
       ],
     },
-    port: 5183, strictPort: false },
+    host: '127.0.0.1', port: 5183, strictPort: false },
   test: { environment: 'node', include: ['tests/**/*.test.ts'], testTimeout: 120000 },
 }));

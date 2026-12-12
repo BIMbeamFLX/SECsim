@@ -18,24 +18,36 @@ you check seems to be 21 seconds off.
 | A scene to write or review | [Open the Common Data Environment](#common-data-environment-cde) to compare the script with the game. |
 | A fresh checkout | [Run the small test world](#run-the-test-world). It includes sample terrain, roads and buildings for development. |
 | The approved island assets | [Run Funchal](#run-funchal) to play the story and check the full route. |
-| The private Windows playtest ZIP | [Play Week 1](#play-week-1). No source checkout is needed. |
+| The private playtest ZIP | [Play Week 1](#play-week-1). No source checkout is needed. |
 
 The full island data and licensed media are distributed separately. The Week 1 playtest
 remains private while clearance for the Sovereign Engineering name is pending.
 
 ## Run the test world
 
-Use Node.js 24 with Corepack. Run these commands from the repository root.
+**Linux quick start** uses Git, Node.js 24 and Corepack or pnpm 9.12.0.
+The first run installs the dependencies from the lockfile. Python is optional for playing.
+
+```sh
+git clone https://github.com/BIMbeamFLX/SECsim.git
+cd SECsim
+./dev.sh
+```
+
+Open the local address Vite prints, usually [127.0.0.1:5183](http://127.0.0.1:5183/).
+A fresh checkout opens the bundled test world with local audio and skips the opening.
+Walk with **WASD**, drag to look around and press **Esc** for the phone. Press **Ctrl+C**
+in the terminal to stop. Run `./dev.sh cde` for the [story editor](#common-data-environment-cde).
+
+On Windows or Linux you can also start Vite directly from the repository root.
 
 ```sh
 corepack pnpm install --frozen-lockfile
 corepack pnpm --filter @secsim/web dev
 ```
 
-Open the address Vite prints and append `?world=fixture&theme=local&intro=0`.
-The default is `http://localhost:5183/?world=fixture&theme=local&intro=0`.
-The query selects the bundled test world, uses local audio and skips the opening.
-You can check movement, the camera and the phone here. Week 1 locations need the full island.
+With the full island installed, [open the test world explicitly](http://127.0.0.1:5183/?world=fixture&theme=local&intro=0)
+to check movement without starting the story. Week 1 locations need the full island.
 
 Run two quick tests in a second terminal.
 
@@ -57,8 +69,13 @@ Generating terrain alone leaves out the separately licensed models, artwork and 
 
 ## Play Week 1
 
-On Windows, extract the complete playtest ZIP, install Node.js 24 and run `Play-W1.cmd`.
-Keep its terminal open and use the address it prints. The launcher tries another port if
+Install Node.js 24 and extract the complete private ZIP, including the `dist/` folder.
+
+- Linux users can run `sh Play-W1.sh` in the extracted folder. For older ZIPs, run
+  `node serve-private.mjs dist 5378 127.0.0.1 --local-play` from that folder.
+- Windows users can double-click `Play-W1.cmd`.
+
+Keep the terminal open and use the address it prints. The launcher tries another port if
 5378 is busy. To resume a save, use the same browser profile, host and port.
 
 During the opening, **N** advances a chapter and **Esc** skips to the ride. In town, follow
