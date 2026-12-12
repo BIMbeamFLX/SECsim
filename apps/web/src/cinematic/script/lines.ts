@@ -73,6 +73,14 @@ export const LINES = [
   // ===== Chapter 1 · FLOOR 4 ========================================
 
   // c00 · The riddle
+  { key: 'card.c00.yours', type: 'sign', speaker: null, mode: 'glance',
+    text: 'Your balance', note: 'The player starts with 21 seconds.' },
+  { key: 'card.c00.account', type: 'sign', speaker: null, mode: 'glance',
+    text: 'Account 384', note: 'The recipient stays anonymous until the third caption.' },
+  { key: 'card.c00.stamp', type: 'sign', speaker: null, mode: 'glance',
+    text: 'By waiting, you agreed.', note: 'Stamped after the bank reveals itself.' },
+  { key: 'card.c00.bank', type: 'sign', speaker: null, mode: 'glance',
+    text: 'Time-Savings Bank', note: 'Receives one second on every tick.' },
   { key: 'card.c00.riddle.1', type: 'caption', speaker: null,
     slot: 'quote.momo.q2',
     text: 'Everyone has some.',
@@ -107,8 +115,7 @@ export const LINES = [
     note: 's01 Floor 4. Monday.: narrator box.' },
   { key: 'hold.clockin', type: 'hold', speaker: null, mode: 'glance',
     text: 'Clocking in ...',
-    note: 's01: loading hold line, a quiet line at the foot of the riddle card c00. Shown while '
-          + 's01 waits for the world load and the studio sets; the card stays up, ticking.' },
+    note: 'Only when the office itself is still loading after the opening clock.' },
   { key: 'hold.clockin.sub', type: 'hold', speaker: null, mode: 'glance',
     text: 'The Time-Savings Bank thanks you for your patience.',
     note: 's01 Floor 4. Monday.: loading hold line over the frozen page. Hold sub-line (D3).' },

@@ -383,16 +383,7 @@ export interface ShotSpec {
    * stalled by the world load does not stretch it the way the frame-step cap would.
    */
   realTime?: boolean;
-  /**
-   * The loading screen in disguise (the riddle card): a hold after this shot, or a skip
-   * during it, keeps its page on screen with a quiet hint instead of going black.
-   */
-  loadingCard?: boolean;
-  /**
-   * A clock ticks once a second from the shot's start (at 0.5 s, 1.5 s ...), scheduled on the
-   * audio clock so a stalled frame does not bunch the ticks; it keeps ticking through a hold
-   * that keeps this shot's page.
-   */
+  /** One audio-clock tick per second during this shot only, starting at 0.5 s. */
   ticking?: boolean;
   /**
    * A living picture for this shot's hold, drawn by CSS on the compositor so it moves while
@@ -432,11 +423,7 @@ export interface ShotSpec {
    * the world, its sets and the warm-up views (engine/readiness.ts).
    */
   waitAll?: boolean;
-  /**
-   * Hold this shot until loading is quiet: the world is attached, its sets are built and the
-   * warm-up views are drawn. The world's build runs long tasks of seconds; behind this hold
-   * they stall the riddle card (a loadingCard), never a playing shot.
-   */
+  /** From this shot on, wait for world warm-up and settled frames before taking input. */
   waitQuiet?: boolean;
 }
 

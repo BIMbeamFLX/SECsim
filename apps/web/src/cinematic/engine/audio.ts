@@ -53,7 +53,7 @@ export interface Ambience {
    * Ticks are scheduled CLOCK_AHEAD_S ahead, so a stalled main thread does not bunch them; a
    * clock already running keeps its beat. Stopping silences the ticks already scheduled.
    */
-  setClock(firstInS: number | null): void;
+  setClock(firstInS: number | null, remainingS?: number): void;
   /** Start a music cue (null: none); the beds keep running under it. */
   setMusic(cue: MusicCue | null): void;
   /** Schedule one-off sounds such as gull calls. */
@@ -189,6 +189,7 @@ export function createAmbience(startMuted = false, shared?: SharedOutput): Ambie
   let level = 1;
   /** Audio clock time of the clock's next tick (null: stopped) and the bus its ticks use. */
   let tickAt: number | null = null;
+  let tickEnd = 0;
   let clockBus: GainNode | null = null;
   /** Where blip and hiss play into; the master bus unless the clock schedules. */
   let out: AudioNode | null = null;
@@ -298,7 +299,7 @@ export function createAmbience(startMuted = false, shared?: SharedOutput): Ambie
     }
     out = clockBus;
     try {
-      while (tickAt < now + CLOCK_AHEAD_S) {
+      while (tickAt < Math.min(now + CLOCK_AHEAD_S, tickEnd)) {
         tick(tickAt);
         tickAt += 1;
       }
@@ -498,7 +499,7 @@ export function createAmbience(startMuted = false, shared?: SharedOutput): Ambie
       wanted = name;
       apply();
     },
-    setClock(firstInS: number | null): void {
+    setClock(firstInS: number | null, remainingS = 0): void {
       if (firstInS === null) {
         if (tickAt === null) return;
         tickAt = null;
@@ -507,6 +508,7 @@ export function createAmbience(startMuted = false, shared?: SharedOutput): Ambie
         return;
       }
       if (!context || tickAt !== null) return;
+      tickEnd = context.currentTime + remainingS;
       tickAt = context.currentTime + Math.max(firstInS, 0);
       scheduleClock();
     },

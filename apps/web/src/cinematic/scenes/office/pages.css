@@ -1,47 +1,157 @@
-/* DOM pages of the office act: field guide, zine cover. */
+/* Bank ledger. Every transfer and the second hand share one finite step animation. */
 .cin-card {
   position: absolute;
   inset: 0;
+  background-color: #141414;
+  --dial: min(35vh, 24vw);
 }
 
-/* The card's clock: the second hand is a transform animation, so it ticks on the compositor
-   even while a long task of the world load holds the main thread. */
-.cin-card-clock {
-  position: absolute;
-  right: 4%;
-  top: 6%;
-  width: min(9vw, 12vh);
-  aspect-ratio: 1;
-}
-
-.cin-card-clock svg {
+.cin-card::before {
+  content: '';
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
+  background: radial-gradient(ellipse at 50% 35%, transparent 10%, #080808aa 94%);
 }
 
-.cin-card-hand {
+.cin-card-ledger {
+  --beat: calc(var(--ticks) * 1s) steps(var(--ticks), end) var(--phase) both;
   position: absolute;
-  left: calc(50% - 1px);
-  top: 12%;
-  width: 2px;
-  height: 38%;
-  background: #f7931a;
-  transform-origin: 50% 100%;
-  will-change: transform;
-  animation: cin-card-tick 60s steps(60, end) infinite;
+  top: 24%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(90%, 134vh);
+  display: grid;
+  grid-template-columns: 1fr var(--dial) 1fr;
+  align-items: center;
+  color: #efe7d8;
+  text-align: center;
+  font-family: var(--ui-font-mono, monospace);
+  font-variant-numeric: tabular-nums;
+}
+
+.cin-card-yours, .cin-card-bank {
+  background: linear-gradient(90deg, transparent, #101010, #101010, transparent);
+  padding: 1.9vh 0;
+  border-block: 3px double #e4d9c263;
+  margin-inline: 3%;
+}
+
+.cin-card-stamp {
+  position: absolute;
+  top: 85%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-4deg);
+  padding: 0.3em 0.65em;
+  color: #ffa431;
+  border: 0.2em double currentColor;
+  border-radius: 0.25em;
+  font: bold min(3.3vw, 2.9vh)/1.2 var(--ui-font-mono, monospace);
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+  white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cin-card-stamp:not([hidden]) { animation: cin-stamp-in 160ms ease-out; }
+}
+
+@keyframes cin-stamp-in {
+  from { opacity: 0; transform: translate(-50%, -50%) rotate(-9deg) scale(1.35); }
+  to { opacity: 1; transform: translate(-50%, -50%) rotate(-4deg); }
+}
+
+.cin-card-bank { color: #ff9e2b; }
+
+.cin-card-label {
+  text-transform: uppercase;
+  letter-spacing: 0.16em;
+  font-size: clamp(10px, min(1.22vw, 2.1vh), 28px);
+  font-weight: 700;
+  margin-bottom: 0.55em;
+}
+
+.cin-card-balance {
+  font: bold min(4.45vw, 7vh)/1 var(--ui-font-mono, monospace);
+  height: 1em;
+  overflow: hidden;
+}
+
+.cin-card-reel {
+  white-space: pre;
+  animation: cin-card-transfer var(--beat);
+}
+
+@keyframes cin-card-transfer {
+  from { transform: translateY(0); }
+  to { transform: translateY(calc(-1em * var(--ticks))); }
+}
+
+.cin-card-clock {
+  position: relative;
+  width: var(--dial);
+  aspect-ratio: 1;
+  margin: auto;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0.6vh #111, 0 0 0 0.75vh #9c9383, 0 1.6vh 3vh #000;
+}
+
+.cin-card-clock canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cin-card-hour, .cin-card-minute, .cin-card-hand {
+  position: absolute;
+  bottom: 50%;
+  left: 48%;
+  width: 4%;
+  height: 25%;
+  background: #181715;
+  transform-origin: center bottom;
+}
+
+.cin-card-minute { width: 2.6%; left: 48.7%; height: 39%; }
+
+.cin-card-hand {
+  left: 49.3%;
+  width: 1.4%;
+  height: 42%;
+  background: #ef7b09;
+  box-shadow: 0 0 1px #241b14;
+  animation: cin-card-tick var(--beat);
+}
+
+.cin-card-hand::after {
+  position: absolute;
+  content: '';
+  inset: 100% -55% -26%;
+  background: inherit;
+}
+
+.cin-card-pin {
+  position: absolute;
+  inset: 47%;
+  background: #ef7b09;
+  box-shadow: 0 0 0 2px #141414;
+  border-radius: 50%;
 }
 
 @keyframes cin-card-tick {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
+  from { transform: rotate(var(--from)); }
+  to { transform: rotate(var(--to)); }
 }
 
+@media (max-aspect-ratio: 1/1) {
+  .cin-card { --dial: min(23vh, 44vw); }
+  .cin-card-ledger { grid-template-columns: 1fr 1fr; gap: 2vh 0; }
+  .cin-card-clock { grid-row: 1; grid-column: 1 / -1; }
+  .cin-card-label { font-size: min(3.5vw, 2vh); letter-spacing: 0.04em; }
+  .cin-card-balance { font-size: min(8vw, 5vh); }
+  .cin-card-yours, .cin-card-bank { padding-block: 1vh; }
+}
+
+/* DOM pages of the office act: field guide, zine cover. */
 .op-hidden {
   visibility: hidden;
 }

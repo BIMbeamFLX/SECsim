@@ -565,7 +565,13 @@ const NORTH_UP = [0, 0, -1] as const;
 
 /** Camera of every office panel, keyed by shot id or `shot.panel`. */
 export const OFFICE_CAMERA: Readonly<Record<string, CameraMove>> = {
-  s01: still(AISLE_START, 3),
+  s01: {
+    from: { ...AISLE_START, pos: [-0.35, 1.67, 5.78], fov: 42 },
+    to: AISLE_START,
+    start: 0,
+    end: 3,
+    ease: 'inOut',
+  },
   s02: {
     from: AISLE_START,
     to: { pos: [-0.35, 1.6, 2.2], target: [-0.25, 1.35, -6], fov: 38 },

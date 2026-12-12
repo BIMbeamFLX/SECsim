@@ -22,22 +22,15 @@ export const MAX_DT_S = 0.1;
  * score in step; only a real stall slows the film down. Play shots keep MAX_DT_S.
  */
 export const FILM_MAX_DT_S = 0.25;
-/** Longest frame step in a realTime shot, seconds (a hidden tab must not run the card out). */
-export const REAL_TIME_MAX_DT_S = 5;
 
 /**
- * Film seconds one frame moves the playhead: the frame time capped at FILM_MAX_DT_S (MAX_DT_S
- * in a play shot), but in a realTime shot the wall clock up to the shot's end, so stalled frames
- * do not stretch it and the next shot still starts at its beginning. The shot's clock starts at
- * its first frame: the step that shows it is capped, so a stall before it (the start's setup)
- * is not taken off it.
+ * The opening card consumes visible wall time, including long main-thread stalls.
+ * Stop exactly at the cut so a late frame never eats the office's first shot.
  */
 export function filmStepS(rawS: number, shot: TimedShot, timeS: number): number {
   const raw = Math.max(rawS, 0);
-  const cap = shot.kind === 'play' ? MAX_DT_S : FILM_MAX_DT_S;
-  if (!shot.realTime || timeS <= shot.startS) return Math.min(raw, cap);
-  const left = Math.max(shot.endS - timeS, 0);
-  return Math.min(raw, Math.max(cap, Math.min(REAL_TIME_MAX_DT_S, left)));
+  if (shot.realTime) return Math.min(raw, Math.max(0, shot.endS - timeS));
+  return Math.min(raw, shot.kind === 'play' ? MAX_DT_S : FILM_MAX_DT_S);
 }
 
 /**
@@ -82,9 +75,9 @@ export function slowRun(count: number, rawS: number): number {
   return rawS > SLOW_FRAME_S ? count + 1 : 0;
 }
 
-/** Length of a shot on the timeline: planned, or longer if its text needs it (not play). */
+/** Length of a shot on the timeline: play and wall-clock shots have fixed lengths. */
 export function shotLengthS(spec: ShotSpec): number {
-  if (spec.kind === 'play') return spec.durationS;
+  if (spec.kind === 'play' || spec.realTime) return spec.durationS;
   return Math.max(spec.durationS, shotNeedS(spec));
 }
 

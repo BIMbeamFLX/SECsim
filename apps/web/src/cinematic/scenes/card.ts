@@ -1,37 +1,51 @@
 /**
- * The riddle card (c00): a splash page of black paper with grain, no 3D. It is ready the
- * moment it is asked, so the first picture stands as soon as the key is pressed; the captions
- * and the TICK are lettered by the engine from lines.ts. It is the loading screen in disguise:
- * the world loads behind it, and a hold after it keeps the page up. A small clock ticks in its
- * corner by a CSS animation of a transform, which the compositor runs while the world load
- * blocks the main thread: the card stays alive instead of looking stuck (jury 2026-11-22: 20 s
- * on a frozen card). Its hand steps on the shot's ticks (TICK_PHASE_S), which the engine plays
- * on the audio clock.
+ * The opening ledger. The same dial returns above the lift and in DECLINE!
+ * Only transforms move, so the counters still step during a world upload.
  */
+import { withArt2d } from '../../art2d';
 import type { Rng } from '../../util/random';
 import { TICK_PHASE_S } from '../engine/timeline';
 import type { CinematicContext, CinematicScene, SceneFactory } from '../engine/types';
+import { lineText } from '../script/text';
+import { clockHands, clockMinutes, clockSeconds } from './office/layout';
+import { clockFace } from './office/screens';
 
-/** Size of the grain tile in pixels. */
 const GRAIN_PX = 160;
 
-/** The ticking clock of the card: a face whose second hand steps once a second (CSS). */
-function clock(): HTMLDivElement {
-  const node = document.createElement('div');
-  node.className = 'cin-card-clock';
-  const ticks = Array.from({ length: 12 }, (_, i) => {
-    const a = (i / 12) * Math.PI * 2;
-    const p = (r: number): string =>
-      `${(50 + Math.sin(a) * r).toFixed(1)} ${(50 - Math.cos(a) * r).toFixed(1)}`;
-    return `<path d="M${p(37)}L${p(44)}" stroke="#efebe3" stroke-width="3"/>`;
-  }).join('');
-  node.innerHTML =
-    '<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46" ' +
-    `fill="none" stroke="#efebe3" stroke-width="4"/>${ticks}` +
-    '<path d="M50 50L50 30" stroke="#efebe3" stroke-width="5" stroke-linecap="round"/>' +
-    '<path d="M50 50L66 56" stroke="#efebe3" stroke-width="4" stroke-linecap="round"/></svg>' +
-    '<div class="cin-card-hand"></div>';
-  return node;
+function part(parent: HTMLElement, name: string): HTMLDivElement {
+  const el = document.createElement('div');
+  el.className = 'cin-card-' + name;
+  parent.append(el);
+  return el;
+}
+
+/** One strip per account, each row exactly one tick high. */
+function account(parent: HTMLElement, duration: number, bank: boolean): HTMLElement {
+  const panel = part(parent, bank ? 'bank' : 'yours');
+  const label = part(panel, 'label');
+  label.textContent = lineText(bank ? 'card.c00.account' : 'card.c00.yours');
+  const reel = part(part(panel, 'balance'), 'reel');
+  reel.textContent = Array.from({ length: duration + 1 }, (_, i) =>
+    '00:' + String(bank ? i : duration - i).padStart(2, '0')).join('\n');
+  return label;
+}
+
+function clock(parent: HTMLElement, duration: number): void {
+  const dial = part(parent, 'clock');
+  const { canvas, g } = clockFace(512);
+  dial.append(canvas);
+  // Optional: never wait for a texture before the first frame.
+  void withArt2d('intro-office-clock', (_, image) => {
+    g.drawImage(clockFace(512, image).canvas, 0, 0);
+  });
+  const hands = clockHands(clockMinutes('s01', 0));
+  part(dial, 'hour').style.transform = 'rotate(' + hands.hour + 'rad)';
+  part(dial, 'minute').style.transform = 'rotate(' + hands.minute + 'rad)';
+  const end = clockSeconds('s01', 0);
+  dial.style.setProperty('--from', (end - duration) * 6 + 'deg');
+  dial.style.setProperty('--to', end * 6 + 'deg');
+  part(dial, 'hand');
+  part(dial, 'pin');
 }
 
 /** A grain tile as a data URL: static noise, so it never moves (reduced motion included). */
@@ -53,44 +67,59 @@ function grainTile(rng: Rng): string {
   return canvas.toDataURL('image/png');
 }
 
-/** Engine entry: the card set. */
 export const createScene: SceneFactory = (): CinematicScene => {
   let page: HTMLDivElement | null = null;
-  let hand: HTMLDivElement | null = null;
-  /** Film time of the last update; a jump back (a replay, a seek) puts the hand in step again. */
-  let lastS = Number.POSITIVE_INFINITY;
+  let lastS = -1;
+  let sync = true;
+  let reveal: ((timeS: number) => void) | null = null;
   return {
     id: 'card',
     camera: null,
     async init(ctx: CinematicContext): Promise<void> {
       page = document.createElement('div');
       page.className = 'cin-card';
-      const tile = grainTile(ctx.rng('grain'));
-      page.style.background = `#141414 url(${tile}) repeat`;
-      page.style.backgroundSize = `${GRAIN_PX}px ${GRAIN_PX}px`;
-      const face = clock();
-      hand = face.querySelector<HTMLDivElement>('.cin-card-hand');
-      page.append(face);
+      page.style.backgroundImage = 'url(' + grainTile(ctx.rng('grain')) + ')';
+      const duration = ctx.shots[0].durationS;
+      page.style.setProperty('--ticks', String(duration));
+      const ledger = part(page, 'ledger');
+      ledger.setAttribute('aria-hidden', 'true');
+      ledger.style.setProperty('--phase', (TICK_PHASE_S - 1) + 's');
+      account(ledger, duration, false);
+      clock(ledger, duration);
+      const recipient = account(ledger, duration, true);
+      const stamp = part(page, 'stamp');
+      stamp.hidden = true;
+      stamp.textContent = lineText('card.c00.stamp');
+      const at = (key: string) => ctx.shots[0].cues.find(cue => cue.key === key)!.atS;
+      const bankAt = at('card.c00.bank');
+      const stampAt = at('card.c00.stamp');
+      reveal = timeS => {
+        if ((timeS >= bankAt) !== (lastS >= bankAt)) {
+          recipient.textContent = lineText(timeS >= bankAt ? 'card.c00.bank' : 'card.c00.account');
+        }
+        if ((timeS >= stampAt) !== (lastS >= stampAt)) stamp.hidden = timeS < stampAt;
+      };
     },
-    update(timeS: number): void {
-      const synced = timeS >= lastS;
+    update(timeS: number, dt: number): void {
+      if (!page) return;
+      reveal?.(timeS);
+      if (timeS < lastS || dt === 0 || timeS - lastS > 0.25) sync = true;
+      // The director mounts the page after its first update. Anchor only the three
+      // stepped transforms to film time once they have a document timeline.
+      if (sync && page.isConnected) {
+        const motions = page.querySelector('.cin-card-ledger')!.getAnimations({ subtree: true });
+        for (const motion of motions) motion.currentTime = timeS * 1000;
+        sync = motions.length === 0;
+      }
       lastS = timeS;
-      if (synced || !hand) return;
-      // Restart the hand's 60 steps so it moves on the shot's ticks (steps jump at the end of
-      // each second of the animation): the card starts at film time 0.
-      hand.style.animation = 'none';
-      void hand.offsetWidth;
-      hand.style.animation = '';
-      hand.style.animationDelay = `${-(timeS + 1 - TICK_PHASE_S)}s`;
     },
-    page(): HTMLElement | null {
-      return page;
-    },
+    page: () => page,
     dispose(): void {
       page?.remove();
       page = null;
-      hand = null;
-      lastS = Number.POSITIVE_INFINITY;
+      reveal = null;
+      lastS = -1;
+      sync = true;
     },
   };
 };

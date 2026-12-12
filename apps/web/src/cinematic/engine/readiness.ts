@@ -30,10 +30,8 @@ export interface LoadingSet {
 }
 
 /**
- * True when the shot can run. A waitAll shot holds for the studio sets only, so the film starts
- * as soon as the office is built; the first world shot holds for the world, its sets and the
- * warm-up views, so a cold shader cache stalls behind black and not in the film. A play shot of
- * a minigame holds until loading is quiet (INTRO.md section 5.1), and so does a waitQuiet shot.
+ * The office needs only its own set. The first game waits for all studio sets (waitAll)
+ * and a quiet world (waitQuiet). World shots also need the host and warm-up views.
  */
 export function canRunShot(
   shot: Pick<ShotSpec, 'stage' | 'waitAll' | 'kind' | 'waitQuiet'>,

@@ -256,9 +256,9 @@ office.
 
 ### Chapter 1 · FLOOR 4 (act 1)
 
-#### `c00` The riddle · 0:00 · 21 s · card (DOM page, no 3D), the loading screen in disguise
+#### `c00` The riddle · 0:00 · 21 s · card (DOM page, no 3D)
 
-- **Picture:** SPLASH page of black paper with grain. Three caption boxes appear one after another, a small TICK at the bottom right, a tiny source line, a small clock top right whose orange hand steps once a second. No 3D. The page stands the moment the key is pressed; the world loads behind it from that key on.
+- **Picture:** An office clock on black paper. Each tick transfers a second from your balance to account 384. The third caption exposes the Time-Savings Bank. At 16.8 s a stamp lands with the punchline “By waiting, you agreed.”
 - **Text** (key, kind, speaker: verbatim):
   - `card.c00.riddle.1` CAPTION: "Everyone has some."
   - `card.c00.riddle.2` CAPTION: "Nobody can make more."
@@ -269,30 +269,30 @@ office.
     secret." with "Michael Ende, Momo (1973) · own translation". Filled, it replaces the riddle
     lines and their credit (still 21 s), and s13 loses its setup "Nobody can make more."
   - `card.c00.sfx` SFX (glance): "TICK."
-- **Timing:** 21 s in total (Felix, 2026-12-11, in chat: "und beim intro die uhr mit zeit am anfang mach das ingesamt 21 sekunden lang"; it was 7 s). The captions keep the beats of the 7 s card stretched by 3: at 0.6, 6.15 and 12.3 s (pauses of 3.7 s and 4.1 s between them), the last one stands from 14.5 s to the cut; credit and TICK from the first picture. Text needs 14.8 s of 21 s. The card runs on the wall clock (`realTime`, steps up to 5 s), so the world build's long tasks behind it do not stretch it.
-- **Loading (fixup, 2026-12-11):** the card is the loading screen in disguise (`loadingCard`). The world loads (and builds on the intro's high tier) from the start key on, in parallel with the card. `s01` waits (`waitQuiet`, latched for every later shot, also after `N` or a seek) until the world is attached, its sets are built, the warm-up views are drawn and 1.5 s of frames ran under 100 ms (at most 8 s: a GPU that never runs under 100 ms a frame always waits the full 8 s after the build), so the build's garbage and late links land under the card. The gate is one function (`stepHolds` in `readiness.ts`, unit-tested). If loading is not done at 21 s, the card stays up: its clock keeps stepping (a CSS animation on the compositor) and ticking (audio clock), with a quiet line at its foot ('Clocking in ...'); no frozen frame, no black. The world draws only its warm-up views behind the card, never the last one again every frame. `Esc` during the card holds on the card ('Loading the island ...') until the world is on the game's tier. The tier is chosen once the world's data is loaded, just before the build, so an `Esc` on the card (the common case) builds the world once, on the game's tier (iGPU, `Esc` 5.2 s in: control 29.6 s later, before 38.1 s with two builds); an `Esc` during the build still rebuilds once. A skip later in the film holds on the tunnel picture of `s26` ('Loading the island ...') while the game rebuilds, not on plain black. Measured cold on the laptop's Intel iGPU, stored low, no `?quality` (FIX.md): card 21.0 s, `s01` 32.8 s after the key (before: 25.3 s of black, then the 7 s card, 32.3 s), chapter 1 wall 38.16 s for 38.16 s of film, no frame over 77 ms, score drift 0.19 s.
-- **Sound:** A single clock tick per second in the dark: 21 ticks at 0.5 to 20.5 s, scheduled 6 s ahead on the audio clock (`ticking`), so a stall does not bunch them; they go on through the hold after the card and stop at the cut.
+- **Timing:** The riddle captions land at 0.6, 6.15 and 12.3 s. The ledger and second hand share a finite 21-step animation. The shot consumes visible elapsed time up to the cut, including long frames. Hidden tabs pause the film.
+- **Loading:** The island builds in parallel. At 21 s the card leaves, even on a slow connection. Only the office set can hold `s01`. The first interactive game (`mg1`) waits for all sets, warm-up and the quiet-frame gate. Skipping uses the island loading transition.
+- **Sound:** Schedule 21 beats from 0.5 to 20.5 s on the audio clock. Never queue a beat beyond the cut.
 - **Teaches:** Opens the question the intro answers in s26 (time). Second reading for later: 'Nobody can make more.' returns as 'Twenty-one million. Ever.' (s13).
 - **Bridge:** Riddle → Q1 over the bay (s26).
-- **Out:** BZZT: the black page switches on as the tubes of s01 flicker (reduced motion: 0.4 s crossfade).
-- **Build:** scenes/card.ts: a studio set without 3D that shows a DOM page; its hand restarts on the shot's tick phase. `loadingCard`, `ticking`, `realTime` here; `waitQuiet`, waitAll and the hold 'Clocking in ...' on s01. Slot quote.momo.q2 replaces the three riddle lines and the credit once its wording is filled in (source line then 'Michael Ende, Momo (1973) · own translation').
-- **Accept:** The page visible <= 0.3 s after the key; at least 21.0 s on screen; the clock moves while the build blocks the main thread; every caption on screen for at least its reading time; chapter 1 after it with wall time equal to film time within 5 %, no frame over 250 ms, the score in step.
+- **Out:** The office clock takes over at 08:59:50 as the tubes flicker.
+- **Build:** `scenes/card.ts` shares the clock face with the office. The optional painted dial never blocks the card. The shot uses `realTime` and `ticking`.
+- **Accept:** Cut on the first frame at or after 21 seconds even if the island is still loading. No extra ticks or frozen ledger on hold or skip.
 
-#### `s01` Floor 4. Monday. · 0:07 · 3 s · office (studio)
+#### `s01` Floor 4. Monday. · 0:21 · 3 s · office (studio)
 
-- **Picture:** WIDE panel: the 2.39:1 frame sits inside the page margin. Black, then the ceiling tubes stutter on: at most two flashes in any second (today four in 0.9 s, office/layout.ts:182-193). Noir: ink lines, three greys, grey halftone in the shadows, paper grain. Caption top left, SFX at the tubes.
+- **Picture:** Slow push down the aisle: the 2.39:1 frame sits inside the page margin. Black, then the ceiling tubes stutter on: at most two flashes in any second. Noir: ink lines, three greys, grey halftone in the shadows, paper grain. Caption top left, SFX at the tubes.
 - **Text** (key, kind, speaker: verbatim):
   - `office.s01.sfx.1` SFX (glance): "BZZT"
   - `office.s01.sfx.2` SFX (glance): "BZZZT"
   - `office.s01.cap` CAPTION: "Floor 4. Monday. Again."
-  - `hold.clockin` HOLD (glance): "Clocking in ..." — Shown while c00 holds for the world load (on black) and while s01 holds for the studio sets (over the frozen c00 page).
+  - `hold.clockin` HOLD (glance) shows “Clocking in ...” only if the office itself is still loading.
   - `hold.clockin.sub` HOLD (glance): "The Time-Savings Bank thanks you for your patience." — Hold sub-line (D3). Slot quote.momo.q4 may replace it only where the hold is long enough for its reading time; never as a timed line.
 - **Timing:** text needs 2.9 s of 3 s.
 - **Sound:** Office hum bed (existing 'office').
 - **Teaches:** Place and tone: grey routine.
 - **Bridge:** 'Floor 4. Monday. Again.' ↔ 'Madeira, 17:30. Nobody asks about the 5 pm.' (s21).
 - **Out:** GUTTER SLIDE: the same wide panel carries on into the dolly.
-- **Build:** lightLevel() limited to two flashes per second, tested by sampling at 60 Hz. waitAll stays on s01; its hold shows 'Clocking in ...' over the frozen c00 page instead of black (director.ts:465). Comic preset 'noir'.
+- **Build:** lightLevel() limits flashes to two per second. Only the office set is required. Comic preset 'noir'.
 - **Accept:** Flash test passes; caption fully readable; first frame in the noir palette, orange only where keyed.
 
 #### `s02` Everybody is saving it · 0:10 · 5 s · office (studio)
@@ -1352,7 +1352,7 @@ Handover B of v1 stays (control passes at the Funchal town edge, never taken bac
 
 | Set | Stage | v2 change |
 | --- | --- | --- |
-| `card` (new) | studio, DOM only | The riddle page `c00`; stays visible, frozen, under any later hold. No 3D, no `waitAll`. |
+| `card` | studio, DOM only | The opening ledger leaves at the cut. No 3D or world readiness gate. |
 | `office` | studio | Comic pass; three Grey Gentlemen (fade parameter); plaque, poster, ceiling haze; ledger; wall switch "VOICE" and the balloon's off state; monitor pages suspended, IT notice, calendar, auto reply; pizza and roller cutter (still for `s13`); printer and zine; badge reader; scarf colleague; lift interior; split and strip panels; camera table keyed by shot id; flash limit in shot 1; lift cue relative to the shot end. |
 | `packing` | studio | `keepOrange`; PACK! animated in 3D (`s10`, no input): the things fly in, the lid says nope, the player drops onto it; tape, cable tail and bat handle. |
 | `cabin` | studio | Neighbour v2 and his ellipsis in `s11b`; grey passenger in 2C with fade; bowler and cigar insert; speaker-grille anchor; tray close-up camera; brochure and safety-card insert; STACK removed 2026-11-27; standing pose (`s19b`); camera table keyed by shot id; route fallbacks for new cabin ids. Round 15: a real single-aisle interior and seated crowd figures (13.3). |
@@ -1563,7 +1563,7 @@ still carry. Also noted: laughs, skips, the minigames played, perceived length.
 13. **The office as a bank branch.** Floor 4 is "Branch 384" of the Time-Savings Bank, and its
     manager cuts the pizza. Keep, or make the office a neutral company that merely uses the bank?
 14. **Length of the riddle card `c00`.** Answered by Felix (2026-12-11): 21 s in total; built,
-    and the card is now the loading screen in disguise.
+    and the clock now cuts to the office after 21 seconds.
 15. **The bay reveal on the game's tier.** The intro plays on high up to the tunnel in `s26`; the
     game takes its own tier there, so `s26` and `s27` (the bay) render on it, after the ride
     through the tunnel (8.7 s on the Intel iGPU, a moving CSS picture, not black). Keep it, or
@@ -1587,7 +1587,7 @@ look and the polish of the transitions. All three are in (branch `feat/intro-v2`
 | World stage `engine/worldcomic.ts` (C5) | Built as comic-lite: paper margin and ink frame round the live panel, printed halftone screen and paper grain over the game canvas, DOM insets of the set, balloons; no cinema bars on comic world shots. The `uComic` term in `render/post.ts` is not built (round 5 owns the file; it needs coordination). |
 | Dissolve | Built: `dissolveS: 2` on `s26b`; the comic amount reaches 0 on the handover frame; frames and insets slide off, screen, grain and lettering fade; `s27` is the plain game look. |
 | Fonts | Prepared, not downloaded (A5): the lettering asks for Bangers, Comic Neue, Special Elite and Patrick Hand first and falls back to the generic families. The four files need Felix's yes to be fetched (`apps/web/public/fonts/README.md`). The trailer labels and runway numbers no longer name brand fonts. |
-| Chapters, keys, holds, the card, sound | Built (A6 to A8, C): `N` and "next ▸", `Esc`, holding `Space`, the skip button; zine pages turn on a click, the right arrow or `Enter`, the left arrow goes back; holds keep the last studio page; procedural one-shots (C adds engine, screech, applause, doors, kling, clatter) and the placeholder cue `INTRO_ISLAND` from the window of `s14` on (the office tick as the hi-hat of a slow beat); `INTRO_GREY` and `INTRO_LIFT` stay bed switches. |
+| Chapters, keys, holds, the card, sound | Built (A6 to A8, C): `N` and "next ▸", `Esc`, holding `Space`, the skip button; zine pages turn on a click, the right arrow or `Enter`, the left arrow goes back; holds keep the last studio page except the opening ledger; procedural one-shots (C adds engine, screech, applause, doors, kling, clatter) and the placeholder cue `INTRO_ISLAND` from the window of `s14` on (the office tick as the hi-hat of a slow beat); `INTRO_GREY` and `INTRO_LIFT` stay bed switches. |
 | Office act `c00` to `s09c` (A9) | Built, simplifications as listed in section A: procedural Grey Gentlemen without hat bands, the field guide and the cover as SVG ink. `s05c` now keeps its pizza panel for `s13`. |
 | Minigames (B1 to B7) | Built: the frame and DECLINE!, STACK! (removed 2026-11-27), SEAL!, CATCH! as written in section B (PACK! was built too and became a 3D animation in `s10` on 2026-11-26); results into the sets (hour flowers, paler Grey Gentlemen in the office and in 2C, the rebuilt tower, the player's seal on Gigi's sign). |
 | Chapter 3 · THE GATE (C2) | Built: `s11` high over row 1 past the Grey Gentleman in 2C (paler with every declined card) reading the bank's brochure (its cover a DOM sign), the seat pocket's product page and safety card as drawn insets, PA tails to the grille; `s11b` the ellipsis (the left panel is captured before he sits there) with "gm!", the thought "It's 4 pm." and the T-shirt print; `s11c` the two-shot. Zine `z0` to `z6` as click-advance pages over the soft cabin: ink SVG drawings (paper bags instead of faces, closed shop doors with years only, an island with one bridge and many boats, the pumpkin, the noticeboards with the sealed note, the flag of a key and a pencil), words live from `lines.ts` in the drawing's coordinates, the neighbour's thumb on the edge, purple only from Z5; 44.98 s on auto-turn. The viewer (`zine/viewer.ts`) shows the pages and the field guide again. |

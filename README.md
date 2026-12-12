@@ -21,8 +21,8 @@ then double-click **`Play-W1.cmd`**. Keep the window open and use the exact link
 The launcher tries port 5378 first. If another server is already there, it picks a free port.
 
 The browser stores your save locally. To continue later, use the same browser,
-host and port. The first visit opens with a 21-second clock while the island loads. On a slow
-machine the clock keeps ticking until the world is ready. Press **Esc** to skip the intro.
+host and port. The first visit opens with a 21-second clock while the island loads. The office
+opens after 21 seconds. The first minigame waits for the island to finish loading. Press **Esc** to skip the intro.
 
 | Action | Controls |
 | --- | --- |

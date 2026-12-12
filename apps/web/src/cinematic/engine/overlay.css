@@ -275,27 +275,6 @@
   opacity: 0.75;
 }
 
-/* A hold over the riddle card: a quiet line at its foot; the card is the loading screen. */
-.cin-hold-quiet {
-  top: auto;
-  bottom: 5vh;
-  width: min(360px, 70vw);
-  transform: translateX(-50%);
-  color: #efebe3;
-  font: 13px/1.3 var(--ui-font, system-ui, sans-serif);
-  opacity: 0.55;
-}
-
-.cin-hold-quiet .cin-hold-sub {
-  margin-top: 2px;
-  font-size: 11px;
-}
-
-.cin-hold-quiet .cin-hold-line {
-  height: 1px;
-  margin-top: 6px;
-}
-
 /* A hold over the frozen page: a HUD panel at the bottom instead of a black screen. */
 .cin-hold-frozen {
   top: auto;

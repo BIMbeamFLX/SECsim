@@ -25,7 +25,6 @@ import {
   letterboxAt,
   locate,
   MAX_DT_S,
-  REAL_TIME_MAX_DT_S,
   SLOW_FRAME_S,
   SLOW_RUN,
   slowRun,
@@ -184,7 +183,9 @@ describe('intro shot list', () => {
     for (const cue of card.cues) expect(cue.untilS).toBe(CARD_S);
     // The clock ticks on the audio clock, not as frame-fired sfx: 21 ticks in the card.
     expect(card.ticking).toBe(true);
-    expect(card.sfx ?? []).toHaveLength(0);
+    expect(card.sfx?.some(sound => sound.name === 'tick')).toBe(false);
+    expect(at('card.c00.bank')).toBeCloseTo(at('card.c00.riddle.3')!, 9);
+    expect(at('card.c00.stamp')).toBe(card.sfx?.find(sound => sound.name === 'stamp')?.at);
     let ticks = 0;
     for (let t = tickDelayS(0); t < CARD_S; t += 1) ticks += 1;
     expect(ticks).toBe(CARD_S);
@@ -196,8 +197,6 @@ describe('intro shot list', () => {
     expect(tickDelayS(0.5)).toBe(0);
     expect(tickDelayS(0.7)).toBeCloseTo(0.8, 9);
     expect(tickDelayS(20.9)).toBeCloseTo(0.6, 9);
-    // In a hold after the card the beat runs on: the next tick after 21 s is at 21.5 s.
-    expect(tickDelayS(CARD_S)).toBeCloseTo(0.5, 9);
     for (let s = 0; s < 30; s += 0.37) {
       const d = tickDelayS(s);
       expect(d).toBeGreaterThanOrEqual(0);
@@ -230,12 +229,28 @@ describe('intro shot list', () => {
     expect(filmStepS(0.2, next, next.startS + 1)).toBeCloseTo(0.2, 9);
     const play = timeline.shots.find((item) => item.kind === 'play') as TimedShot;
     expect(filmStepS(0.2, play, play.startS + 1)).toBe(MAX_DT_S);
-    // A stall of the world build (up to about 4 s) is taken off the card whole; a hidden tab
-    // does not run the card out in one step.
-    expect(filmStepS(3.9, timeline.shots[0], 0.5)).toBeCloseTo(3.9, 9);
-    expect(filmStepS(30, timeline.shots[0], 0.5)).toBe(REAL_TIME_MAX_DT_S);
-    // The card's clock starts at its first frame: a stall before it is not taken off the card.
-    expect(filmStepS(0.99, timeline.shots[0], 0)).toBe(FILM_MAX_DT_S);
+    // A long upload during the card consumes wall time without advancing past the cut.
+    expect(filmStepS(8.9, timeline.shots[0], 0.5)).toBeCloseTo(8.9, 9);
+    expect(filmStepS(30, timeline.shots[0], 0.5)).toBe(CARD_S - 0.5);
+    expect(filmStepS(0.2, timeline.shots[0], 20.98)).toBeCloseTo(0.02, 9);
+  });
+
+  it('leaves the riddle at 21 s even if the island is still loading', () => {
+    let officeReady = false;
+    const core = createCore(timeline, {
+      isReady: s => s.scene === 'card' || (s.scene === 'office' && officeReady),
+      worldReady: () => false,
+    });
+    core.start();
+    core.advance(CARD_S);
+    expect(core.shot.id).toBe('s01');
+    expect(core.phase).toBe('holding');
+    officeReady = true;
+    core.advance(1);
+    expect(core.phase).toBe('playing');
+    expect(core.timeS).toBe(CARD_S);
+    core.advance(0.1);
+    expect(core.timeS).toBeCloseTo(21.1);
   });
 
   it('takes the game tier only under the black cut into the bay', () => {

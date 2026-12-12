@@ -554,15 +554,18 @@ function liftAndClock(
   ]);
   add(root, new Mesh(frame, steel));
 
-  const faceTex = toTexture(clockFace(Math.round(256 * scale)));
+  const dialSize = Math.round(256 * scale);
+  const faceTex = toTexture(clockFace(dialSize));
+  swapInPicture('intro-office-clock', faceTex, image => clockFace(dialSize, image));
   textures.push(faceTex);
   const r = CLOCK.radiusM;
-  const rim = new Mesh(new CylinderGeometry(r + 0.015, r + 0.015, 0.05, 40), MAT.dark());
+  // Taper the metal housing into the glass so it catches the strip lights in the close-up.
+  const rim = new Mesh(new CylinderGeometry(r + 0.018, r + 0.006, 0.05, 64), MAT.metal());
   rim.rotation.x = Math.PI / 2;
   rim.position.set(CLOCK.x, CLOCK.y, CLOCK.z);
   add(root, rim);
   const face = new Mesh(
-    new CircleGeometry(r, 40),
+    new CircleGeometry(r, 64),
     new MeshStandardMaterial({ map: faceTex, roughness: 0.35 }),
   );
   face.position.set(CLOCK.x, CLOCK.y, CLOCK.z - 0.027);

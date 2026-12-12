@@ -65,24 +65,20 @@ const NOTHING: LoadReadiness = {
 };
 
 describe('intro load order', () => {
-  it('plays the card at once and holds the office until loading is quiet', () => {
-    const card = INTRO_SHOTS[0];
+  it('cuts to the office on its own readiness and waits for quiet at the first game', () => {
+    const [card, office] = INTRO_SHOTS;
     expect(card.scene).toBe('card');
-    // The riddle card is the loading screen in disguise: it plays at once, on nothing loaded.
-    expect(card.loadingCard).toBe(true);
-    expect(card.waitQuiet).toBeFalsy();
+    expect(card.realTime).toBe(true);
     expect(canRunShot(card, NOTHING)).toBe(true);
-    // The world's build runs long tasks of seconds: the film after the card waits for them.
-    const first = INTRO_SHOTS[1];
-    expect(first.scene).toBe('office');
-    expect(first.waitQuiet).toBe(true);
-    expect(first.waitAll).toBe(true);
-    expect(first.hold).toBe('hold.clockin');
-    expect(INTRO_SHOTS.filter((shot) => shot.waitQuiet)).toHaveLength(1);
-    expect(canRunShot(first, { ...NOTHING, studio: true })).toBe(false);
-    expect(canRunShot(first, { ...ALL_READY, quiet: false })).toBe(false);
-    expect(canRunShot(first, { ...ALL_READY, studio: false })).toBe(false);
-    expect(canRunShot(first, ALL_READY)).toBe(true);
+    expect(office.scene).toBe('office');
+    expect(canRunShot(office, NOTHING)).toBe(true);
+    expect(canRunShot(office, { ...ALL_READY, own: false })).toBe(false);
+    expect(office.hold).toBe('hold.clockin');
+    const game = INTRO_SHOTS.find(shot => shot.kind === 'play')!;
+    expect(INTRO_SHOTS.filter(shot => shot.waitQuiet)).toEqual([game]);
+    expect(canRunShot(game, { ...ALL_READY, quiet: false })).toBe(false);
+    expect(canRunShot(game, { ...ALL_READY, studio: false })).toBe(false);
+    expect(canRunShot(game, ALL_READY)).toBe(true);
   });
 
   it('plays the studio film before the first world shot without waiting on the world', () => {
@@ -91,8 +87,7 @@ describe('intro load order', () => {
     expect(timeline.shots[firstWorld].id).toBe('s12');
     expect(timeline.shots[firstWorld].startS).toBeGreaterThan(60);
     const loading: LoadReadiness = { ...NOTHING, studio: true };
-    // s01 waits for quiet loading (above); the studio shots after it then never wait on it.
-    for (const shot of timeline.shots.slice(2, firstWorld)) {
+    for (const shot of timeline.shots.slice(1, firstWorld)) {
       // A minigame never takes input while the world loads (INTRO.md section 5.1).
       expect(canRunShot(shot, loading), shot.id).toBe(shot.kind !== 'play');
       expect(canRunShot(shot, { ...loading, host: true, world: true, quiet: true })).toBe(true);

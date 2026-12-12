@@ -46,11 +46,8 @@ export interface Overlay {
   setSubtitleLift(px: number): void;
   setHint(text: string | null): void;
   setSlate(text: string | null): void;
-  /**
-   * Hold line; frozen keeps the last page visible under it instead of black, quiet makes it a
-   * small line at the foot of that page (over the riddle card, the loading screen in disguise).
-   */
-  setHold(text: string | null, sub?: string | null, frozen?: boolean, quiet?: boolean): void;
+  /** A frozen hold leaves the last studio page under the message. */
+  setHold(text: string | null, sub?: string | null, frozen?: boolean): void;
   /** A moving picture over the black of a hold, run by CSS on the compositor (null: none). */
   setHoldArt(name: 'tunnel' | null): void;
   setProgress(fraction: number): void;
@@ -216,10 +213,9 @@ export function createOverlay(container: HTMLElement, handlers: OverlayHandlers)
       slate.hidden = text === null;
       if (text !== null && slate.textContent !== text) slate.textContent = text;
     },
-    setHold(text: string | null, sub: string | null = null, frozen = false, quiet = false): void {
+    setHold(text: string | null, sub: string | null = null, frozen = false): void {
       hold.hidden = text === null;
-      hold.classList.toggle('cin-hold-frozen', frozen && !quiet);
-      hold.classList.toggle('cin-hold-quiet', quiet);
+      hold.classList.toggle('cin-hold-frozen', frozen);
       if (text !== null && holdText.textContent !== text) holdText.textContent = text;
       holdSub.hidden = !sub;
       if (sub && holdSub.textContent !== sub) holdSub.textContent = sub;

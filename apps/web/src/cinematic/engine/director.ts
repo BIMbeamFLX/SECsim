@@ -226,11 +226,7 @@ export interface Intro {
   readonly api: IntroDebugApi;
   /** Resolves once the player has control (natural end or skip). */
   readonly finished: Promise<{ skipped: boolean }>;
-  /**
-   * Resolves when the world may load: the player started the film (the first shot holds on
-   * its line until loading is quiet), or a skip was asked for (skipped true: build the world on
-   * the game's own tier, not the intro's).
-   */
+  /** Start loading on the gate gesture. An early skip builds directly on the game's tier. */
   readonly worldDue: Promise<{ skipped: boolean }>;
   /** Show the start screen, or start at once without one. */
   start(): void;
@@ -357,9 +353,8 @@ export function createIntro(options: IntroOptions): Intro {
     timeline.shots.find((shot) => shot.waitQuiet)?.index ?? Number.POSITIVE_INFINITY;
   /**
    * Calm and settle counters (readiness.ts): `settled` once loading was quiet and the frames
-   * calm after it, so the shots from quietFrom on may run (a seek or a chapter jump past the
-   * card waits for it too, under the card); `tierSettled` once the game's rebuild for its tier
-   * is done and the frames calm after it. Both latch.
+   * calm after it, so the shots from quietFrom on may run (including chapter jumps).
+   * tierSettled tracks the same after rebuilding on the game's own tier. Both latch.
    */
   let holds = HOLD_START;
   /**
@@ -1423,13 +1418,13 @@ export function createIntro(options: IntroOptions): Intro {
     const playHold =
       holding && ready && shot.kind === 'play' && entry?.stage === 'studio' && !core.handedOver;
     // A hold keeps the last studio page on screen, frozen, instead of going black.
-    // The riddle card (loadingCard) also stays up under a skip that waits for the world.
+    // A timed opening page always leaves on the cut, including skips and cold office loads.
     const frozen =
       holding &&
       !playHold &&
       presented !== null &&
       presented.studio &&
-      (presented.shot.id !== shot.id || presented.shot.loadingCard === true) &&
+      !presented.shot.realTime && presented.shot.id !== shot.id &&
       !core.handedOver;
     const running = !holding && !gate;
     const drawing = running || playHold;
@@ -1460,9 +1455,7 @@ export function createIntro(options: IntroOptions): Intro {
     if (frozen) {
       studioOnScreen = true;
       comicPage = presented?.comic === true;
-      // The world stays hidden under every frozen page (the riddle card and any other studio
-      // page a hold keeps up): it draws only its warm-up views (warmWorld), not the last of
-      // them again every frame behind the page.
+      // Under a frozen studio page draw only the warm-up views of the world.
       control.render = false;
       control.camera = null;
     } else if (entry && ready && !core.handedOver) {
@@ -1522,11 +1515,10 @@ export function createIntro(options: IntroOptions): Intro {
       }
     }
     if (running && ready) playSfx(shot, localS);
-    // The card's clock ticks on the audio clock while it plays and while a hold keeps it up.
-    const ticking = running && ready ? shot : frozen ? (presented?.shot ?? null) : null;
-    if (ticking?.ticking && !core.handedOver) {
-      const local = ticking === shot ? localS : ticking.durationS;
-      ambience?.setClock(tickDelayS(local));
+    // Never schedule a tick beyond the cut, even when a world upload blocks the next frame.
+    if (running && ready && shot.ticking && !core.handedOver && !document.hidden) {
+      if (seeked) ambience?.setClock(null);
+      ambience?.setClock(tickDelayS(localS), shot.durationS - localS);
     } else ambience?.setClock(null);
     seeked = false;
     const warming = warmWorld(dt, studioOnScreen && running);
@@ -1549,9 +1541,7 @@ export function createIntro(options: IntroOptions): Intro {
       ? 'ui.hold.island'
       : (shot.hold ?? (waiting ? 'ui.hold.island' : 'ui.hold.loading'));
     const sub = shot.holdSub && !core.skipped ? lineWithCredit(shot.holdSub) : null;
-    // Over the riddle card the hold is a quiet line: the card itself is the loading screen.
-    const quiet = frozen && presented?.shot.loadingCard === true;
-    overlay.setHold(holding ? lineWithCredit(holdKey) : null, holding ? sub : null, still, quiet);
+    overlay.setHold(holding ? lineWithCredit(holdKey) : null, holding ? sub : null, still);
     // A skip rides the tunnel too while the game rebuilds for its tier (not plain black).
     const art = shot.holdArt ?? (core.skipped ? 'tunnel' : null);
     overlay.setHoldArt(holding && !still && !core.handedOver ? art : null);
@@ -1580,7 +1570,9 @@ export function createIntro(options: IntroOptions): Intro {
     // Animation and input steps stay capped; the playhead follows the wall clock in a card.
     const raw = (now - last) / 1000;
     const dt = Math.min(Math.max(raw, 0), MAX_DT_S);
-    const filmDt = core.phase === 'playing' ? filmStepS(raw, core.shot, core.timeS) : dt;
+    // Start the clock on its first visible frame. The gate and renderer setup are free.
+    const paused = core.shot.realTime && (document.hidden || presented?.shot !== core.shot);
+    const filmDt = paused ? 0 : filmStepS(raw, core.shot, core.timeS);
     last = now;
     if (tierPaintFrames > 0) {
       tierPaintFrames -= 1;
@@ -1733,6 +1725,12 @@ export function createIntro(options: IntroOptions): Intro {
 
   function onVisibility(): void {
     if (document.hidden) releaseSpace();
+    if (core.shot.realTime) {
+      // A suspended tab is not a slow frame. Re-sync the dial and audio on return.
+      last = performance.now();
+      if (document.hidden) ambience?.setClock(null);
+      else seeked = true;
+    }
   }
 
   /** Turn a zine page: on ends it now, back seeks to the page before (or this page's start). */

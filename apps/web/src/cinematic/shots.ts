@@ -71,14 +71,7 @@ const WIDE: readonly PanelSpec[] = [{ id: 'main', rect: 'wide' }];
 /** One FULL panel over the page area. */
 const FULL: readonly PanelSpec[] = [{ id: 'main', rect: 'full' }];
 
-/**
- * Length of the riddle card c00, the clock at the very start: 21 s in total (Felix,
- * 2026-12-11: "und beim intro die uhr mit zeit am anfang mach das ingesamt 21 sekunden lang").
- * It is the loading screen in disguise: the world loads behind it from the start key on, and
- * if it is not built after 21 s the card holds, its clock still ticking, until it is. Its
- * captions keep the beats of the old 7 s card, stretched by 3: they appear at 0.6, 6.15 and
- * 12.3 s (pauses between them); the clock ticks once a second, 21 ticks in the card.
- */
+// A fixed-length cold open. The loading gate belongs to the first playable shot.
 export const CARD_S = 21;
 
 /** Chapter 1 · FLOOR 4: from the riddle to "Who sent it?" (act 1, noir with orange). */
@@ -90,11 +83,7 @@ const CHAPTER_1: readonly ShotSpec[] = [
     durationS: CARD_S,
     scene: 'card',
     stage: 'studio',
-    // The world loads from the start key on (Intro.worldDue); its long tasks may stall this
-    // page's frames, so it runs on the wall clock, its clock hand is a CSS animation and its
-    // ticks are scheduled on the audio clock. s01 waits for quiet loading behind this page.
     realTime: true,
-    loadingCard: true,
     ticking: true,
     place: 'Riddle card',
     kind: 'page',
@@ -111,7 +100,12 @@ const CHAPTER_1: readonly ShotSpec[] = [
       { key: 'card.c00.riddle.3', place: 'center' },
       { key: 'card.c00.credit', place: 'bottom-left' },
       { key: 'card.c00.sfx', pos: [0.9, 0.86] },
+      { key: 'card.c00.yours', prop: true },
+      { key: 'card.c00.account', prop: true },
+      { key: 'card.c00.bank', prop: true, at: 12.3 },
+      { key: 'card.c00.stamp', prop: true, at: 16.8 },
     ],
+    sfx: [{ at: 16.8, name: 'stamp', gain: 0.7 }],
     ambience: 'none',
   },
   {
@@ -138,10 +132,6 @@ const CHAPTER_1: readonly ShotSpec[] = [
     ],
     ambience: 'office',
     music: 'INTRO_GREY',
-    waitAll: true,
-    // The world's build runs long tasks of seconds: the film starts only once it is done, so
-    // no playing shot stalls; until then the riddle card stays up, ticking (loadingCard).
-    waitQuiet: true,
     hold: 'hold.clockin',
     holdSub: 'hold.clockin.sub',
     out: 'slide',
@@ -285,6 +275,9 @@ const CHAPTER_1: readonly ShotSpec[] = [
     palette: 'noir',
     panels: [{ id: 'main', rect: 'full', content: 'still' }],
     textAt: 0,
+    // Protect the first input window and later jumps from world uploads.
+    waitAll: true,
+    waitQuiet: true,
     hold: 'hold.mg1',
     text: [
       { key: 'mg1.verb', place: 'top-left' },

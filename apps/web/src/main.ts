@@ -55,8 +55,7 @@ async function start(): Promise<void> {
     theme,
   }).catch(() => null);
   if (intro) overlay.classList.add('hidden');
-  // The world loads from the start key on, behind the 21 s riddle card (the loading screen in
-  // disguise: the film after it waits until loading is quiet), or at once on a skip.
+  // Load behind the fixed 21 s opening and the office. The first minigame waits for warm-up.
   const due = intro ? await intro.worldDue : { skipped: true };
   try {
     const data = await loadWorld(worldBaseUrl(window.location.search, ASSET_BASE, APP_BASE));
