@@ -61,7 +61,8 @@ See [Contributing](CONTRIBUTING.md) for the full checks, including the Python to
 
 If you have the asset pack, place its contents under `apps/web/public/`. Check that
 `world/meta.json`, `world-airport/`, `assets/` and `models/` are present there.
-The pre-rendered opening and landing clips load from `films/` alongside the app.
+The [24-second opening film](apps/web/public/films/c00.mp4) ships with the game.
+Additional scene clips load from `films/` when the island pack includes them.
 
 Use the same development command and open the printed address with `?theme=local&intro=1`.
 For a separate asset server or a terrain bake, see [the full island](docs/DEVELOPMENT.md#the-full-island).
