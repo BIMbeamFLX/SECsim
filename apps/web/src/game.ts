@@ -29,6 +29,7 @@ import { createCollectibleShelf } from './collectibles/shelf';
 import { safeStorage } from './collectibles/store';
 import { CONFIG, type Quality } from './config';
 import { BENCH_SPOT, type BenchDebugApi, createBench } from './bench'; // bench hook
+import { tableSlot } from './table/model';
 import { createLockin, LOCKIN_PROMPT, type LockinDebugApi } from './lockin';
 import { availableEntrance, locateInteriorDoors, mountDoorPlaques } from './interiors/doors';
 import { createMesh, type MeshDebugApi } from './mesh'; // mesh hook
@@ -96,7 +97,7 @@ import { createWallet, type WalletDebugApi } from './wallet'; // wallet hook
 import { createMissionProgress, VENUES } from './missions/progress';
 import { createQuests, createQuestStore, type QuestsDebugApi } from './quests';
 import { questStorage } from './quests/store';
-import { benchChip, firstLightHeld, gameOpen, opensInWeek } from './quests/gates';
+import { annexOpen, benchChip, courtOpen, firstLightHeld, gameOpen, opensInWeek } from './quests/gates';
 import { rewardHeard } from './quests/log';
 import { annexPrompt } from './quests/logbook';
 import { LOGBOOK } from './quests/logbook.data';
@@ -134,6 +135,7 @@ import { createFootprintIndex } from './world/footprints';
 import type { Road, WorldData, WorldLocation } from './world/format';
 import { loadSantaLuzia } from './world/santa-luzia';
 import { installStage } from './world/stage';
+import { HOP } from './vehicles/roofHop';
 import { gridFromWorld, heightAt, isWalkable } from './world/heightfield';
 import { createLayers } from './world/layers';
 import { landmarkPointLights } from './world/layers/landmarks';
@@ -760,6 +762,7 @@ export async function createGame(
     grid,
     roads: data.roads,
     locations: data.locations,
+    roofHop: data.buildings.some(b => b.id === HOP.house),
     player,
     avatar,
     isBlocked,
@@ -861,8 +864,11 @@ export async function createGame(
   // quest hook: a reward a cheat handed out says so on its card, not "won at table tennis".
   const shelf = createCollectibleShelf(hudContainer, undefined, (item) =>
     rewardHeard(questStore.state, item.id) ? FOUND_GIVEN : item.foundAt);
+  const sessionMuted = new URLSearchParams(window.location.search).get('audio') === '0';
   const minigames = createMinigames({
+    muted: sessionMuted,
     container: hudContainer,
+    tape: () => tableSlot(w1Flags),
     tablePose: () => {
       const root = layerRoots.get('props')?.find((child) => child.userData.tableTennis);
       return asTablePose(root?.userData.tableTennis);
@@ -874,7 +880,9 @@ export async function createGame(
     welcome: () =>
       story.objective()?.id === 'play-match' && !shelf.owned().includes(PINGPONG_REWARD),
     // Reserve the first radio win for Friday. After that the table is open for rematches.
-    allowed: () => story.passed('play-match') && story.usePrompt() === null,
+    allowed: () => courtOpen(
+      story.objective()?.id, story.passed('play-match'), story.usePrompt() !== null,
+    ),
     onMatchEnd: (won) => {
       // flx600 hook: the table's overlay covers the subtitles; he speaks once the player leaves.
       flxAfterTable = flx.moment(won ? 'tt-win' : 'tt-loss', { near: nearFlx() }) ?? flxAfterTable;
@@ -882,15 +890,20 @@ export async function createGame(
     // Pablo's farewell after Esc goes to the subtitles, the prompt line keeps the E hint.
     say: (speaker, text) => story.arrival.say(speaker, text),
   });
-  // The Demo Day lock-in in the annex; the brew rolls the sky to Friday (src/lockin).
+  // The annex hosts the workshop and the optional coffee room.
   const lockin = createLockin({
+    table: {
+      flags: w1Flags,
+      muted: () => sessionMuted || minigames.muted,
+      building: () => story.objective()?.id === 'lock-in',
+    },
     container: hudContainer,
     award: (id) => shelf.award(id),
     setTime: (hours) => game.setTime(hours),
     // The show plays on Friday: the story's day follows the clock (repair round 1).
     setDay: (day) => story.setDay(day),
     // calendar hook: the room opens on Friday morning, after the last night of the heist.
-    allowed: () => story.passed('lock-in') && story.objective()?.id !== 'play-match',
+    allowed: () => annexOpen(story.objective()?.id, story.passed('lock-in')),
     matchDue: () => !story.passed('demo-w1') && !questStore.state.finished.includes('play-match'),
     // calendar hook: what the heist brought, from the week 1 flags (spec 3.2).
     heist: () => ({
@@ -911,7 +924,6 @@ export async function createGame(
   });
   // talks hook: E near a speaker opens their next talk (src/talks): Gigi's kick-off; Mapsky's
   // pitch, then his talk.
-  const sessionMuted = new URLSearchParams(window.location.search).get('audio') === '0';
   const talks = createTalks({
     container: hudContainer,
     // A speaker is the NPC of the same id; only a figure on show offers a talk.
@@ -1765,7 +1777,7 @@ export async function createGame(
       (!cinematic && week1.update(dt, raw.interact && !held && !story.scripted(), held)) || held;
     // The shelf toast and badge would cover the lock-in and its Friday show; hold them.
     // Keep item cards clear of the dialogue and its clickable replies.
-    shelf.setHeld(lockin.active || talks.active || story.scripted());
+    shelf.setHeld(minigames.active || lockin.active || talks.active || story.scripted());
     // flat hook: E at the bed ends Sunday; it never mounts the scooter parked at the door.
     const used = !cinematic && !busy && raw.interact && !vehicles.riding && story.use();
     const nextWeek = missionProgress.done;

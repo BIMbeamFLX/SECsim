@@ -17,12 +17,12 @@ export const COURTYARD_GRILL = { x: 153.1, z: 728.6 } as const;
 
 export const objectives: readonly ObjectiveDef[] = [
   {
-    // Ends when the first Proof of Coffee is brewed (src/lockin); the words get explained here.
+    // Ends when the table is ready or the optional coffee room is solved.
     id: 'lock-in',
     verb: 'lockIn',
     // The quest's title: the logbook then says where and which key instead.
-    text: 'Lock in: your demo',
-    label: 'Lock-in',
+    text: 'Steal the Table',
+    label: 'Workshop',
     target: { kind: 'point', x: ANNEX_WALL.x, z: ANNEX_WALL.z },
     next: 'play-match',
     ringM: 2,
@@ -31,7 +31,10 @@ export const objectives: readonly ObjectiveDef[] = [
     day: 'friday',
     hours: hoursOf('08:30'),
     resumeAtDoor: true,
-    help: { by: 'LGTM', line: 'The annex wall, E. Lock in. H gives a hint. I give worse ones.' },
+    help: {
+      by: 'LGTM',
+      line: 'E at the annex wall. Stick some tape on the table and serve once. I call that QA.',
+    },
   },
   {
     // Only a won match ends it (src/minigames/pingpong/welcome.ts); the game calls complete().

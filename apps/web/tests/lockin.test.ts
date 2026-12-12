@@ -1,3 +1,4 @@
+import { annexOpen } from '../src/quests/gates';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -763,10 +764,10 @@ describe('lock-in session', () => {
       setTime: () => {} });
     always.update(0.1, wall, false, false);
     expect(always.prompt()).toBe(LOCKIN_PROMPT);
-    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
-    expect(game).toContain(
-      "allowed: () => story.passed('lock-in') && story.objective()?.id !== 'play-match',",
-    );
+    expect(annexOpen('sleep-thu', false)).toBe(false);
+    expect(annexOpen('lock-in', false)).toBe(true);
+    expect(annexOpen('play-match', true)).toBe(false);
+    expect(annexOpen('demo-w1', true)).toBe(true);
   });
 });
 

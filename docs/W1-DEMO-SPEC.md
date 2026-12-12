@@ -39,7 +39,7 @@ reload. They do not impose real-time deadlines.
 | 19 | Wednesday | 19:30 | `sleep-wed` | `heist-crate` | Go to bed. |
 | 20 | Thursday | 08:30 | `bank-ticket` | `heist-ticket` | Take ticket 9999 at FIAT LUX. |
 | 21 | Thursday | 19:30 | `sleep-thu` | `heist-ticket` | Go to bed. |
-| 22 | Friday | 08:30 | `lock-in` | `lock-in` | Brew Proof of Coffee at the annex wall. |
+| 22 | Friday | 08:30 | `lock-in` | `lock-in` | Build Steal the Table at the annex wall or brew Proof of Coffee. |
 | 7 | Friday | 13:00 | `play-match` | `welcome-match` | Beat Pablo once at the courtyard table. |
 | 23 | Friday | 14:00 | `demo-w1` | `demo-w1` | Return to the annex wall and give the show. |
 | 24 | Friday | 18:30 | `bbq-friday` | `friday-night` | Take a free skewer in the courtyard or buy a poncha with it. |
@@ -69,14 +69,23 @@ same interaction starts the Walk. Mapsky's pitch waits until week 2.
 
 ### 2.7 Friday
 
-The director owns the day. The show sets the sky hour only. The first brew releases
-the match. A win releases the show. Entering `demo-w1` directly must also open the
-show with an unbrewed room. Choose “To the BBQ” at the result to move on.
+The director owns the day. Both the annex and the court open on their active step.
+At 08:30 Scarf asks for just the table. Pick an orange strip with 1–3 and serve once.
+The first serve hits it automatically. E enables touch for the handoff and saves one
+of the three table flags. Proof of Coffee is optional. Back returns to the workshop
+until the first brew. A brewed save goes to the original coffee show.
+
+At 13:00 the existing courtyard match tests the selected strip. A win releases the
+show. At 14:00 one demonstration serve is enough. Declining the clanker's request
+to post the score leads to the barbecue. The player can download a self-contained
+HTML file or copy its URL. No public post, keys, login or external service is involved.
+A jump directly to Demo Day uses a playable default strip. Replaying the table after
+the show never changes the clock or grants a second reward.
 
 ### 2.8 Quest log
 
 Keep the 11 quests in `quests/week1.data.ts` aligned with section 1. The kick-off
-uses the talk signal, the brew awards `bitcoin-node`, and the match awards
+uses the talk signal, either prototype awards `bitcoin-node`, and the match awards
 `meshtastic`. The first show completes `demo-w1`. Friday night still remains.
 
 ### 2.9 Save upgrade
@@ -96,13 +105,16 @@ Use its typed flags to record choices and merge persisted progress across tabs.
 
 ### 3.2 Friday's bench
 
-On first open, `lockin/rooms/w1.heist.ts` names the coffee, adapters and ticket
+The table preview shows the haul. On first opening the optional room, `lockin/rooms/w1.heist.ts` names the coffee, adapters and ticket
 or their substitutes. Missing items never block the brew. The adapters affect the show.
 
 ### 3.3 Market
 
 With a scooter within 12 m the bag rides in the cargo box on the rack or trailer.
 Otherwise the vendor's nephew delivers. Record the route for the bench and receipt.
+After the vendor finishes, E or a click relays a message from the stall to the flat
+or the nephew in two hops. It also starts after four seconds of inactivity.
+This introduction has no cost and does not unlock the later mesh missions.
 
 ### 3.4 Notices and crate
 

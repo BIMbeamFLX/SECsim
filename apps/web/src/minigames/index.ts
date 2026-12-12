@@ -30,12 +30,15 @@ import { createPingPongView, type PingPongView } from './pingpong/view';
 import { parseWelcome, WELCOME, type WelcomePlan, welcomeNote, welcomePlan } from './pingpong/welcome';
 import { canReachTable, distanceToTable, type TablePose } from './table';
 
+import type { TapeSlot } from './pingpong/tape';
+
 /** What the minigames need from the game. */
 export interface MinigamesOptions {
   /** HUD element the overlay is added to. */
   container: HTMLElement;
   /** Pose of the table tennis table, or null while the props layer has none. */
   tablePose(): TablePose | null;
+  tape?(): TapeSlot | undefined;
   /** Give a collectible; true if it is new. */
   award(id: string): boolean;
   /** Called when a match ends; won is true for a player win. */
@@ -78,6 +81,7 @@ export type SessionPhase = 'closed' | 'lobby' | Phase;
 
 /** Snapshot for the debug API. */
 export interface PingPongDebugState {
+  tape?: TapeSlot;
   phase: SessionPhase;
   difficulty: Difficulty;
   score: Record<Side, number> | null;
@@ -277,6 +281,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     const pending = options.welcome?.() === true;
     v.setWelcome(false);
     match = createMatch({
+      tape: options.tape?.(),
       difficulty: pending ? 'chill' : saved.difficulty,
       pointsToWin: pending ? WELCOME.pointsToWin : undefined,
       seed: 'pingpong:preview',
@@ -296,6 +301,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     matches += 1;
     welcoming = null;
     match = createMatch({
+      tape: options.tape?.(),
       difficulty,
       seed: `pingpong:${matches}`,
       firstServer: matches % 2 === 1 ? 'player' : 'pablo',
@@ -315,6 +321,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     const plan = welcomePlan(welcomeLosses);
     welcoming = plan;
     match = createMatch({
+      tape: options.tape?.(),
       difficulty: 'chill',
       profile: plan.profile,
       pointsToWin: plan.pointsToWin,
@@ -508,6 +515,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
       const live = phase !== 'closed' && phase !== 'lobby';
       return {
         phase,
+        tape: s?.tape,
         difficulty: s?.difficulty ?? saved.difficulty,
         score: s && live ? { ...s.score } : null,
         server: s && live ? s.server : null,

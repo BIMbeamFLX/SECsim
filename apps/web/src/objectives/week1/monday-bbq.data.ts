@@ -99,7 +99,7 @@ export const beats: readonly BeatDef[] = [
       {
         atS: 0.3,
         speaker: 'FRANCHOVY',
-        text: "Friday we sell one coffee while the bank is shut. Here’s the shopping list.",
+        text: "Friday. Coffee and a game with Scarf before the bank calls your number. The list.",
       },
       { atS: 3.3, action: 'slip' },
       { atS: 5.1, look: 'photographer' },

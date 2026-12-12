@@ -49,7 +49,7 @@ export const COLLECTIBLES: readonly CollectibleDef[] = [
     // [F] docs/DEMO-DAY.md §4.6: Felix checks the link first.
     url: 'https://bitcoincore.org',
     linkLabel: 'bitcoincore.org, the open source reference node',
-    foundAt: 'Brewed the first Proof of Coffee in the lock-in.',
+    foundAt: 'Built a Friday demo in the annex.',
   },
 ];
 

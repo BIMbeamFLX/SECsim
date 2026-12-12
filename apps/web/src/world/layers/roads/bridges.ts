@@ -4,11 +4,10 @@
  */
 import type { Road } from '../../format';
 import { MeshBuilder, type Rgb, type Vec3 } from './builder';
-import { deckHeight, planRoads, ribbonEdges, type GroundAt, type PlanOptions, type RoadPlan } from './network';
+import { DECK_MARGIN_M, deckHeight, planRoads, ribbonEdges, type GroundAt, type PlanOptions, type RoadPlan } from './network';
 import { createOccupancy, type OccupancyTest } from './occupancy';
 import { mitreNormals, pointAt } from './path';
-/** Distance between the carriageway edge and the bridge parapet, metres. */
-export const DECK_MARGIN_M = 0.35;
+export { DECK_MARGIN_M };
 
 /** Cross-section of a bridge deck, metres. */
 export interface DeckProfile {

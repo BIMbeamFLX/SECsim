@@ -26,6 +26,15 @@ export function firstLightHeld(lockinPassed: boolean, week: number, progress: bo
   return !lockinPassed || !gameOpen('firstLight', week, progress);
 }
 
+// Director.passed describes completed steps. An interaction must also open on its own step.
+export function annexOpen(current: string | undefined, built: boolean): boolean {
+  return current === 'lock-in' || (built && current !== 'play-match');
+}
+
+export function courtOpen(current: string | undefined, played: boolean, busy: boolean): boolean {
+  return !busy && (current === 'play-match' || played);
+}
+
 /** Text of the goal chip that leads to the bench in its week. */
 export const BENCH_CHIP = 'Bench Day · hacker corner';
 

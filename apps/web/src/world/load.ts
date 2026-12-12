@@ -435,9 +435,31 @@ export async function loadWorld(
   }
   const streetNetwork = validateRoads(roads);
   straightenPromenade(streetNetwork);
+  // The west bank changes OSM way at the Mercado crossing. Give both
+  // pavement end caps the same tangent so a sliver of water cannot show.
+  const bank = streetNetwork.find(road => road.id === 'w564838541');
+  const nextBank = streetNetwork.find(road => road.id === 'w564839207');
+  if (bank && nextBank) {
+    const [x, z] = nextBank.points[0], [u, v] = nextBank.points[1];
+    const end = bank.points.at(-1)!;
+    if (end[0] === x && end[1] === z) bank.points.splice(-1, 0, [2 * x - u, 2 * z - v]);
+  }
   alignLidoRamp(meta, streetNetwork, heights);
+  // Keep the neighbouring cliff walk on the upper ledge too. The old stair
+  // centreline dropped to a 3 m beach sample then climbed 10 m in eight metres.
+  const rim = streetNetwork.find(r => r.id === 'w454235086');
+  const steps = streetNetwork.find(r => r.id === 'w164971668');
+  const landing = streetNetwork.find(r => r.id === 'w1483980892');
+  if (rim && steps && landing && meta.grid.cols === 587 && meta.grid.rows === 747) {
+    const top: Vec2 = [-1814.3, 2265];
+    rim.points = [...rim.points.slice(0, 4), [-1837, 2256.5], [-1831, 2256.5], [-1830.56, 2262.6], [-1821, 2263.6], top];
+    steps.points = [top, [-1813.33, 2278.1], steps.points.at(-1)!];
+    // The graded promenade has only 20 cm of rise left here. A single isolated
+    // tread cuts the path in two, so pave it flush with the adjoining walks.
+    landing.kind = 'footway';
+  }
   const places = validateLocations(locations);
-  addCoworkAccess(streetNetwork, places);
+  addCoworkAccess(streetNetwork, places, outlines, meta, heights);
   if (present.has('w373280748') && present.has('w202171703')) gradeBarreirinhaBaths(meta, heights);
   return {
     meta,

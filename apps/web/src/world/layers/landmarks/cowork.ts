@@ -281,6 +281,17 @@ export function pergolaTop(groundAt: GroundAt): number {
   return high + 3.3;
 }
 
+// Keep the approach from the long tables to the drum grill clear and the
+// south-west post outside the stone hood of the second barbecue.
+export function pergolaPosts(): Vec2[] {
+  const { x0, x1, z0, z1 } = COWORK.pergola;
+  const east = [x0 + ((x1 - x0) * 2) / 3, x1 - 0.35];
+  return [
+    ...[x0 + 0.15, 151.5, ...east].map((x): Vec2 => [x, z0 + 0.15]),
+    ...[151.0, 155.5, ...east].map((x): Vec2 => [x, z1 - 0.35]),
+  ];
+}
+
 /** Timber pergola with slats and climbing plants. */
 function pergola(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
   const { x0, x1, z0, z1 } = COWORK.pergola;
@@ -291,12 +302,9 @@ function pergola(b: MeshBuilder, groundAt: GroundAt, detail: Detail): void {
     b.aabox('paint', x0, top - 0.2, z0, x1 - x0, 0.25, z1 - z0, 0x6f8f4a);
     return;
   }
-  const postX = [x0 + 0.15, x0 + (x1 - x0) / 3, x0 + ((x1 - x0) * 2) / 3, x1 - 0.35];
-  for (const x of postX) {
-    for (const z of [z0 + 0.15, z1 - 0.35]) {
-      const y = groundAt(x + 0.1, z + 0.1) - 0.2;
-      b.aabox('paint', x, y, z, 0.22, top - y, 0.22, wood);
-    }
+  for (const [x, z] of pergolaPosts()) {
+    const y = groundAt(x + 0.1, z + 0.1) - 0.2;
+    b.aabox('paint', x, y, z, 0.22, top - y, 0.22, wood);
   }
   for (const z of [z0 + 0.15, (z0 + z1) / 2, z1 - 0.35]) {
     b.aabox('paint', x0, top - 0.32, z, x1 - x0, 0.32, 0.2, dark);

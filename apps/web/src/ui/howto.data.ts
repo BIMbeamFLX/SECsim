@@ -126,7 +126,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
       // needs Pablo's release
       { keys: ['1', '2', '3'], text: 'Rematches go to 7. Pick how hard Pablo plays (chill, cohort, Demo Day).' },
     ],
-    idea: 'The edge of the paddle sends the ball wide. The ball hates the middle seat.',
+    idea: 'Aim with the edge of your paddle. On a taped table, the orange strip kicks the ball sideways.',
     diagram: { you: 'you', pablo: 'Pablo' },
     controls: [
       { keys: ['A', 'D'], label: 'Move the paddle (arrow keys and mouse work too)' },
@@ -139,9 +139,9 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   },
   lockin: {
     title: 'Lock-in: Proof of Coffee',
-    where: 'The annex wall, before Demo Day',
+    where: 'Friday workshop · Optional escape room',
     icon: HOWTO_ICONS.lockin,
-    goal: 'Light three lamps on the coffee machine and brew: that machine is your demo at Demo Day, the Friday show.',
+    goal: 'Light three lamps and brew coffee for Demo Day. Back returns to the table until you brew.',
     steps: [
       { keys: ['A', 'D'], text: 'Turn to another wall. Click anything that looks suspicious.' },
       { keys: ['1–6'], text: 'Pick an item from your bag, then click where it goes, or click a second item to combine them.' },

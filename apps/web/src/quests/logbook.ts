@@ -7,6 +7,7 @@
 import { cheatsEnabled } from '../buildFlags';
 import { OBJECTIVES } from '../objectives/data';
 import type { ObjectiveDef } from '../objectives/logic';
+import { TABLE_PROMPT } from '../table/model';
 import { byShortcut, cursor, isDemoDay, questFinished, stamp, week, weeksDone } from './log';
 import { LOGBOOK } from './logbook.data';
 import { QUESTS } from './quests.data';
@@ -166,6 +167,8 @@ export function logbookModel(
  */
 export function annexPrompt(prompt: string | null, state: QuestState): string | null {
   if (prompt === null) return null;
-  if (state.finished.includes('demo-w1')) return LOGBOOK.replayPrompt;
+  if (state.finished.includes('demo-w1')) {
+    return prompt === TABLE_PROMPT ? prompt : LOGBOOK.replayPrompt;
+  }
   return cursor(state)?.quest.id === 'demo-w1' ? LOGBOOK.venuePrompt : prompt;
 }

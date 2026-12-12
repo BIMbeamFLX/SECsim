@@ -5,6 +5,13 @@ the [playable route](W1-DEMO-SPEC.md), the [quick start](../README.md#run-from-s
 or the [story and asset dashboard](CDE.md). The full game uses a 4.7 by 6.0 km
 playable bay and a separate airport scene for the intro.
 
+## Pull requests
+
+Submit every change through a GitHub pull request from a working branch.
+Use the existing open PR for related changes and a new PR for separate work.
+Include the checks you ran and any known limitations. Keep direct pushes to
+`main` and automatic merges disabled. Felix handles merges.
+
 ## Getting started
 
 Requirements: Python >= 3.12 with `uv`, Node >= 24 with `corepack`, Blender 5.1 (for the

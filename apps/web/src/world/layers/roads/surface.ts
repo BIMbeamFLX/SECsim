@@ -221,6 +221,7 @@ export function buildTileSurfaces(
     shape: CutShape;
   }
   const items: Item[] = [];
+  const deckCuts: CutShape[] = [];
 
   /**
    * Rank of a piece of ribbon: base roads over detail paths, then by surface, class priority
@@ -269,7 +270,7 @@ export function buildTileSurfaces(
   }
 
   function drapeItems(): void {
-    const index = new CutIndex(items.map((item) => item.shape));
+    const index = new CutIndex(items.map((item) => item.shape).concat(deckCuts));
     const piece = new Float64Array(32);
     for (const item of items) {
       const { plan, surface } = item;
@@ -300,6 +301,12 @@ export function buildTileSurfaces(
     for (let i = 0; i < plan.line.length - 1; i += 1) {
       const a = plan.line[i];
       const b = plan.line[i + 1];
+      // Bank paving otherwise clips through the sloping corners of the
+      // Mercado deck. Cut the footprint even if the next tile owns its mesh.
+      if (plan.road.id === 'w564839208') {
+        deckCuts.push(makeCutShape(Float64Array.of(...edges.left[i], ...edges.right[i],
+          ...edges.right[i + 1], ...edges.left[i + 1]), Infinity));
+      }
       const col = cellColumn(drape, (a[0] + b[0]) / 2);
       const row = cellRow(drape, (a[1] + b[1]) / 2);
       if (col < range.c0 || col >= range.c1 || row < range.r0 || row >= range.r1) continue;

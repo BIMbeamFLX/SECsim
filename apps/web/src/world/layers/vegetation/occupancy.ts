@@ -3,6 +3,7 @@
  * mapped areas (parks, pitches, orchards) at 4 m and the nearest road at 8 m. Pure, no three.
  */
 import type { Building, FeatureArea, Road, Vec2, WorldData } from '../../format';
+import { HOP } from '../../../vehicles/roofHop';
 
 /** Bit flags of the occupancy raster. */
 export const Occ = {
@@ -276,6 +277,10 @@ export function buildOccupancy(input: OccupancyInput): Occupancy {
   });
 
   for (const building of input.buildings) {
+    // Keep tufts and street dressing out of the launch deck beside the Beco da Levada.
+    if (building.id === HOP.house) {
+      for (let x = HOP.lipX; x <= HOP.entryX; x++) ground.stamp(x, HOP.z, HOP.halfWidthM, Occ.Path);
+    }
     ground.fill(building.ring, Occ.Building);
     for (let i = 0; i < building.ring.length; i += 1) {
       const [x0, z0] = building.ring[i];

@@ -91,6 +91,7 @@ export interface LockinViewHandlers {
   onConfirm(index: number): void;
   onChoice(index: number): void;
   onTitle(): void;
+  backToTable?: boolean;
 }
 
 /** The overlay. */
@@ -486,7 +487,10 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       button('? Hint', 'data-help="hint"') +
       button('Bit, do it', `data-help="bitblitboi" ${helpDisabled(m.help.bitblitboi)}`) +
       button('Clanker it', `data-help="clanker" ${helpDisabled(m.help.clanker)}`) +
-      button('Back', 'data-help="back"') +
+      button(
+        handlers.backToTable && !m.selected && !m.room.brewed ? 'Back to table' : 'Back',
+        'data-help="back"',
+      ) +
       '</div></div>' +
       '<div class="li-keys">A/D turn · click or Tab+E examine · 1-6 item · H hint · ' +
       'hold Space ' +

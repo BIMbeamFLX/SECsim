@@ -1,12 +1,11 @@
 /**
- * The lock-in session (docs/DEMO-DAY.md §9): E at the annex wall opens the W1 room as a comic
- * overlay, keys are captured, the action log is saved. After the brew, a courtyard match
- * precedes the 14:00 show. The mini-show ends at the result card. On Friday (docs/W1-DEMO-SPEC.md
- * 2.7, 3.2) the first open names what the heist brought, and on Demo Day an unbrewed room goes
- * straight to the show. The game asks update() each frame whether the lock-in takes the input,
- * like the minigames.
+ * Friday at the annex. Steal the Table and the optional Proof of Coffee room share the same
+ * reward, courtyard match and show counter. A brewed save still opens its coffee show.
  */
 import { readStored, writeStored } from '../collectibles/store';
+import { keepTable, TABLE_PROMPT, tableSlot } from '../table/model';
+import { mountWorkshop } from '../table/workshop';
+import type { W1Flags } from '../week1/flags';
 import { workshopPartner } from '../missions/bayOutings';
 import { COWORK } from '../world/layers/landmarks/sites';
 import {
@@ -48,7 +47,7 @@ import { type ConfirmModel, createLockinView, type LockinView, PANELS, type Pane
 export const LOCKIN_KEY = 'secsim.lockin.v1';
 /** Prompt at the annex wall. */
 export const LOCKIN_PROMPT = 'E · Lock-in: your demo';
-/** Collectible the first brew gives. */
+/** Collectible for either prototype. */
 export const LOCKIN_REWARD = 'bitcoin-node';
 /** Friday's show starts at this hour; the BBQ after it. */
 export const SHOW_HOURS = 14;
@@ -190,6 +189,8 @@ export interface LockinOptions {
    * The debug open() ignores it.
    */
   allowed?(): boolean;
+  /** Omitted for hosts running only the original room. */
+  table?: { flags: W1Flags; muted(): boolean; building(): boolean };
   /**
    * What the week 1 heist brought (spec 3.2, from the W1 flags): the market coffee in the cargo
    * box or by the nephew, the crate's adapters, ticket 9999. The first open says one line per
@@ -214,7 +215,7 @@ export interface LockinOptions {
 /** Snapshot for the debug API. */
 export interface LockinDebugState {
   open: boolean;
-  mode: 'closed' | 'title' | 'room' | 'show';
+  mode: 'closed' | 'title' | 'room' | 'show' | 'table';
   wall: Wall;
   room: RoomState;
   active: Puzzle | 'brew' | 'done';
@@ -313,6 +314,7 @@ export function createLockin(options: LockinOptions): Lockin {
   let log = [...save.log];
   let mode: LockinDebugState['mode'] = 'closed';
   let view: LockinView | null = null;
+  let unmountTable: (() => void) | undefined;
   let wall: Wall = 'north';
   let selected: ItemId | null = null;
   let panel: PanelId | null = null;
@@ -595,7 +597,11 @@ export function createLockin(options: LockinOptions): Lockin {
     if (confirm) confirm = null;
     else if (panel) panel = null;
     else if (selected) selected = null;
-    else {
+    else if (mode === 'room' && options.table?.building() && !room.brewed) {
+      close();
+      openAnnex();
+      return;
+    } else {
       close();
       return;
     }
@@ -656,6 +662,43 @@ export function createLockin(options: LockinOptions): Lockin {
     dirty = true;
   }
 
+  function openAnnex(): void {
+    const table = options.table;
+    if (!table || room.brewed) {
+      open();
+      return;
+    }
+    if (document.pointerLockElement) document.exitPointerLock();
+    const build = table.building();
+    const live = options.demoDue?.() === true;
+    mode = 'table';
+    if (live) options.setTime(SHOW_HOURS);
+    unmountTable = mountWorkshop(options.container, {
+      stage: build ? 'build' : live ? 'show' : 'replay',
+      slot: tableSlot(table.flags) ?? 'left',
+      haul: options.heist?.(),
+      muted: table.muted(),
+      onClose: close,
+      onCoffee() {
+        close();
+        open(false);
+      },
+      onComplete(slot) {
+        if (build) {
+          keepTable(table.flags, slot);
+          options.award(LOCKIN_REWARD);
+          options.setTime(options.matchDue?.() ? 13 : SHOW_HOURS);
+        } else if (live) {
+          keepTable(table.flags, slot);
+          save.shows += 1;
+          leaveFirst = true;
+          options.setTime(BBQ_HOURS);
+        }
+        close();
+      },
+    });
+  }
+
   function open(title = true): boolean {
     if (mode !== 'closed' || (room.brewed && options.matchDue?.())) return false;
     if (document.pointerLockElement) document.exitPointerLock();
@@ -670,6 +713,7 @@ export function createLockin(options: LockinOptions): Lockin {
       onConfirm,
       onChoice: choose,
       onTitle: toRoom,
+      backToTable: !!options.table?.building() && !room.brewed,
     });
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
@@ -702,6 +746,8 @@ export function createLockin(options: LockinOptions): Lockin {
     if (mode === 'closed') return;
     store();
     mode = 'closed';
+    unmountTable?.();
+    unmountTable = undefined;
     show = null;
     reveal = false;
     reopenS = REOPEN_S;
@@ -725,7 +771,7 @@ export function createLockin(options: LockinOptions): Lockin {
       if (!atWall) leaveFirst = false;
       near = atWall && !riding && reopenS === 0 && !leaveFirst && (options.allowed?.() ?? true);
       if (interact && near) {
-        open();
+        openAnnex();
         return true;
       }
       return false;
@@ -858,7 +904,10 @@ export function createLockin(options: LockinOptions): Lockin {
 
   return {
     update,
-    prompt: () => (mode === 'closed' && near ? LOCKIN_PROMPT : null),
+    prompt: () => {
+      if (mode !== 'closed' || !near) return null;
+      return options.table && !room.brewed ? TABLE_PROMPT : LOCKIN_PROMPT;
+    },
     get active(): boolean {
       return mode !== 'closed';
     },

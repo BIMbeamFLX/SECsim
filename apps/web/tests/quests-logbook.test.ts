@@ -48,7 +48,7 @@ describe('this week', () => {
       'later:Coffee for the demo',
       'later:The crate on the mole',
       'later:Take a number',
-      'later:Lock in: your demo',
+      'later:Steal the Table',
       'later:Beat Pablo once',
       'later:Demo Day',
       'later:Friday night',
@@ -99,7 +99,7 @@ describe('this week', () => {
       status: 'now',
       text: 'Table tennis beacon · E there',
     });
-    expect(model(logOf('lock-in')).chain[0].text).toBe('Lock-in beacon · E there');
+    expect(model(logOf('lock-in')).chain[0].text).toBe('Workshop beacon · E there');
     // The rabbit's ride is named like its quest too.
     expect(model(logOf('follow-rabbit')).chain[0]).toMatchObject({
       title: 'Follow the white rabbit',

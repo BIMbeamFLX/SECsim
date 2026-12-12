@@ -4,7 +4,7 @@
  * no lobby, so a match played first cannot hand out the radio and leave the welcome match
  * nothing to win. The overlay is DOM and stays out: the view is mocked.
  */
-import { readFileSync } from 'node:fs';
+import { courtOpen } from '../src/quests/gates';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createMinigames, PINGPONG_PROMPT } from '../src/minigames';
 
@@ -77,15 +77,13 @@ describe('the table before Friday', () => {
     shut.dispose();
   });
 
-  it('is wired so in game.ts: the table opens for the Friday match', () => {
-    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
-    const block = game.slice(game.indexOf('createMinigames({'), game.indexOf('createLockin({'));
-    expect(block).toContain("allowed: () => story.passed('play-match') &&");
+  it('opens for the active Friday match before the objective is completed', () => {
+    expect(courtOpen('lock-in', false, false)).toBe(false);
+    expect(courtOpen('play-match', false, false)).toBe(true);
   });
 
-  it('gives E to a story step in reach, not to a rematch', () => {
-    const game = readFileSync(new URL('../src/game.ts', import.meta.url), 'utf8');
-    const block = game.slice(game.indexOf('createMinigames({'), game.indexOf('createLockin({'));
-    expect(block).toContain("story.passed('play-match') && story.usePrompt() === null,");
+  it('gives E to a story step in reach before a rematch', () => {
+    expect(courtOpen('bbq-friday', true, true)).toBe(false);
+    expect(courtOpen('free-time', true, false)).toBe(true);
   });
 });

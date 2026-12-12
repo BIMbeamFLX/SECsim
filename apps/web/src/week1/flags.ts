@@ -32,6 +32,9 @@ export const W1_FLAGS = [
   'adapters-lgtm',
   'ticket',
   'ticket-photo',
+  'table-left',
+  'table-centre',
+  'table-right',
   'seal-valid',
   'end-card',
 ] as const;

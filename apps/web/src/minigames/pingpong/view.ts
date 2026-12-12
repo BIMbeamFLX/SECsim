@@ -10,6 +10,7 @@ import { icon } from '../../ui/icons';
 import type { Line } from './commentary';
 import { ballHeight, type Difficulty, DIFFICULTIES, type MatchState, RULES, TABLE } from './logic';
 import { createTableProjection, type TableProjection } from './projection';
+import { TAPE_EXIT_X, TAPE_HALF_DEPTH, TAPE_HALF_WIDTH, TAPE_X, TAPE_Y } from './tape';
 import { lobbyRule } from './welcome';
 
 /** Labels of the difficulties. */
@@ -292,6 +293,38 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
     segment([0, -hl, 0], [0, hl, 0], 0.003);
   }
 
+  /** The chevrons point the way the ball will jump. Keep the strip flat in table space. */
+  function drawTape({ tape, ball, phase }: Readonly<MatchState>): void {
+    if (!ctx || !tape) return;
+    const x = TAPE_X[tape] * TABLE.widthM / 2;
+    const y = (TAPE_Y - 0.5) * TABLE.lengthM;
+    const w = TAPE_HALF_WIDTH * TABLE.widthM / 2;
+    const d = TAPE_HALF_DEPTH * TABLE.lengthM;
+    const dir = Math.sign(TAPE_EXIT_X[tape] - TAPE_X[tape]);
+    const point = (u: number, v: number): [number, number, number] => [x + dir * u * w, y + v * d, 0];
+    quad([point(-1, -1), point(1, -1), point(1, 1), point(-1, 1)], '#ff8b1c');
+    ctx.strokeStyle = '#ffd783';
+    segment(point(-1, 0.92), point(1, 0.92), 0.01);
+    ctx.strokeStyle = '#a03f0f';
+    segment(point(-1, -0.92), point(1, -0.92), 0.01);
+    for (const u of [-0.3, 0.3]) {
+      quad([
+        point(u - 0.3, -0.68), point(u, -0.68), point(u + 0.33, 0),
+        point(u, 0.68), point(u - 0.3, 0.68), point(u + 0.03, 0),
+      ], '#392312');
+    }
+    if (phase !== 'rally' || !ball.taped) return;
+    const t = (ball.y - ball.landY) / (RULES.paddleLineM - ball.landY);
+    const impactX = ball.x - ball.vx * ((ball.y - ball.landY) / ball.vy);
+    const p = projection.toScreen(impactX, y);
+    const r = p.scale * (0.06 + t * 0.25);
+    ctx.strokeStyle = `rgba(255, 235, 157, ${1 - t})`;
+    ctx.lineWidth = Math.max(1, p.scale * 0.015);
+    ctx.beginPath();
+    ctx.ellipse(p.x, p.y, r, r * 0.43, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   function drawNet(): void {
     if (!ctx) return;
     const w = TABLE.widthM / 2 + 0.15;
@@ -415,7 +448,8 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
   function setBoard(state: Readonly<MatchState>): void {
     const score = `${state.score.player}-${state.score.pablo}`;
     const server = state.phase === 'over' ? '' : state.server;
-    const key = `${score}/${server}/${state.pointsToWin}/${state.difficulty}/${welcoming}`;
+    const winBy = state.winBy ?? RULES.winBy;
+    const key = `${score}/${server}/${state.pointsToWin}/${winBy}/${state.difficulty}/${welcoming}`;
     if (key === lastBoard) return;
     lastBoard = key;
     for (const [i, side] of (['player', 'pablo'] as const).entries()) {
@@ -433,7 +467,7 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
     // The welcome match skips the lobby: its rule and promise stand here while it runs.
     const sub = welcoming
       ? lobbyRule(true)
-      : `${DIFFICULTY_LABEL[state.difficulty]} · first to ${state.pointsToWin}, win by ${RULES.winBy}`;
+      : `${DIFFICULTY_LABEL[state.difficulty]} · first to ${state.pointsToWin}, win by ${winBy}`;
     if (rules.textContent !== sub) rules.textContent = sub;
     if (root.dataset.score !== score) root.dataset.score = score;
   }
@@ -507,6 +541,7 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
       drawFloor();
       drawPablo(state, state.ball.vy < 0 ? flash : 0);
       drawTable();
+      drawTape(state);
       const playerFlash = state.ball.vy > 0 ? flash : 0;
       const pabloFlash = state.ball.vy < 0 ? flash : 0;
       drawPaddle(state.pablo.x, RULES.paddleLineM, pabloFlash, false);

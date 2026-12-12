@@ -16,12 +16,14 @@ import type { PlayerController, PlayerState } from '../player/controller';
 import { nearestWalkable, type BlockedTest } from '../player/shore';
 import type { Rng } from '../util/random';
 import type { Road, WorldLocation } from '../world/format';
-import { isInside, isWalkable, type HeightGrid } from '../world/heightfield';
+import { heightAt, isInside, isWalkable, type HeightGrid } from '../world/heightfield';
 import { POST_GROUP_BIT } from '../world/layers/props/posts';
 import { KICK, SCOOTER, TRAILER_KEY, TRAILER_KEY_LABEL } from './config';
 import { createKickModel, KICK_ZONE, type KickRental, provideKickRental } from './kick';
 import type { ScooterEnv, ScooterInput, ScooterState } from './dynamics';
 import { loadScooterModel, SCOOTER_NODES } from './model';
+import { createRoofHop, HOP } from './roofHop';
+import { installRoofRamp } from './roofRamp';
 import { createRiderRig } from './rider';
 import { createRoadIndex, type RoadIndex } from './roadIndex';
 import { createScooter, type Scooter } from './scooter';
@@ -217,6 +219,8 @@ export interface VehiclesOptions {
   trailerKey?: boolean;
   /** Where the figure starts. */
   spawn: { x: number; z: number };
+  /** Install the optional Beco da Levada ramp only in the bay with its tiled house. */
+  roofHop?: boolean;
   /** Authored parking bay at the arrival landmark. */
   arrivalParking?: Spot;
   rng: Rng;
@@ -304,6 +308,15 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     isWalkable: canStand,
     isRoad: (x, z) => roads.isRoad(x, z, SCOOTER.roadMarginM),
   };
+  const terrain = (x: number, z: number) => heightAt(grid, x, z);
+  const hop = options.roofHop ? createRoofHop(terrain, () => {
+    for (let x = HOP.landX + 2; x >= HOP.landX - 4; x -= 1) {
+      if (!isFree(x, HOP.z) || physics.blockedAt(x, groundAt(x, HOP.z) + 0.6, HOP.z, 0.8)) {
+        return false;
+      }
+    }
+    return fleet.every(s => Math.hypot(s.state.x - HOP.landX, s.state.z - HOP.z) > 3);
+  }) : null;
   const model = await loadScooterModel(options.modelUrl);
   let notice: string | null = null;
   let noticeS = 0;
@@ -357,6 +370,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     scene.add(scooter.object);
     return scooter;
   });
+  const removeRamp = hop ? installRoofRamp(scene, physics, terrain) : null;
   /** The rental kick (the Monday Walk): made when rented, gone when given back. */
   const kickModel = createKickModel();
   let kick: Scooter | null = null;
@@ -636,7 +650,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
 
   /** Unhitch the trailer where it stands, or hitch it to the scooter in reach. */
   function toggleTrailer(): boolean {
-    if (!trailer) return false;
+    if (!trailer || hop?.active) return false;
     if (trailer.scooter) {
       if (!canUnhitch()) return false;
       if (!trailer.pulling) updateTrailer(0, true);
@@ -769,7 +783,8 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
 
   function dismount(): boolean {
     const scooter = ridden;
-    if (!scooter) return false;
+    if (!scooter || hop?.active) return false;
+    hop?.reset();
     const { x, y, z, heading } = scooter.state;
     const side = SCOOTER.rider.dismountSideM;
     const sin = Math.sin(heading);
@@ -840,6 +855,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       (px, pz) => canStand(px, pz),
     );
     if (!target) return false;
+    hop?.reset();
     scooter.place(target.x, target.z, heading);
     handover.set(0, 0, 0);
     if (trailer && trailer.scooter === scooter) {
@@ -952,6 +968,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     },
     toggle(): boolean {
       if (!ridden) return mount(nearestScooter(SCOOTER.rider.mountRadiusM));
+      if (hop?.active) return false;
       if (Math.abs(ridden.state.speed) <= SCOOTER.rider.dismountMaxSpeedMps) return dismount();
       braking = true;
       return true;
@@ -1056,11 +1073,17 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       if (braking && Math.abs(speed) <= SCOOTER.rider.dismountMaxSpeedMps && dismount()) return;
       const before = ridden.state;
       const throttle = braking ? -Math.sign(speed) : (override?.throttle ?? input.throttle);
-      ridden.drive(dt, {
+      const controls = {
         throttle,
         steer: override?.steer ?? input.steer,
         boost: braking ? false : (override?.boost ?? input.boost),
-      });
+      };
+      const jump = ridden !== kick && hop?.step(before, controls, dt, trailer?.scooter === ridden);
+      if (jump) {
+        ridden.restore(jump);
+        return;
+      }
+      ridden.drive(dt, controls);
       limitByTrailer(ridden, before, dt);
       if (ridden === kick && kickZoneMps !== null && ridden.state.speed > kickZoneMps) {
         const speed = Math.max(kickZoneMps, ridden.state.speed - KICK_ZONE.decelMps2 * dt);
@@ -1077,6 +1100,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       if (jamHoldS < TRAILER.jamHintAfterS) jammedS = Math.max(jammedS - dt, 0);
       for (const scooter of fleet) scooter.animate(dt);
       kick?.animate(dt);
+      if (ridden && hop?.active) ridden.object.rotation.y += hop.twist;
       if (ridden) seatRider(ridden);
       noticeS = Math.max(noticeS - dt, 0);
       handover.multiplyScalar(Math.exp(-SCOOTER.camera.handoverRate * Math.max(dt, 0)));
@@ -1095,7 +1119,11 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       lookPauseS = lookActive ? cfg.lookPauseS : Math.max(lookPauseS - dt, 0);
       if (ridden && lookPauseS <= 0 && ridden.state.speed > 0.5) {
         const pull = cfg.followRate * Math.min(ridden.state.speed / 5, 1);
-        const delta = wrapAngle(ridden.state.heading + Math.PI - camera.yaw);
+        const arc = hop?.cameraLift ?? 0;
+        camera.bias.distanceM += arc * 3;
+        camera.bias.pitchRad += arc * 0.37;
+        camera.bias.targetHeightM -= arc * 1.2;
+        const delta = wrapAngle(ridden.state.heading + Math.PI + arc * 1.2 - camera.yaw);
         camera.yaw += delta * (1 - Math.exp(-pull * dt));
       }
     },
@@ -1109,6 +1137,8 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
           : null;
       if (ridden) {
         const kmh = Math.abs(ridden.state.speed) * 3.6;
+        const stunt = ridden !== kick && hop?.prompt(ridden.state, trailer?.scooter === ridden);
+        if (stunt) return { prompt: stunt, kmh };
         // Next to the loose trailer, hitching up is the hint that matters, even when stuck.
         if (hitchHint) return { prompt: hitchHint, kmh };
         if (ridden.blockedS > SCOOTER.rider.stuckHintS) {
@@ -1134,6 +1164,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       return { prompt: hints.length > 0 ? hints.join(' · ') : null, kmh: null };
     },
     dispose(): void {
+      removeRamp?.();
       if (listenKey) window.removeEventListener('keydown', onTrailerKey);
       if (ridden) {
         rig.restore();

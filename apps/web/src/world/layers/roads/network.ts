@@ -18,6 +18,9 @@ import {
 } from './path';
 import { roadStyle, type RoadStyle, type Zone } from './style';
 
+/** Distance between the carriageway edge and the bridge parapet, metres. */
+export const DECK_MARGIN_M = 0.35;
+
 /** Ground height in metres at local (x, z). */
 export type GroundAt = (x: number, z: number) => number;
 
@@ -47,6 +50,8 @@ export interface RoadPlan {
    * another deck joins at about the same level (slip roads merging). Absent if none does.
    */
   joined?: Uint8Array;
+  /** One-segment Mercado link landing on the start or end of the curved deck. */
+  marketLanding?: { deck: RoadPlan; start: boolean };
   /** Carriageway sharing the slab with this mapped pavement at Ponte do Bettencourt. */
   adjoiningDeck?: { road: RoadPlan; side: 1 | -1 };
   /** Draw priority 0..7 among roads of the same surface. */
@@ -590,6 +595,17 @@ export function planRoads(
     setBounds(plan);
   }
   markJoins(plans, groundAt);
+  const market = plans.find(p => p.road.id === 'w564839208' && p.mode === 'bridge');
+  if (market) {
+    for (const link of plans) {
+      if (link.line.length !== 2 || link.mode !== 'surface') continue;
+      const start = link.road.id === 'w702827869';
+      if (!start && link.road.id !== 'w702827868') continue;
+      const endpoint = market.line[start ? 0 : market.line.length - 1];
+      const [x, z] = link.line[start ? 1 : 0];
+      if (Math.hypot(x - endpoint[0], z - endpoint[1]) < 0.01) link.marketLanding = { deck: market, start };
+    }
+  }
   const bettencourt = plans.find(p => p.road.id === 'w110233698' && p.mode === 'bridge');
   if (bettencourt) {
     for (const [id, side] of [['w1429088032', 1], ['w1429088034', -1]] as const) {
@@ -693,5 +709,15 @@ export function ribbonEdges(plan: RoadPlan, extraM = 0): RibbonEdges {
 
 /** Outline of the carriageway (extra = 0) or of a wider band around it; never folds. */
 export function planRibbon(plan: RoadPlan, extraM = 0): RibbonShape {
-  return ribbonShape(plan.line, plan.style.widthM / 2 + extraM);
+  const ribbon = ribbonShape(plan.line, plan.style.widthM / 2 + extraM);
+  // The bank links turn at each abutment. Square ends leave triangles of
+  // sidewalk between the lane and the deck. Match the parapet openings.
+  if (plan.marketLanding && !extraM) {
+    const { deck, start } = plan.marketLanding;
+    const edges = ribbonEdges(deck, DECK_MARGIN_M);
+    const i = start ? 0 : deck.line.length - 1;
+    ribbon.quads.set(edges.left[i], start ? 2 : 0);
+    ribbon.quads.set(edges.right[i], start ? 4 : 6);
+  }
+  return ribbon;
 }

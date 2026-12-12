@@ -27,6 +27,7 @@ export const END_CARD = {
   photo: 'Photographed by the bank: once.',
   /** With the bank's own copy (flag ticket-photo) on Thursday. */
   photoFiled: 'Photographed by the bank: once. On file since Monday.',
+  table: 'Demo: Steal the Table. Orange tape, {slot}. One office on a coffee break.',
   demo: 'Demo: Proof of Coffee. Shown, tasted, verified.',
   footer: 'That was week 1 of the demo. Week 2 is rougher.',
   /** A beta build ends here (VITE_DEMO_END=w1): no Continue. */

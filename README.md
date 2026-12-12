@@ -1,6 +1,6 @@
 # SEC Simulator
 
-**A week in Madeira. A coffee machine to build. A mandatory table tennis match an hour before the demo.**
+**A week in Madeira. Ten minutes stolen from the bank. One table you can take home.**
 
 The Time-Savings Bank wants your spare minutes. An orange note offers a way out.
 When you land in Madeira, the scooter waiting for you carries the same seal as the note.
@@ -11,8 +11,8 @@ By Wednesday, you'll be checking signatures to find out who booked table tennis 
 **Week 1 · Private playtest** &nbsp; [Play the demo](#play-the-demo) · [The week in pictures](#the-week-in-pictures) · [Run from source](#run-from-source) · [Credits](#credits)
 
 SEC Simulator is a browser game about living with the Sovereign Engineering Cohort in Funchal.
-Explore the city by scooter, spend simulated sats and build a Bitcoin-powered coffee machine
-with your flatmates. The grey gentlemen from the bank have followed you to the island.
+Explore the city by scooter, spend simulated sats and build a table tennis game
+that fits in a single file. The grey gentlemen from the bank have followed you to the island.
 
 ## Play the demo
 
@@ -27,6 +27,7 @@ machine the clock keeps ticking until the world is ready. Press **Esc** to skip 
 | Action | Controls |
 | --- | --- |
 | Walk or ride | **W A S D** or arrow keys · **Shift** to sprint on foot |
+| Jump the tiled roof | Leave the cowork by the south gate, turn right towards the striped ramp. On the motor scooter without a trailer, hold **W + Shift**. Tap **A** or **D** in the first half of the flight for a 360°. |
 | Look around | Drag to turn · scroll to zoom |
 | Enter, interact, get on or off | **E** when the prompt appears, including at the Lido rental stand |
 | Talk to someone nearby | **T** |
@@ -47,17 +48,31 @@ machine the clock keeps ticking until the world is ready. Press **Esc** to skip 
 | ![Opening slide of Gigi's Riga talk in the cowork annex](docs/img/readme/kickoff.jpg) | ![The scooter rental stop on the Lido promenade](docs/img/readme/lido.jpg) |
 | Gigi opens with excerpts from *Cryptography is Not Enough*, in his own voice. BrainOrb’s laptop posts *gm* fourteen times. | Rent a kick scooter at the Lido, follow the white rabbit to Câmara de Lobos and find the barbecue. The ride home involves a taxi driver and a pitch for Lightning. |
 
-**Tuesday to Thursday** bring a shopping list for *Proof of Coffee*. Pick up beans at the Market
-Hall, check the seals on three suspicious notices, open a crate at the harbour and take a number
-at the bank. The coffee is getting colder.
+**Tuesday to Thursday.** Pick up beans at the Market Hall. Press **E** to relay a message
+when the stall loses its direct signal. Check the seals on three suspicious notices, open a
+crate at the harbour and take a number at the bank. The coffee is getting colder.
 
-| Friday · 08:30 | Friday · 13:00 |
+| Optional detour · Beco da Levada | Friday · 08:30 · The workshop |
+| --- | --- |
+| ![The orange scooter clears a tiled roof below the cowork](docs/img/readme/roof-hop.jpg) | ![A serve hits the orange strip and kicks left in Steal the Table](docs/img/readme/steal-the-table.jpg) |
+| Ride straight downhill to Rua da Carreira or take the striped ramp on the right after the gate. | Test the bounce in the annex. The clanker demands a gamepad. Scarf has a thumb. |
+
+**Steal the Table.** Scarf opens your game at work and finds a second office.
+All he wants is a game on his coffee break. Press **E** at the annex, pick a tape position
+with **1 / 2 / 3** and serve with **Space**. Keep the bounce with **E**. Walk to the courtyard
+to play on that very table.
+
+| Optional · Proof of Coffee | Friday · 13:00 |
 | --- | --- |
 | ![The Proof of Coffee puzzle room in the cowork annex](docs/img/readme/proof-of-coffee.jpg) | ![The table tennis match against Pablo before Demo Day](docs/img/readme/match.jpg) |
-| Build the machine, seal an order and see what happens when someone changes a page. | First to three, win by two. After two losses Pablo switches to his coffee hand. After three, BrainOrb's AI assistant LGTM (“Looks Good To Me”) takes the paddle. |
+| Build a Bitcoin-powered coffee machine instead. Back returns to the workshop until you brew. | First to three, win by two. After two losses Pablo switches to his coffee hand. After three, BrainOrb's AI assistant LGTM (“Looks Good To Me”) takes the paddle. |
 
-**14:00 · Demo Day.** Show the machine to the cohort. Finish the week at the courtyard barbecue,
-then check the two notes waiting by your bed. The private beta ends with Friday's receipt.
+**14:00 · Demo Day.** Show one bounce to the cohort or present your coffee machine. **Save offline HTML**
+takes the taped table home. Send the file to a friend and play with a thumb, mouse or keyboard.
+A localhost link works only on your machine. No score is posted. Finish the week at the courtyard
+barbecue, then check the two notes waiting by your bed. The private beta ends with Friday's receipt.
+
+[Madeira route fixes and remaining visual issues](docs/W1-WORLD-AUDIT.md)
 
 ## Run from source
 

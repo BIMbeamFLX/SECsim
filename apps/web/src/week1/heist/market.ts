@@ -7,14 +7,15 @@
  * points the tourists to the stall with the little flags, then sells to the one who shows the
  * orange fob, or to anyone who just wants the coffee. With the scooter parked within 12 m the
  * bag rides in its cargo box (cargo.ts) and stays there through Friday (3.3), each morning on
- * the scooter the flat parked at its door; without one his nephew delivers. No timer, no
- * delivery leg. The step ends once his lines are said.
+ * the scooter the flat parked at its door; without one his nephew delivers. A quick mesh relay
+ * follows the sale. It can finish on its own and never adds a delivery leg.
  */
 import { PRICES } from '../../wallet/prices.data';
 import type { Week1Context } from '../types';
 import { VENDOR_ART } from './badge';
 import { type Cargo, createCargo } from './cargo';
 import { MARKET, VENDOR } from './lines.data';
+import { createMarketRelay, type MarketRelay } from './market-relay';
 import { MARKET_STALL, TOURIST_FLAGS, VENDOR_SPOT } from './places';
 import { buildCoffeeStall, buildTouristFlags, type HeistProp } from './props';
 import type { LineQueue } from './talk';
@@ -69,6 +70,8 @@ export function createMarket(
   const keys = options.keys === undefined ? windowKeys() : options.keys;
 
   let phase: MarketPhase = 'idle';
+  // A fresh sale gets the teaser after the vendor finishes. A restored sale goes straight on.
+  let relay: MarketRelay | 'pending' | null = null;
   /** True while this part shows the vendor; it hides only the vendor it showed. */
   let staged = false;
   let stagedTried = false;
@@ -81,7 +84,13 @@ export function createMarket(
 
   const active = (): boolean => ctx.story.objective() === MARKET_STEP;
 
+  function clearRelay(): void {
+    if (relay && relay !== 'pending') relay.dispose();
+    relay = null;
+  }
+
   const off = ctx.story.onStart((id) => {
+    clearRelay();
     if (id === MARKET_STEP) {
       takeDownDue = false;
       phase = ctx.flags.has('coffee') ? 'sold' : 'idle';
@@ -176,6 +185,7 @@ export function createMarket(
       hinted = true;
       queue.say('', MARKET.hint);
     }
+    relay = 'pending';
   }
 
   /** The vendor at his counter, once a run of the step. */
@@ -223,9 +233,14 @@ export function createMarket(
       raiseStall();
       stage();
       if (phase === 'sold') {
-        // Bought (just now, or before a reload): the step ends once nothing is said.
-        if (!queue.busy) ctx.story.complete(MARKET_STEP);
-        return false;
+        if (queue.busy) return false;
+        if (relay === 'pending') relay = createMarketRelay(ctx.container, ctx.flags.has('coffee-box'));
+        const handled = relay !== null;
+        if (!relay || relay.update(dt, interact)) {
+          clearRelay();
+          ctx.story.complete(MARKET_STEP);
+        }
+        return handled;
       }
       const at = ctx.player();
       const toStall = playerTo(ctx, MARKET_STALL);
@@ -242,6 +257,8 @@ export function createMarket(
     },
     prompt(): string | null {
       if (!active() || ctx.player().riding) return null;
+      // Reserve E while the relay is visible, including near the Market Hall taxi rank.
+      if (relay && relay !== 'pending') return relay.prompt;
       const toStall = playerTo(ctx, MARKET_STALL);
       if (phase === 'choice') return toStall <= MARKET.leaveM ? MARKET.choice : null;
       return phase === 'idle' && toStall <= MARKET.useM ? MARKET.prompt : null;
@@ -255,6 +272,7 @@ export function createMarket(
     state: () => ({ phase, vendor: staged, stall: stall !== null, bag: cargo.loaded }),
     dispose(): void {
       off();
+      clearRelay();
       closeChoice();
       takeDown();
       cargo.dispose();

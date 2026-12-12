@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config';
+import { portableTable } from './scripts/table-export';
 import { rapierWasmFile } from './scripts/rapier-wasm';
 
 /**
@@ -15,6 +16,7 @@ export default defineConfig(({ mode }) => ({
   define: mode === 'beta' ? BETA_DEFINE : {},
   plugins: [
     rapierWasmFile(),
+    portableTable(),
     mode === 'beta' && {
       name: 'secsim-week-one-audio',
       enforce: 'pre',
