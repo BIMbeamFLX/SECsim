@@ -1065,7 +1065,7 @@ function headingsOf(text: string): DocInfo['headings'] {
 
 function docs(repo: string): DocInfo[] {
   const paths = [
-    'README.md', 'CLAUDE.md', 'CONTRIBUTING.md', 'apps/web/ARCHITECTURE.md',
+    'README.md', 'CLAUDE.md', 'CONTRIBUTING.md',
     ...walk(join(repo, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`),
   ].filter((p) => existsSync(join(repo, p)));
   const updated = new Map<string, string>();

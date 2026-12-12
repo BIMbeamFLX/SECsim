@@ -1,5 +1,5 @@
 /**
- * Pablo's release (CLAUDE.md, "Gigi and Pablo"; docs/RELEASES.md): every string the code puts
+ * Pablo's release (CLAUDE.md, "Gigi and Pablo"; fixtures/pablo-release.txt): every string the code puts
  * in his mouth or that names him is, as a whole, a line of the list he released, word for word,
  * or carries `// needs Pablo's release` on its row or above it (above its object, or above its
  * `text:` row). The scan reads every source file, the talks and the kick-off included, a row at
@@ -258,7 +258,7 @@ const hits = files.flatMap((file) => scan(file, sources.get(file) ?? '', RELEASE
 const allows = (entry: Allow, hit: Hit): boolean =>
   entry.file === hit.file && entry.match.test(hit.text);
 
-describe("Pablo's released list (docs/RELEASES.md)", () => {
+describe("Pablo's released list (fixtures/pablo-release.txt)", () => {
   it('reads every quote of the list as sent and leaves out the lines of FLX600', () => {
     expect(LIST.length).toBeGreaterThan(55);
     expect(LIST).toContain('The Time-Savings Bank encrypts too. It keeps the keys.');

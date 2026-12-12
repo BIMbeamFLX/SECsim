@@ -212,7 +212,14 @@ export default defineConfig({
   base: './',
   publicDir: process.env.CDE_PUBLIC ?? 'public',
   plugins: [rapierWasmFile(), cdePlugin()],
-  server: { host: '127.0.0.1', port: 5190, strictPort: true },
+  server: {
+    fs: {
+      deny: [
+        '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml',
+        '**/.git/**', '**/private-archive/**',
+      ],
+    },
+    host: '127.0.0.1', port: 5190, strictPort: true },
   build: {
     outDir: '../../.cde-preview/cde',
     emptyOutDir: true,

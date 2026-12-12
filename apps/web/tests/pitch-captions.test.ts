@@ -14,7 +14,7 @@ import { TALKS } from '../src/talks/talks.data';
 
 const PITCH = fileURLToPath(new URL('../src/talks/wepeace-pitch.ogg', import.meta.url));
 const PITCH_SHA256 = '117c628fadf1c00c9975d3e74d801beb11b24948526ac35a724af839d6f33ecd';
-const MAPSKY_MD = fileURLToPath(new URL('../../../docs/MAPSKY.md', import.meta.url));
+const PITCH_SCRIPT = fileURLToPath(new URL('./fixtures/pitch-captions.tsv', import.meta.url));
 
 /**
  * Speech in the pinned file in seconds, one span per sentence: ffmpeg silencedetect, noise -40 dB,
@@ -100,14 +100,8 @@ describe("the pitch's captions", () => {
     }
   });
 
-  it('are the script of docs/MAPSKY.md, word for word and in order', () => {
-    const doc = readFileSync(MAPSKY_MD, 'utf8').replace(/\r\n/g, '\n');
-    const section = doc.split('### Recorded pitch: script and captions\n')[1]?.split('\n## ')[0];
-    expect(section, 'docs/MAPSKY.md has no "Recorded pitch" section').toBeDefined();
-    const rows = [...(section ?? '').matchAll(/^\| (\d+\.\d) \| (.+) \|$/gm)].map((row) => [
-      row[1],
-      row[2],
-    ]);
+  it('matches the original recording script word for word and in order', () => {
+    const rows = readFileSync(PITCH_SCRIPT, 'utf8').trimEnd().split(/\r?\n/).map(row => row.split('\t'));
     expect(rows).toEqual(captions.map((caption) => [caption.fromS.toFixed(1), caption.text]));
   });
 });

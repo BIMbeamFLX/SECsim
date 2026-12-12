@@ -13,13 +13,13 @@ export const STAGES: Record<string, Stage> = {
     day: 'Intro · Office',
     refs: ['intro:card', 'intro:office', 'intro:hold', 'intro:mg1', 'intro:phone', 'intro:zine'],
     extra: ['cinematic/script/quotes.ts'],
-    review: 'Can you tell who takes the ten minutes? Check the two mugs and the calendar insert.',
+    review: 'Watch the ledger. Who owns the last second when the office opens?',
   },
   '02': {
     day: 'Intro · Flight',
     refs: ['intro:pack', 'intro:cabin', 'intro:sky', 'intro:mg4', 'intro:arrival', 'intro:mg5', 'intro:ui'],
     extra: ['cinematic/extras.data.ts'],
-    review: 'Check the early clap, the unclaimed hat and the pause for the first view of the bay.',
+    review: 'Check the clap in the cabin and the pause on the first view of the bay.',
   },
   '03': {
     day: 'Sunday · Move-in',
@@ -37,7 +37,7 @@ export const STAGES: Record<string, Stage> = {
     day: 'Monday · Câmara',
     refs: ['obj:follow-smoke', 'obj:pay-poncha', 'obj:taxi-home', 'obj:sleep-mon'],
     extra: ['barbecue/barbecue.data.ts', 'taxi/talk.data.ts'],
-    review: 'Check the photo crop. Can the player see why Friday at 17:00 matters before the taxi leaves?',
+    review: 'Does the group photo lead back to the ten minutes promised for Friday?',
   },
   '06': {
     day: 'Tuesday · Market',
@@ -55,7 +55,7 @@ export const STAGES: Record<string, Stage> = {
     day: 'Thursday · Bank',
     refs: ['obj:bank-ticket', 'obj:sleep-thu'],
     extra: ['week1/heist/lines.data.ts'],
-    review: 'Check the clock-hand gag and the kitchen cut. Do the beans, adapter and ticket pay off tomorrow?',
+    review: 'Check lunch and the immediate exit. Do the beans, adapter and ticket pay off tomorrow?',
   },
   '09': {
     day: 'Friday · Demo',
@@ -67,7 +67,7 @@ export const STAGES: Record<string, Stage> = {
     day: 'Friday · Evening',
     refs: ['obj:bbq-friday', 'obj:bedside-notes', 'obj:week-end'],
     extra: ['week1/friday/lines.data.ts', 'week1/heist/lines.data.ts', 'week1/friday/endcard/lines.data.ts'],
-    review: 'The game puts the call at the grill. The draft proposes a separate 17:00 insert. Check both replies.',
+    review: 'Play both Monday answers. Check what Scarf remembers at the grill.',
   },
 };
 

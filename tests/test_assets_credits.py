@@ -192,7 +192,7 @@ def test_every_bundled_recording_is_credited_with_its_voice_licence() -> None:
     assert "https://github.com/OHF-voice/piper1-gpl" in pitch["changes"]
     assert "byte-equal" in pitch["changes"] and "879bc365" in pitch["changes"]
     assert "records 1.5.0" in pitch["changes"] and "was not logged" in pitch["changes"]
-    assert "docs/MAPSKY.md" in pitch["changes"]
+    assert "apps/web/tests/fixtures/pitch-captions.tsv" in pitch["changes"]
     committed = json.loads(credits.OUTPUT.read_text(encoding="utf-8"))
     assert pitch in committed["assets"]
 

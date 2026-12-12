@@ -661,7 +661,7 @@
    "license": "Voice model MIT (rhasspy/piper-voices); its dataset and its rdh base model CC0",
    "source": "https://huggingface.co/rhasspy/piper-voices/tree/main/ru/ru_RU/denis/medium",
    "used_as": "Mapsky's 28 s pitch on the opening slide of his pitch (R), shown with captions",
-   "changes": "Our script (docs/MAPSKY.md), rendered with Piper (https://github.com/OHF-voice/piper1-gpl) in six takes on 2026-11-27, joined, and cut before Gigi's line on 2026-12-09. The voice model used is byte-equal to the published ru_RU-denis-medium.onnx (sha256 879bc365…ce841, checked on 2026-12-11). Piper version: the voice's own config records 1.5.0; the render command was not logged, and the only Piper found on the machine that rendered it is piper-tts 1.8.0 (GPL-3.0-or-later)."
+   "changes": "Our script (apps/web/tests/fixtures/pitch-captions.tsv), rendered with Piper (https://github.com/OHF-voice/piper1-gpl) in six takes on 2026-11-27, joined, and cut before Gigi's line on 2026-12-09. The voice model used is byte-equal to the published ru_RU-denis-medium.onnx (sha256 879bc365…ce841, checked on 2026-12-11). Piper version: the voice's own config records 1.5.0; the render command was not logged, and the only Piper found on the machine that rendered it is piper-tts 1.8.0 (GPL-3.0-or-later)."
   },
   {
    "kind": "model",

@@ -6,7 +6,7 @@ import { FLX, FLX_COHORT, FLX_PLAYER } from '../src/npc/flx.data';
 import { createRng } from '../src/util/random';
 import { RELEASES_MD, releasedLines } from './releases';
 
-/** Pablo's replies to FLX600, word for word as he released them (docs/RELEASES.md). */
+/** Pablo's replies to FLX600, word for word as he released them (fixtures/pablo-release.txt). */
 const PABLO_REPLIES = releasedLines(RELEASES_MD, 'YOUR REPLIES TO FLX600');
 
 function memoryStorage(seed: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {

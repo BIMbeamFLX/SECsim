@@ -1,46 +1,53 @@
-# Contributing to SEC Simulator
+# The contributor adventure
 
-Start with a small change that you can show another SEC fren in the browser. The client and its tests are TypeScript. The world bake, asset tools and their tests use Python. The game uses metres, with east along +X, up along +Y and south along +Z.
+**The game is what your agent makes of it.**
 
-## Get a playable checkout
+You have a free evening, one orange scooter and an agent who says the build should work. Somewhere in Funchal a player is stuck. Your first quest is to leave that person with a better story.
 
-From the repository root, use Node 24+, Corepack, Python 3.12+ and uv.
+## 01 · Pack light
 
-```sh
-uv sync
-corepack pnpm install
-corepack pnpm dev
+Make a branch in a dedicated checkout. Follow [Getting started](docs/DEVELOPMENT.md#getting-started) and get the fixture running. Take one screenshot or write down the first wrong thing you see. If the bug lives in Madeira, load the full island first.
+
+## 02 · Choose a class
+
+| Class | First quest | Evidence to bring back |
+| --- | --- | --- |
+| Writer | Find one confusing fictional hint. Replace it with something a tired player understands. | The old and new line, tested where it appears. |
+| World builder | Walk the last turn to the market. Find one place the ground breaks under a wheel. | Two views from the same camera and a repeatable route. |
+| Mechanic | Follow a step from the phone to the objective that owns it. | A test that fails before the repair and passes afterwards. |
+| Vibe coder | Pick any one of those problems. Give the agent a goal, limits and a way to prove it worked. | A small diff you can explain and a clean replay. |
+
+Choose a real problem first. These are example missions. The [story](docs/W1-SCREENPLAY.md) describes what actually ships.
+
+## 03 · Give the agent a quest
+
+```text
+I am playing the market route. I lose the next turn after collecting the coffee.
+Trace the goal from the screen to its source. Show me what triggers it.
+Propose one clearer hint in the fictional speaker's voice.
+Keep cost, timing, route, protected lines and save IDs unchanged.
+Make one edit, run the relevant test and show the result in context.
+Tell me which parts you could not verify.
 ```
 
-Open [the fixture world](http://localhost:5183/?world=fixture&intro=0). It ships in Git and is a quick check for movement, UI and rendering. For the actual Funchal coastline, follow the terrain and asset steps in [Development](docs/DEVELOPMENT.md) and open [Funchal](http://localhost:5183/?intro=0). A Blender installation is useful for editing models. The browser loads their exported GLBs.
+If your agent reports “all green”, ask which route it played. If the answer is “the compiler”, give it a map.
 
-## Find the right place
+## 04 · Find the owner
 
-| What you want to change | Start here | Check your change |
-| --- | --- | --- |
-| Terrain, coastlines, roads, places or map inputs | [Input data](data), [bake tools](tools/bake), [world format](docs/WORLD-FORMAT.md) | Python tests in [tests](tests), then walk the affected route in the real bake. |
-| The shape or look of a building, harbour or green space | [World layers](apps/web/src/world/layers), [authored models](apps/web/public/models), [Blender tools](tools/blender) | Compare an eye-level view and a distant silhouette. Check both tiers of the asset. |
-| Walkable geometry, camera or vehicles | [Physics](apps/web/src/physics), [player](apps/web/src/player), [vehicles](apps/web/src/vehicles), [navigation](apps/web/src/navigation) | Traverse in both directions. A screenshot alone cannot verify collision. |
-| Characters, lessons, activities or missions | [NPCs](apps/web/src/npc), [talks](apps/web/src/talks), [minigames](apps/web/src/minigames), [objectives](apps/web/src/objectives) | Run the relevant client tests, then enter, play and leave the activity. |
-| UI, sound, intro or performance | [UI](apps/web/src/ui), [audio](apps/web/src/audio), [cinematic](apps/web/src/cinematic), [render](apps/web/src/render) | Check the normal entry point and the low quality tier. [Client architecture](apps/web/ARCHITECTURE.md) explains system boundaries and debug views. |
-| Visual direction, research or story | [Design guide](docs/DESIGN-GUIDE.md), [landmark style sheet](design/world/madeira-landmarks/style-sheet.pdf), [story bible](docs/STORY-BIBLE.md), [writing guide](docs/WRITING-GUIDE.md) | Check existing decisions before adding a second description. Agents can read the [landmark catalogue](design/world/madeira-landmarks/landmarks.json). |
+Use the [editor](docs/CDE.md) to compare the scene draft with its live strings. Follow the [writing guide](docs/WRITING.md) for a voice change and [world guide](docs/WORLD.md) for a physical one.
 
-## Follow one change through the game
-
-For the pirate ship, the [art files](apps/web/public/models/world/funchal-carrack) contain the two visible models. The [harbour layer](apps/web/src/world/layers/harbour.ts) selects a berth. The [boarding module](apps/web/src/world/layers/harbour/boarding.ts) attaches the gangway and registers its physical deck. The [walking test](apps/web/tests/ship-boarding.test.ts) loads the committed model and takes a player from quay to stern and back.
+For a code-only route, trace the gangway from `apps/web/src/world/layers/harbour.ts` to `harbour/boarding.ts`. The regression test takes a character from the quay to the stern and back.
 
 ```sh
 corepack pnpm --filter @secsim/web exec vitest run ship-boarding
-corepack pnpm typecheck
-corepack pnpm test
-corepack pnpm build
-uv run ruff check .
-uv run ruff format --check .
-uv run pytest
 ```
 
-CI runs the same commands on every pull request ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). `uv run pre-commit install` once per clone runs ruff on every commit.
+## 05 · Defeat the demo curse
 
-## Share it
+Replay the same approach. Turn around. Reload. Try the other reply. A bridge needs to work from both banks. A line needs to fit on a phone. Run [verification](docs/DEVELOPMENT.md#verification) and read the diff, including generated files.
 
-Keep raw map inputs and downloaded art intact. Record the source, licence and rationale for derived art. Use a branch, a focused Conventional Commit and a reviewed pull request. Include the affected location or fixture, what you tested and a screenshot for visual changes. Use English for repository content. The [asset guide](docs/ASSETS.md) and [project decisions](CLAUDE.md) cover attribution and publishing.
+## 06 · Bring it home
+
+Use a focused Conventional Commit with a Co-Authored-By trailer for collaborators. Open a draft pull request. Say where to stand, which button to press, what changed and what you verified. Include a screenshot for a visible change. Name any missing assets or checks. Leave the merge to a maintainer.
+
+Your quest ends when another player can follow your steps and see the difference.

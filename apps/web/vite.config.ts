@@ -32,6 +32,13 @@ export default defineConfig(({ mode }) => ({
   // Hashed app chunks go to _app/, not assets/: assets/ is the pipeline tree (tools/assets) that
   // the asset server hosts, so a proxy can route it to the CDN and only _app/ is immutable.
   build: { target: 'es2022', chunkSizeWarningLimit: 1600, assetsDir: '_app' },
-  server: { port: 5183, strictPort: false },
+  server: {
+    fs: {
+      deny: [
+        '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml',
+        '**/.git/**', '**/private-archive/**',
+      ],
+    },
+    port: 5183, strictPort: false },
   test: { environment: 'node', include: ['tests/**/*.test.ts'], testTimeout: 120000 },
 }));

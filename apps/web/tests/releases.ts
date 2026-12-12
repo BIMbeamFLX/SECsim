@@ -1,15 +1,8 @@
-/**
- * docs/RELEASES.md as the tests read it (CLAUDE.md, "Gigi and Pablo"): the quotes of Pablo's list
- * as sent to him, word for word. FLX600's lines in the list are context, not his. One parser for
- * every test that holds a Pablo line to his release (pablo-release.test.ts, flx.test.ts).
- */
+/** The approved 2026-12-10 list. Preserve the original section and quotation boundaries. */
 import { readFileSync } from 'node:fs';
 
-/** docs/RELEASES.md as committed, with Unix line ends. */
-export const RELEASES_MD: string = readFileSync(
-  new URL('../../../docs/RELEASES.md', import.meta.url),
-  'utf-8',
-).replace(/\r\n/g, '\n');
+const sent = readFileSync(new URL('./fixtures/pablo-release.txt', import.meta.url), 'utf8');
+export const RELEASES_MD = '```text\n' + sent.replace(/\r\n/g, '\n') + '```\n';
 
 /** A heading of the list: capitals, maybe a note in brackets ("WELCOME MATCH (first to 3)"). */
 const HEADING = /^[A-Z0-9][^a-z(]*(?:\(.*\))?$/;

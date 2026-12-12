@@ -1,20 +1,3 @@
-# Releases by real people
-
-What real people have released for the game, word for word. Each entry gives who, the date, how the yes came, and exactly what it covers. A line that changes after its release, or a new line, needs a new release. See CLAUDE.md, "Caution", "Gigi's release" and "Gigi and Pablo".
-
-## Pablo, 2026-12-10
-
-- **Yes:** "pablo hat gesagt das passt so", relayed by Felix on 2026-12-10, after Felix sent Pablo the list below the same day.
-- **Covers:** every line in the list, as written there: his own lines in week 1 and the places where the game names him.
-- **Does not cover:**
-  - A likeness. An invented figure still stands in for him.
-  - Lines changed or added after 2026-12-10.
-  - The narrator's and FLX600's jokes about him. They were being taken out when he saw the list, and the list says so; it marks FLX600's line after a won match as being replaced.
-- **In the code:** a Pablo line that matches the list word for word counts as released. Any other Pablo line carries `// needs Pablo's release`. `apps/web/tests/pablo-release.test.ts` checks every string said by him or naming him against the list below.
-
-The list as sent:
-
-```text
 SECsim, week 1 beta: your lines, Pablo
 
 You are the cohort's host. There is no likeness of you: an invented figure stands in.
@@ -114,4 +97,3 @@ WHERE ELSE YOUR NAME APPEARS (not your words)
 - "Win it and Pablo hands over something for your tech stack."
 - Friday lock-in: "Pablo steadies the press. One page in, four icons out. Try changing one letter."
   and "Pablo has set your Wednesday test slip beside the press."
-```
