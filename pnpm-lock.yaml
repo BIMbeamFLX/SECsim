@@ -17,12 +17,6 @@ importers:
         specifier: ^0.187.0
         version: 0.187.0
     devDependencies:
-      '@noble/curves':
-        specifier: 2.5.0
-        version: 2.5.0
-      '@scure/base':
-        specifier: 2.5.1
-        version: 2.5.1
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
@@ -72,14 +66,6 @@ packages:
     peerDependencies:
       '@emnapi/core': ^1.7.1 || 2.0.0-beta.2
       '@emnapi/runtime': ^1.7.1 || 2.0.0-beta.2
-
-  '@noble/curves@2.5.0':
-    resolution: {integrity: sha512-5PmvPl+TYtKIANX9oGbLxmwjRI2LDwO4jtu5KdHZxm+jVKpRcs8BGlBj3kZjIPkYnVMyEzEzdSXHtsuhcMuidQ==}
-    engines: {node: '>= 20.19.0'}
-
-  '@noble/hashes@2.5.0':
-    resolution: {integrity: sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==}
-    engines: {node: '>= 20.19.0'}
 
   '@oxc-project/types@0.156.0':
     resolution: {integrity: sha512-1Duyg48TdJNdyhEB8Xn1L36bT9Pv6GUtlKjHxOys8xkaF/rQq3XJE+bAurSK/AgIz5mGFsb77cn9Pb20+WCScw==}
@@ -181,9 +167,6 @@ packages:
 
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
-
-  '@scure/base@2.5.1':
-    resolution: {integrity: sha512-pi38Cjk4fPUzffos11L3gf7w5WQMcY1PUG96T7FNb7OOdUxpvJaKg/SCSU/O8xaDqoJdcfDj1w3bz75wYW6fqQ==}
 
   '@tweenjs/tween.js@23.1.3':
     resolution: {integrity: sha512-vJmvvwFxYuGnF2axRtPYocag6Clbb5YS7kLL+SO/TeVFzHqDIWrNKYtcsPMibjDx9O+bu+psAy9NKfWklassUA==}
@@ -646,12 +629,6 @@ snapshots:
       '@tybys/wasm-util': 0.10.5
     optional: true
 
-  '@noble/curves@2.5.0':
-    dependencies:
-      '@noble/hashes': 2.5.0
-
-  '@noble/hashes@2.5.0': {}
-
   '@oxc-project/types@0.156.0': {}
 
   '@rolldown/binding-android-arm-eabi@1.2.19':
@@ -707,8 +684,6 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.1': {}
-
-  '@scure/base@2.5.1': {}
 
   '@tweenjs/tween.js@23.1.3': {}
 

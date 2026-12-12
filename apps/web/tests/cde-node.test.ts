@@ -1,7 +1,7 @@
 /**
  * Node side of the development CDE (scripts/cde.ts): the string scanner, the literal encoder,
  * the path normaliser, the GLB header reader, the index against a temporary repo, and
- * applyChange, applyChanges and the apply CLI against a temporary repo.
+ * applyChange, applyChanges and the check/apply CLI against a temporary repo.
  */
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -281,7 +281,8 @@ describe('replaceString', () => {
 
   it('refuses a repeated text without a matching base, and a missing one', () => {
     expect(() => replaceString(source, 2, 'Same words.', 'x')).toThrow(/repeats/);
-    expect(() => replaceString(source, 3, 'Same words.', 'x', 'stale0000000')).toThrow(/repeats/);
+    expect(() => replaceString(source, 3, 'Same words.', 'x', 'stale0000000'))
+      .toThrow(/changed on disk/);
     expect(() => replaceString(source, 9, 'Same words.', 'x',
       base)).toThrow(/not found on its line/);
     expect(() => replaceString(source, 1, 'Gone.', 'x')).toThrow(/not found/);
@@ -298,6 +299,14 @@ describe('replaceString', () => {
     // The user meant line 5; someone edited it already, the same text is left on line 6.
     const file = "const a = 1;\n\nconst b = 2;\n\nconst x = 'Yes.';\nconst y = 'Yes, sure.';\n";
     expect(() => replaceString(file, 5, 'Yes, sure.', 'EDIT')).toThrow(/holds other text/);
+  });
+
+  it('never relocates a unique literal when the supplied file hash is stale', () => {
+    const stale = textHash('// Previous revision\n' + source);
+    for (const line of [1, 999999]) {
+      expect(() => replaceString(source, line, 'Hello there.', 'Moved.', stale))
+        .toThrow(/changed on disk/);
+    }
   });
 
   it('refuses a replay: the new text is in the file already', () => {
@@ -868,13 +877,123 @@ describe('applyChanges', () => {
   });
 });
 
-describe('apply CLI', () => {
+describe('check and apply CLI', () => {
   function run(root: string, args: string[]) {
     const out = spawnSync(process.execPath, [SCRIPT, ...args], {
       encoding: 'utf8', env: { ...process.env, CDE_REPO: root },
     });
     return { code: out.status, lines: out.stdout.trim().split('\n') };
   }
+
+  it('checks a batch in memory without Git or creating a board directory', () => {
+    const root = tempDir();
+    const file = 'apps/web/src/npc/cli.data.ts';
+    const source = "export const A = 'Yes, sure.';\nexport const B = 'Yes, sure.';\n";
+    const lore = put(root, file, source);
+    const doc = put(root, 'docs/story.md', '# Story\r\n');
+    const base = textHash(source);
+    const changes = put(root, 'changes.json', JSON.stringify([
+      { type: 'string', file, line: 1, old: 'Yes, sure.', text: 'First reply.', base },
+      { type: 'string', file, line: 2, old: 'Yes, sure.', text: 'Second reply.', base },
+      // This edit can only succeed if the preview includes the grouped edits above.
+      { type: 'string', file, line: 1, old: 'First reply.', text: 'Updated reply.' },
+      { type: 'doc', file: 'docs/story.md', base: textHash('# Story\n'), text: '# New\n' },
+      { type: 'doc', file: 'docs/story.md', base: textHash('# New\n'), text: '# Final\n' },
+      { type: 'board', op: 'put', item: item() },
+    ]));
+    expect(run(root, ['check', changes])).toEqual({
+      code: 0, lines: [file, file, file, 'docs/story.md', 'docs/story.md', 'docs/cde/board.json']
+        .map(path => 'ok    ' + path),
+    });
+    expect(readFileSync(lore, 'utf8')).toBe(source);
+    expect(readFileSync(doc, 'utf8')).toBe('# Story\r\n');
+    expect(existsSync(join(root, 'docs/cde'))).toBe(false);
+  });
+
+  it('checks stale and duplicate edits like apply and reports every target in order', () => {
+    const root = tempDir();
+    const file = 'apps/web/src/npc/cli.data.ts';
+    const source = "export const A = 'Welcome home.';\n";
+    const lore = put(root, file, source);
+    const doc = put(root, 'docs/story.md', '# Story\n');
+    const board = put(root, 'docs/cde/board.json', '[]');
+    const edit = { type: 'string', file, line: 1, old: 'Welcome home.', text: 'Hi there.',
+      base: textHash(source) };
+    const queue = [
+      edit, { ...edit, text: 'Duplicate.' },
+      { type: 'doc', file: 'docs/story.md', base: 'stale', text: '# Outdated\n' },
+      { ...edit, old: 'Old greeting.', text: 'Another greeting.', base: 'stale' },
+      { ...edit, base: 'stale' },
+      { type: 'board', op: 'put', item: item({ by: '' }) },
+      { type: 'board', op: 'put', item: item() },
+    ];
+    const changes = put(root, 'mixed.json', JSON.stringify(queue));
+    const result = run(root, ['check', changes]);
+    expect(result.code).toBe(1);
+    expect(result.lines).toEqual([
+      'ok    ' + file, expect.stringContaining('skip  string ' + file + ': Same text edited twice'),
+      expect.stringContaining('skip  doc docs/story.md: Document changed'),
+      expect.stringContaining('skip  string ' + file + ': Lore file changed on disk'),
+      expect.stringContaining('skip  string ' + file + ': Lore file changed on disk'),
+      expect.stringContaining('skip  board docs/cde/board.json: Board item needs'),
+      'ok    docs/cde/board.json',
+    ]);
+    expect(readFileSync(lore, 'utf8')).toBe(source);
+    expect(readFileSync(doc, 'utf8')).toBe('# Story\n');
+    expect(readFileSync(board, 'utf8')).toBe('[]');
+    const checked = applyChanges(root, queue, 'check');
+    expect(checked).toEqual(applyChanges(root, queue));
+  });
+
+  it('checks input format before processing any changes', () => {
+    const root = tempDir();
+    for (const path of [put(root, 'obj.json', '{}'), put(root, 'bad.json', '['),
+      join(root, 'missing.json')]) {
+      const result = run(root, ['check', path]);
+      expect(result.code).toBe(2);
+      expect(result.lines[0]).toContain('error ' + path + ':');
+    }
+    expect(run(root, ['check']).code).toBe(2);
+  });
+
+  it('checks every string base against the original file and validates removals', () => {
+    const root = tempDir();
+    const file = 'apps/web/src/npc/cli.data.ts';
+    const source = "export const A = 'First reply.';\nexport const B = 'Second reply.';\n";
+    const lore = put(root, file, source);
+    const board = put(root, 'docs/cde/board.json', JSON.stringify({ items: [item()] }));
+    const base = textHash(source);
+    const edited = source.replace('First reply.', 'Updated.').replace('Second reply.', 'Correct.');
+    const changes = put(root, 'changes.json', JSON.stringify([
+      { type: 'string', file, base, line: 1, old: 'First reply.', text: 'Updated.' },
+      { type: 'string', file, base: textHash(edited), line: 2, old: 'Correct.', text: 'Wrong.' },
+      { type: 'string', file, base, line: 2, old: 'Second reply.', text: 'Correct.' },
+      { type: 'board', op: 'remove', item: { id: item().id } },
+      { type: 'board', op: 'remove', item: item({ id: '' }) },
+    ]));
+    gitRepo(root);
+    for (const command of ['check', 'apply']) {
+      const result = run(root, [command, changes]);
+      expect(result.code).toBe(1);
+      expect(result.lines).toEqual([
+        'ok    ' + file, expect.stringContaining('Lore file changed on disk'), 'ok    ' + file,
+        expect.stringContaining('Board item needs'), expect.stringContaining('Board item needs'),
+      ]);
+      expect(readFileSync(lore, 'utf8')).toBe(command === 'check' ? source : edited);
+      expect(JSON.parse(readFileSync(board, 'utf8'))).toEqual({ items: [item()] });
+    }
+  });
+
+  it('rejects an empty export for both commands', () => {
+    const root = tempDir();
+    gitRepo(root);
+    const empty = put(root, 'empty.json', '[]');
+    for (const command of ['check', 'apply']) {
+      expect(run(root, [command, empty])).toEqual({
+        code: 2, lines: ['error ' + empty + ': expected at least one change'],
+      });
+    }
+  });
 
   it('prints one line per change, exits 0, 1 or 2, and edits nothing on a second run', () => {
     const root = join(tempDir(), 'repo');
@@ -886,6 +1005,12 @@ describe('apply CLI', () => {
         base: textHash(text) },
       { type: 'board', op: 'put', item: item() },
     ]));
+    gitRepo(root);
+    git(root, 'switch', '-q', '-c', 'main');
+    expect(run(root, ['apply', changes]).code).toBe(2);
+    expect(readFileSync(join(root, LORE), 'utf8')).toBe(text);
+    expect(existsSync(join(root, 'docs/cde/board.json'))).toBe(false);
+    git(root, 'switch', '-q', 'feat');
     const first = run(root, ['apply', changes]);
     expect(first).toEqual({ code: 0, lines: [`ok    ${LORE}`, 'ok    docs/cde/board.json'] });
     const lore = readFileSync(join(root, LORE), 'utf8');

@@ -52,6 +52,8 @@ export const PROGRESS_KEYS = [
 export const SETTINGS_KEYS = [
   // An editor's unexported drafts and name must survive New game.
   'secsim.cde.pending.v1',
+  'secsim.cde.drafts.v1',
+  'secsim.cde.previous.v1',
   'secsim.cde.author.v1',
   'secsim.quality.v2',
   'secsim.quality.v1',

@@ -79,7 +79,7 @@ export interface Scene {
   end: number;
 }
 
-/** Keep all separators, the preface and the production table outside the writable spans. */
+/** Keep all separators, the preface and the production table outside the scene bodies. */
 export function scenes(source: string): Scene[] {
   const headings = [...source.matchAll(/^##[ \t]+(.+?)\r?$/gm)];
   const ids = Object.keys(STAGES).sort();

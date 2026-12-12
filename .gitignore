@@ -1,6 +1,7 @@
 *.db
 *.sqlite
 *.sqlite-*
+cde-changes*.json
 .env
 .env.*
 __pycache__/

@@ -11,6 +11,18 @@ you check seems to be 21 seconds off.
 
 ![An orange scooter on the waterfront beside Funchal harbour](docs/img/readme/harbour.jpg)
 
+## Give your agent a task
+
+Describe the moment, the problem and what the player should experience. For example,
+
+> On Tuesday I miss the message from the coffee seller. Let the phone buzz once when
+> I leave the stall. Check both replies and show me where to try it.
+
+For a CDE edit, choose **Queue scene → Agent review → Copy agent task**. Paste it into
+your local agent. The editor downloads the queued changes and copies the matching request.
+The default is review only. Tick the draft PR box to ask for a pull request after the
+checks pass. The [agent guide](AGENTS.md) covers setup, review and tests.
+
 ## What’s included
 
 | If you have… | Start here |
@@ -112,15 +124,12 @@ corepack pnpm cde
 
 Open [Scene 06 · Tuesday at the market](http://127.0.0.1:5190/cde.html?theme=local#/screenplay/06).
 Compare the reply when the scooter carries the coffee with the one when the vendor sends
-his nephew. **Edit scene** revises the screenplay. **Game text** changes the lines players
-see. **Scene notes** lets you flag a question for the team.
+his nephew. Use **Edit scene** for the screenplay, **Game text** for the lines players
+see and **Scene notes** for questions.
 
-Every tab starts in **Proposals only**. Edit locally, choose **Export** and use GitHub
-for review. Contributors and agents need no Nostr key. Only the configured owner can
-save directly through the internal editor, using **Connect signer** and a fresh NIP-07
-signature for each save. Changes still go through a pull request before reaching `main`.
-
-The [CDE guide](docs/CDE.md) covers proposals, owner setup and private review snapshots.
+**Backups** restores earlier drafts. **Agent review** prepares the handoff for a
+[checked pull request](docs/CDE.md#submit-a-pull-request). Everyone submits changes
+through a GitHub pull request against `main`.
 
 ## Explore the project
 

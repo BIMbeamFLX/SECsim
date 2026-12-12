@@ -5,12 +5,14 @@
  */
 import './open.css';
 import {
-  boardItem, getIndex, pending, submit, type BoardItem, type CdeIndex, type Change,
+  PR_URL, boardItem, getIndex, pending, submit, type BoardItem, type CdeIndex, type Change,
 } from '../api';
 import { fmtInt, h } from '../dom';
+import { dropDraft, writeDraft } from '../recovery';
 import { href, parseRoute } from '../router';
 import { loadGame, people, type Person } from '../sources';
 import { buildStory, refHref, type Story } from '../story';
+import { readEdit, readPoint } from '../widgets';
 import { runChecks, type Check } from './open-checks';
 import {
   loadPlaces, refKind, refLabel, refLink, type RefContext,
@@ -33,7 +35,7 @@ let canonForm: number | null = null;
 let lastArg: string | undefined;
 let savedScroll = 0;
 const openChecks = new Set<string>();
-const draft = { kind: 'todo' as Kind, text: '', ref: '' };
+const ADD_KEY = 'open:add';
 const SECTIONS = ['board', 'canon', 'checks', 'github', 'pending', 'issues'];
 
 /** A route arg that filters the board: a kind or 'done'. */
@@ -117,7 +119,7 @@ function draw(root: HTMLElement, ctx: RefContext): void {
     canonPanel(ctx),
     checksPanel(ctx),
     githubPanel(ctx.index),
-    pendingPanel(ctx.index),
+    pendingPanel(),
   );
 }
 
@@ -157,7 +159,7 @@ function tiles(ctx: RefContext): HTMLElement {
     tile(index.git.dirty.length, 'uncommitted', 'files in git status', href('open', 'dirty'),
       true),
     tile(pending().length, 'pending',
-      index.writable ? 'local: changes write the tree' : 'not exported yet',
+      'review local proposals',
       href('open', 'pending'), true),
     tile(voice ? voice.total - voice.voiced : '?', 'lines without voice',
       voice ? `of ${fmtInt(voice.total)} spoken lines` : 'story model missing',
@@ -184,28 +186,42 @@ function itemRow(item: BoardItem, ctx: RefContext, error: HTMLElement, redraw: (
       run({ type: 'board', op: 'remove', item }, error, redraw);
     }
   };
+  const key = 'board:' + item.id;
+  const draft = readEdit(key);
   let body: HTMLElement;
   if (editingId === item.id) {
-    const area = h('textarea', { class: 'cde-input cde-open-edit', value: item.text, rows: 2 });
-    const save = () => {
-      const text = area.value.trim();
+    const original = draft?.original ?? item.text;
+    const area = h('textarea', {
+      class: 'cde-input cde-open-edit', value: draft?.value ?? item.text, rows: 2,
+    });
+    const finish = () => {
+      dropDraft(key);
       editingId = null;
-      if (text && text !== item.text) put({ ...item, text });
-      else redraw();
+      redraw();
     };
+    area.addEventListener('input', () => writeDraft(key, { original, value: area.value }));
     area.addEventListener('keydown', (e) => {
+      if (e.isComposing || e.repeat) return;
       if (e.key === 'Escape') {
         e.preventDefault();
-        editingId = null;
-        redraw();
+        finish();
       } else if (e.key === 'Enter' && !e.shiftKey) {
         e.preventDefault();
-        save();
+        const text = area.value.trim();
+        if (!text) return;
+        const current = getIndex().board.find(b => b.id === item.id);
+        if (!current || original !== current.text) {
+          error.textContent = 'This item changed. Copy your draft before pressing Esc to discard it.';
+          return;
+        }
+        if (text === original) return finish();
+        run({ type: 'board', op: 'put', item: { ...current, text } }, error, finish);
       }
     });
     body = h('span', { class: 'cde-board-text' }, area,
       h('span', {
-        class: 'cde-muted cde-open-hint', text: 'Enter saves · Shift+Enter new line · Esc',
+        class: 'cde-muted cde-open-hint', text: (draft ? 'Recovered draft · ' : '')
+          + 'Enter queues · Shift+Enter new line · Esc discards',
       }));
     requestAnimationFrame(() => area.focus());
   } else {
@@ -219,7 +235,7 @@ function itemRow(item: BoardItem, ctx: RefContext, error: HTMLElement, redraw: (
     h('span', { class: 'cde-muted cde-open-meta', text: `${item.by} · ${item.at.slice(0, 10)}` }),
     h('span', { class: 'cde-open-actions' },
       h('button', {
-        class: 'cde-btn cde-btn--small', type: 'button', text: 'Edit',
+        class: 'cde-btn cde-btn--small', type: 'button', text: draft ? 'Resume draft' : 'Edit',
         disabled: editingId === item.id,
         onclick: () => {
           editingId = item.id;
@@ -268,35 +284,41 @@ function refOptions(ctx: RefContext): HTMLDataListElement {
 }
 
 function addForm(ctx: RefContext, error: HTMLElement, redraw: () => void): HTMLElement {
-  const kind = select(draft.kind, KINDS.map((k) => [k, k]), (v) => (draft.kind = v as Kind));
+  const draft = readPoint(ADD_KEY);
+  const kind = select(draft?.kind ?? 'todo', KINDS.map((k) => [k, k]), () => track());
   const text = h('input', {
-    class: 'cde-input cde-open-add__text', type: 'text', value: draft.text,
+    class: 'cde-input cde-open-add__text', type: 'text', value: draft?.text ?? '',
     placeholder: 'What is open? e.g. Who drives Gigi in week 2?', 'aria-label': 'Text',
   });
-  text.addEventListener('input', () => (draft.text = text.value));
   const ref = h('input', {
-    class: 'cde-input cde-open-add__ref', type: 'text', value: draft.ref,
+    class: 'cde-input cde-open-add__ref', type: 'text', value: draft?.ref ?? '',
     placeholder: 'ref (optional): npc:gigi, place:5…',
     'aria-label': 'Ref',
   });
   ref.setAttribute('list', 'cde-open-refs');
-  ref.addEventListener('input', () => (draft.ref = ref.value));
+  const hint = h('span', { class: 'cde-muted', text: 'Recovered draft', hidden: !draft });
+  const track = () => writeDraft(ADD_KEY, { kind: kind.value, text: text.value, ref: ref.value });
+  text.addEventListener('input', track);
+  ref.addEventListener('input', track);
+  const clear = () => {
+    dropDraft(ADD_KEY);
+    text.value = ref.value = '';
+    hint.hidden = true;
+  };
   const add = (e: Event) => {
     e.preventDefault();
     const value = text.value.trim();
     if (!value) return text.focus();
-    const item = boardItem(draft.kind, value, ref.value.trim() || undefined);
+    const item = boardItem(kind.value as Kind, value, ref.value.trim() || undefined);
     run({ type: 'board', op: 'put', item }, error, () => {
-      draft.text = '';
-      draft.ref = '';
-      text.value = '';
-      ref.value = '';
+      clear();
       redraw();
     });
   };
   return h('form', { class: 'cde-open-add', onsubmit: add },
     h('span', { class: 'cde-accent cde-open-prompt', text: '$ add' }),
-    kind, text, ref, refOptions(ctx),
+    kind, text, ref, refOptions(ctx), hint,
+    h('button', { class: 'cde-btn', type: 'button', text: 'Cancel', onclick: clear }),
     h('button', { class: 'cde-btn cde-btn--primary', type: 'submit', text: 'Add' }));
 }
 
@@ -405,29 +427,37 @@ function canonPanel(ctx: RefContext): HTMLElement {
   const redraw = () => list.replaceChildren(...ctx.index.openInCanon.map(row));
   const row = (c: CdeIndex['openInCanon'][number]): HTMLElement => {
     const ref = `canon:${c.line}`;
+    const draft = readEdit(ref);
     const items = getIndex().board.filter((it) => it.ref === ref);
     let side: HTMLElement;
-    if (items.length) {
-      side = h('ul', { class: 'cde-board-list' },
-        ...items.map((it) => itemRow(it, ctx, error, redraw)));
-    } else if (canonForm === c.line) {
+    if (canonForm === c.line) {
+      const original = draft?.original ?? c.text;
       const input = h('input', {
         class: 'cde-input', type: 'text', placeholder: 'What to discuss…', 'aria-label': 'Text',
+        value: draft?.value ?? '',
       });
+      input.addEventListener('input', () => writeDraft(ref, { original, value: input.value }));
       const add = (e: Event) => {
         e.preventDefault();
         const text = input.value.trim();
         if (!text) return input.focus();
+        if (original !== c.text) {
+          error.textContent = 'This statement changed. Copy your draft before cancelling.';
+          return;
+        }
         run({ type: 'board', op: 'put', item: boardItem('discuss', text, ref) }, error, () => {
+          dropDraft(ref);
           canonForm = null;
           redraw();
         });
       };
       side = h('form', { class: 'cde-board-form', onsubmit: add }, input,
+        draft ? h('span', { class: 'cde-muted', text: 'Recovered draft' }) : null,
         h('button', { class: 'cde-btn cde-btn--primary', type: 'submit', text: 'Add' }),
         h('button', {
           class: 'cde-btn', type: 'button', text: 'Cancel',
           onclick: () => {
+            dropDraft(ref);
             canonForm = null;
             redraw();
           },
@@ -435,7 +465,7 @@ function canonPanel(ctx: RefContext): HTMLElement {
       requestAnimationFrame(() => input.focus());
     } else {
       side = h('button', {
-        class: 'cde-btn cde-btn--small', type: 'button', text: '+ discuss',
+        class: 'cde-btn cde-btn--small', type: 'button', text: draft ? 'Resume draft' : '+ discuss',
         onclick: () => {
           canonForm = c.line;
           redraw();
@@ -447,7 +477,10 @@ function canonPanel(ctx: RefContext): HTMLElement {
         class: 'cde-mono cde-open-canon__line', href: refHref(ref), text: `CLAUDE.md:${c.line}`,
       }),
       h('span', { class: 'cde-prose cde-open-canon__text', text: canonText(c.text) }),
-      h('div', { class: 'cde-open-canon__side' }, side));
+      h('div', { class: 'cde-open-canon__side' },
+        items.length ? h('ul', { class: 'cde-board-list' },
+          ...items.map((it) => itemRow(it, ctx, error, redraw))) : null,
+        !items.length || draft ? side : null));
   };
   redraw();
   const discussed = ctx.index.openInCanon
@@ -536,23 +569,22 @@ function githubPanel(index: CdeIndex): HTMLElement {
 
 // -------------------------------------------------------------------------------- pending
 
-const LOCAL_NOTE = 'Local server: every change is written to the working tree at once.';
-const HOSTED_NOTE = 'Queued in this browser. Export in the header, then run '
-  + '`node scripts/cde.ts apply cde-changes.json` in apps/web.';
-
-function pendingPanel(index: CdeIndex): HTMLElement {
+function pendingPanel(): HTMLElement {
   const queue = pending();
   const what = (c: Change) => c.type === 'board'
     ? `board ${c.op} ${c.item.kind} (${c.item.status}): ${c.item.text}`
     : c.type === 'string' ? `${c.file}:${c.line} → ${c.text}` : `${c.file} (whole document)`;
   return h('section', { class: 'cde-panel', id: 'cde-open-pending' },
     h('div', { class: 'cde-panel__title', text: '~/secsim $ cde pending' }),
-    index.writable
-      ? h('p', { class: 'cde-muted', text: LOCAL_NOTE })
-      : queue.length === 0
-        ? h('p', { class: 'cde-muted', text: 'No pending changes in this browser.' })
-        : h('div', {},
-          h('p', { class: 'cde-muted', text: HOSTED_NOTE }),
-          h('ul', { class: 'cde-open-check__items' }, ...queue.map((c) => h('li', {},
-            h('span', { class: 'cde-badge', text: c.type }), ' ', what(c))))));
+    h('h3', { text: 'Propose a change on GitHub' }),
+    h('ol', { class: 'cde-prose' },
+      h('li', {}, 'Choose Agent review, then Copy agent task. Paste the task into your agent.'),
+      h('li', {}, 'Ask for a draft PR only after the offline check, diff review and tests pass.'),
+      h('li', {}, h('a', { href: PR_URL, target: '_blank', rel: 'noopener noreferrer',
+        text: 'Compare branches and open a GitHub pull request ↗' }))),
+    queue.length === 0
+      ? h('p', { class: 'cde-muted', text: 'No pending changes in this browser.' })
+      : h('ul', { class: 'cde-open-check__items' }, ...queue.map((c) => h('li', {},
+        h('span', { class: 'cde-badge', text: c.type }), ' ', what(c)))),
+  );
 }

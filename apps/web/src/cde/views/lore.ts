@@ -1,14 +1,15 @@
 /**
  * CDE view 'lore': every lore string, the lore data files and the documents.
  * Routes: #/lore, #/lore/file/<path>, #/lore/doc/<path>/<line|heading?>, #/lore/search/<query>.
- * Strings are edited in place (widgets.editable); docs/**\/*.md can be edited and saved whole.
+ * Strings are edited in place (widgets.editable); docs/**\/*.md can be proposed as whole documents.
  */
 import './lore.css';
 import {
-  fileText, getIndex, submit, textHash, type CdeIndex, type DocInfo, type LoreFile,
+  fileText, getIndex, pending, submit, textHash, type CdeIndex, type DocInfo, type LoreFile,
   type LoreString,
 } from '../api';
 import { fmtInt, h } from '../dom';
+import { dropDraft, readDraft, writeDraft } from '../recovery';
 import { href } from '../router';
 import { speakerSlug, voicePath } from '../story';
 import { boardBadge, boardPanel, editable, sourceLink, voiceMark } from '../widgets';
@@ -25,7 +26,11 @@ let query = '';
 let fileFilter = '';
 let docFilter = '';
 const speakerFilter = new Map<string, string>();
-const drafts = new Map<string, string>();
+const saving = new Set<string>();
+function docDraft(path: string) {
+  const draft = readDraft<{ base: string; value: string }>('doc:' + path);
+  if (draft && typeof draft.base === 'string' && typeof draft.value === 'string') return draft;
+}
 /** Doc path -> base hash of the text the edit started from. */
 const editing = new Map<string, string>();
 const saveErrors = new Map<string, string>();
@@ -33,7 +38,11 @@ const scrollMem = new Map<string, number>();
 let listScroll = 0;
 let lastKey = '';
 let lastJump = '';
-let docCache: { key: string; text: Promise<string> } | null = null;
+let docCache: {
+  key: string;
+  queue: ReturnType<typeof pending>;
+  text: Promise<string>;
+} | null = null;
 let refill: (() => void) | null = null;
 
 const SEARCH_LIMIT = 250;
@@ -280,9 +289,13 @@ function docDetail(index: CdeIndex, route: { path: string; at: string }, jump: b
   alive: () => boolean, onDone: () => void): HTMLElement {
   const doc = index.docs.find((d) => d.path === route.path);
   if (!doc) return h('div', { class: 'cde-card cde-error', text: `No document ${route.path}.` });
-  const writable = isEditableDoc(doc.path);
+  const canPropose = isEditableDoc(doc.path);
+  const draftKey = 'doc:' + doc.path;
   const key = `${doc.path}@${index.generatedAt}`;
-  if (docCache?.key !== key) docCache = { key, text: fileText(doc.path) };
+  // A scene edit on the Screenplay tab also changes the whole Markdown document.
+  if (docCache?.key !== key || docCache.queue !== pending()) {
+    docCache = { key, queue: pending(), text: fileText(doc.path) };
+  }
   const textPromise = docCache.text;
 
   const content = h('div', { class: 'cde-lore-doc cde-prose' },
@@ -309,81 +322,74 @@ function docDetail(index: CdeIndex, route: { path: string; at: string }, jump: b
   };
 
   const showEditor = (text: string, base: string) => {
+    const draft = docDraft(doc.path);
     const area = h('textarea', {
-      class: 'cde-input cde-lore-area', value: drafts.get(doc.path) ?? text, spellcheck: true,
+      class: 'cde-input cde-lore-area', value: draft?.value ?? text, spellcheck: true,
       'aria-label': `Edit ${doc.path}`,
     });
-    area.addEventListener('input', () => drafts.set(doc.path, area.value));
+    const status = h('span', {
+      class: 'cde-muted', role: 'status', text: draft ? 'Recovered draft · unqueued' : '',
+    });
+    area.addEventListener('input', () => {
+      writeDraft(draftKey, { base, value: area.value });
+      status.textContent = 'Unqueued';
+    });
     error.textContent = saveErrors.get(doc.path) ?? '';
-    const save = h('button', { class: 'cde-btn cde-btn--primary', type: 'button', text: 'Save' });
+    const save = h('button', {
+      class: 'cde-btn cde-btn--primary', type: 'button', text: 'Queue document',
+    });
     const cancel = h('button', { class: 'cde-btn', type: 'button', text: 'Cancel' });
-    // After a refused save: keep the draft and take the text now on disk as the new base.
-    const rebase = h('button', {
-      class: 'cde-btn', type: 'button', text: 'Base on disk',
-      title: 'Keep your text; Save then replaces the version now on disk',
-    });
-    rebase.hidden = !saveErrors.has(doc.path);
-    rebase.addEventListener('click', () => {
-      rebase.disabled = true;
-      fileText(doc.path).then(textHash).then((hash) => {
-        base = hash;
-        editing.set(doc.path, hash);
-        saveErrors.delete(doc.path);
-        error.textContent = '';
-        rebase.hidden = true;
-        rebase.disabled = false;
-      }, (err: unknown) => {
-        error.textContent = (err as Error).message;
-        rebase.disabled = false;
-      });
-    });
-    save.addEventListener('click', () => {
-      const value = area.value;
-      save.disabled = true;
-      error.textContent = '';
-      saveErrors.delete(doc.path);
-      // Clear the edit state first: the reload after a save re-renders before this resolves.
+    const sync = () => {
+      area.readOnly = cancel.disabled = save.disabled = saving.has(doc.path);
+    };
+    const close = () => {
+      dropDraft(draftKey);
       editing.delete(doc.path);
-      drafts.delete(doc.path);
-      // The text changes now: a hosted save re-renders from the queue, a local one from disk.
+      saveErrors.delete(doc.path);
       docCache = null;
-      submit({ type: 'doc', file: doc.path, base, text: value }).then(() => {
-        if (alive()) onDone();
-      }, (err: unknown) => {
-        const message = (err as Error).message;
-        editing.set(doc.path, base);
-        drafts.set(doc.path, value);
-        saveErrors.set(doc.path, message);
-        if (!alive()) {
-          refill?.();
-          return;
+      if (alive()) onDone();
+      else refill?.();
+    };
+    save.addEventListener('click', async () => {
+      if (saving.has(doc.path)) return;
+      saving.add(doc.path);
+      sync();
+      error.textContent = '';
+      try {
+        if (await textHash(await fileText(doc.path)) !== base) {
+          throw new Error('This document changed. Copy your draft before cancelling and reopening it.');
         }
+        await submit({ type: 'doc', file: doc.path, base, text: area.value });
+        saving.delete(doc.path);
+        close();
+      } catch (err) {
+        saving.delete(doc.path);
+        const message = (err as Error).message;
+        saveErrors.set(doc.path, message);
         error.textContent = message;
-        save.disabled = false;
-        rebase.hidden = false;
-      });
+        sync();
+        if (!alive()) refill?.();
+      }
     });
     cancel.addEventListener('click', () => {
-      docCache = null;
-      editing.delete(doc.path);
-      drafts.delete(doc.path);
-      saveErrors.delete(doc.path);
-      onDone();
+      if (docDraft(doc.path) && !window.confirm('Discard your unqueued document edits?')) return;
+      close();
     });
-    actions.replaceChildren(rebase, save, cancel);
+    sync();
+    actions.replaceChildren(status, save, cancel);
     content.className = 'cde-lore-doc cde-lore-doc--edit';
     content.replaceChildren(area);
   };
 
   textPromise.then((text) => {
     if (!alive()) return;
-    const base = editing.get(doc.path);
-    if (writable && base !== undefined) {
+    const base = docDraft(doc.path)?.base ?? editing.get(doc.path);
+    if (canPropose && base !== undefined) {
       showEditor(text, base);
       return;
     }
     showRendered(text);
-    if (!writable) return;
+    if (!canPropose) return;
     const edit = h('button', { class: 'cde-btn', type: 'button', text: 'Edit' });
     edit.addEventListener('click', () => {
       void textHash(text).then((hash) => {
@@ -393,6 +399,12 @@ function docDetail(index: CdeIndex, route: { path: string; at: string }, jump: b
     });
     actions.replaceChildren(edit);
   }, (err: unknown) => {
+    const draft = docDraft(doc.path);
+    if (alive() && canPropose && draft) {
+      showEditor(draft.value, draft.base);
+      error.textContent = 'Could not load the source. You can still copy your draft.';
+      return;
+    }
     if (alive()) content.replaceChildren(h('div', { class: 'cde-card cde-error',
       text: (err as Error).message }));
   });
@@ -404,9 +416,9 @@ function docDetail(index: CdeIndex, route: { path: string; at: string }, jump: b
       sourceLink(doc.path),
       `${fmtInt(doc.lines)} lines · `
       + (doc.updated ? `last commit ${doc.updated}` : 'uncommitted')),
-    writable ? null : h('p', {
+    canPropose ? null : h('p', {
       class: 'cde-warn cde-lore-ro',
-      text: 'Read-only here: the CDE saves only docs/**/*.md. Edit this file in the repo.',
+      text: 'Only docs/**/*.md can be queued here. Propose other files in a GitHub pull request.',
     }),
     error,
     h('div', { class: 'cde-lore-docgrid' }, content, outline));
@@ -423,8 +435,8 @@ function home(index: CdeIndex): HTMLElement {
       + `${fmtInt(spoken)} of them name a speaker. ${fmtInt(index.docs.length)} documents, `
       + `${fmtInt(editable)} of them editable here (docs/**/*.md).`),
     h('p', { class: 'cde-muted' },
-      'Search on the left covers every string (text and speaker). Click a text to rewrite it; '
-      + 'Ctrl+Enter or leaving the field saves it into the lore file.'));
+      'Search by text or speaker. Click a line to edit it. '
+      + 'Ctrl+Enter or leaving the field queues your proposal.'));
 }
 
 // ------------------------------------------------------------------------------ render

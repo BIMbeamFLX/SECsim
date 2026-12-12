@@ -401,8 +401,8 @@ async function build(game: Game, index: CdeIndex, people: readonly Person[]): Pr
   // Hosted: queued string edits change the index, not the loaded game modules. Each queued
   // change names the text on disk (api.ts folds repeats), so one lookup gives the current text.
   const edited = new Map<string, string>();
-  if (!index.writable) {
-    for (const c of pending()) if (c.type === 'string') edited.set(`${c.file}\n${c.old}`, c.text);
+  for (const c of pending()) {
+    if (c.type === 'string') edited.set(`${c.file}\n${c.old}`, c.text);
   }
   const modules = [...index.modules].sort((a, b) => b.path.length - a.path.length);
   // A display name as a whole word, case as written; a name of one or two letters never counts.

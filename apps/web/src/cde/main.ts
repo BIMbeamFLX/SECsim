@@ -20,10 +20,10 @@
 import './cde.css';
 import { fontFaceCss } from '../fonts';
 import {
-  GAME, clearPending, connectOwner, disconnectOwner, exportPending, getIndex, loadIndex,
-  onChange, pending,
+  GAME, clearPending, exportPending, getIndex, loadIndex, onChange, pending, queueWarning,
 } from './api';
 import { clear, h } from './dom';
+import { reviewControls } from './review';
 import { VIEW_NAMES, href, parseRoute, type ViewName } from './router';
 
 type Dispose = void | (() => void);
@@ -60,8 +60,10 @@ const tabs = h('nav', { class: 'cde-tabs', 'aria-label': 'Views' });
 const viewTitle = h('div', { class: 'cde-panel__title' });
 const viewRoot = h('main', { class: 'cde-view' });
 const status = h('footer', { class: 'cde-status' });
+const warning = h('div', { class: 'cde-warn', role: 'alert', hidden: true });
 app.replaceChildren(
   header,
+  warning,
   tabs,
   h('section', { class: 'cde-panel cde-shell' }, viewTitle, viewRoot),
   status,
@@ -70,7 +72,6 @@ app.replaceChildren(
 let dispose: Dispose;
 let renderSeq = 0;
 let deferred = false;
-let connecting = false;
 
 function installFonts(): void {
   const style = document.createElement('style');
@@ -79,41 +80,30 @@ function installFonts(): void {
   document.head.append(style);
 }
 
-async function connectSigner(): Promise<void> {
-  if (connecting) return;
-  connecting = true;
-  renderHeader();
-  try {
-    await connectOwner();
-  } catch (error) {
-    window.alert((error as Error).message);
-  } finally {
-    connecting = false;
-    renderHeader();
-  }
-}
+// Keep the buttons mounted. An inline editor queues on blur, before the header click.
+const badge = h('a', {
+  class: 'cde-badge', href: href('open', 'pending'),
+  title: 'Review local proposals and see how to submit a pull request',
+  onclick: () => document.getElementById('cde-open-pending')?.scrollIntoView(),
+});
+const download = h('button', {
+  class: 'cde-btn cde-btn--small', type: 'button', text: 'Export',
+  title: 'Download cde-changes.json for your local feature branch',
+  onclick: exportPending,
+});
+const discard = h('button', {
+  class: 'cde-btn cde-btn--small', type: 'button', text: 'Clear',
+  onclick: () => {
+    if (!window.confirm(`Drop ${pending().length} pending change(s) from this browser?`)) return;
+    try {
+      clearPending();
+    } catch (error) {
+      window.alert((error as Error).message);
+    }
+  },
+});
 
-function renderHeader(): void {
-  const index = getIndex();
-  const count = pending().length;
-  const queueControl = index.writable
-    ? null
-    : h('span', { class: 'cde-pending' },
-      h('span', {
-        class: count ? 'cde-badge cde-badge--warn' : 'cde-badge', text: `${count} pending`,
-      }),
-      h('button', {
-        class: 'cde-btn cde-btn--small', type: 'button', text: 'Export', disabled: count === 0,
-        title: 'Download cde-changes.json to share in a GitHub pull request or issue.',
-        onclick: exportPending,
-      }),
-      h('button', {
-        class: 'cde-btn cde-btn--small', type: 'button', text: 'Clear', disabled: count === 0,
-        onclick: () => {
-          if (window.confirm(`Drop ${count} pending change(s)?`)) clearPending();
-        },
-      }),
-    );
+function installHeader(): void {
   header.replaceChildren(
     h('h1', { class: 'cde-title' },
       h('span', { class: 'cde-title__mark', text: 'SECsim' }),
@@ -124,19 +114,23 @@ function renderHeader(): void {
       class: 'cde-muted cde-header-sub', text: 'sovereign engineering cohort · dev console',
     }),
     h('span', { class: 'cde-header-gap' }),
-    queueControl ?? '',
-    index.ownerPubkey ? h('button', {
-      class: 'cde-btn', type: 'button', disabled: connecting,
-      text: connecting ? 'Connecting…' : index.writable ? 'Disconnect' : 'Connect signer',
-      title: index.writable ? 'Return to proposals' : 'Use your NIP-07 browser signer',
-      onclick: () => index.writable ? disconnectOwner() : void connectSigner(),
-    }) : '',
+    h('span', { class: 'cde-pending' }, badge, download, discard),
+    reviewControls(),
     h('button', {
       class: 'cde-btn', type: 'button', text: 'Reload', title: 'Rebuild the index',
       onclick: () => reload(),
     }),
     h('a', { class: 'cde-btn', href: `${GAME}?theme=local`, target: '_blank', text: 'Game' }),
   );
+}
+
+function renderHeader(): void {
+  const count = pending().length;
+  badge.textContent = `${count} pending`;
+  badge.classList.toggle('cde-badge--warn', count > 0);
+  discard.disabled = download.disabled = !count;
+  warning.textContent = queueWarning();
+  warning.hidden = !warning.textContent;
   renderStatus();
 }
 
@@ -153,9 +147,7 @@ function renderStatus(): void {
     h('span', { class: 'cde-status__seg cde-status__head', title: 'Head', text: index.git.head }),
     h('span', { class: 'cde-status__gap' }),
     h('span', { class: 'cde-status__seg', title: index.generatedAt, text: `idx ${stamp}` }),
-    index.writable
-      ? h('span', { class: 'cde-status__seg cde-status__ok', text: 'Owner · signed saves' })
-      : h('span', { class: 'cde-status__seg cde-status__warn', text: 'Proposals only' }),
+    h('span', { class: 'cde-status__seg', text: 'GitHub pull requests only' }),
     h('span', {
       class: count ? 'cde-status__seg cde-status__warn' : 'cde-status__seg',
       text: `${count} pending`,
@@ -180,6 +172,7 @@ function typing(): boolean {
 
 function onKey(e: KeyboardEvent): void {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || typing()) return;
+  if (app.querySelector('dialog[open]')) return;
   const n = Number(e.key);
   if (!Number.isInteger(n) || n < 1 || n > VIEW_NAMES.length) return;
   e.preventDefault();
@@ -244,6 +237,12 @@ async function reload(): Promise<void> {
 }
 
 installFonts();
+installHeader();
+window.addEventListener('beforeunload', (event) => {
+  if (!queueWarning() || !pending().length) return;
+  event.preventDefault();
+  event.returnValue = true;
+});
 viewRoot.addEventListener('focusout', () => setTimeout(flushDeferred, 0));
 // A focused element that a widget removes fires no focusout in every browser.
 setInterval(flushDeferred, 500);

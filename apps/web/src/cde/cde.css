@@ -171,8 +171,24 @@ body {
   gap: 12px;
   min-height: var(--cde-header-h);
   white-space: nowrap;
-  overflow: hidden;
+  overflow-x: auto;
   border-bottom: 1px solid var(--cde-line);
+}
+
+.cde-review {
+  width: min(620px, 94vw);
+  max-height: 82vh;
+  padding: 18px;
+  background: var(--ui-panel-solid);
+  color: var(--ui-text);
+  border: 1px solid var(--cde-line);
+}
+
+.cde-review::backdrop { background: rgb(0 0 0 / 65%); }
+.cde-review .cde-toolbar { justify-content: space-between; margin: 8px 0; }
+.cde-review textarea { width: 100%; line-height: 1.5; }
+@media (max-width: 1260px) {
+  .cde .cde-header-sub { display: none; }
 }
 
 .cde-title {

@@ -1,22 +1,9 @@
 /**
- * Data contract of the CDE page. Every view reads the index through this module and writes
- * only through `submit`; nothing else talks to the server.
- *
- * - `loadIndex()` once (main does it), then `getIndex()` anywhere. The index is the shape of
- *   `CdeIndex` in scripts/cde.ts; treat it as read-only, `submit` is the only way to change it.
- * - `onChange(fn)` fires after every load and after every queued change; main re-renders the
- *   current view then, so views rarely need it themselves.
- * - A connected owner signs each POST. The server checks it and the client reloads the index.
- * - By default `submit` queues the change in localStorage and applies
- *   it to the in-memory index (board items, lore strings; doc texts via `fileText`). The
- *   header offers Export (cde-changes.json for a GitHub pull request or issue) and Clear.
- * - A string change carries `base`, the LoreFile.hash of the index it was made on; `submit`
- *   fills it in when the caller leaves it out. A second queued edit of one string folds into
- *   the first.
- * - URLs: `./__cde/...` for the CDE's own data, `GAME + path` for the game's files
- *   (assets/, models/, world*, credits.json, the game page).
+ * The CDE reads a published snapshot and previews proposals in this browser.
+ * submit() updates that preview and the export queue. Only the contributor's
+ * local CLI applies the exported Change[] on a branch for a GitHub pull request.
  */
-import { ownerSigner, signChange, SignerUnavailable } from './owner';
+import { isChange } from './change';
 import type {
   AssetFile, BoardItem, CdeIndex, Change, DocInfo, GitInfo, GlbInfo, LoreFile, LoreString,
   MediaFile, MediaIndex, ModuleInfo, VideoFile, VoiceFile,
@@ -30,14 +17,19 @@ export type {
 /** URL prefix of the game's files: the dev server serves them at '/', the build sits in cde/. */
 export const GAME: string = import.meta.env.DEV ? '/' : '../';
 
+/** GitHub compares the contributor's pushed branch with main. */
+export const PR_URL = 'https://github.com/BIMbeamFLX/SECsim/compare';
+
 // Keep the original hosted editor keys. Some preview builds wrote a separate namespace.
-const PENDING_KEY = 'secsim.cde.pending.v1';
+export const PENDING_KEY = 'secsim.cde.pending.v1';
 const AUTHOR_KEY = 'secsim.cde.author.v1';
 const PREVIEW_PENDING = 'cde.secsim-editor.pending.v1';
 const PREVIEW_AUTHOR = 'cde.secsim-editor.author.v1';
 
 let index: CdeIndex | null = null;
-let connected: string | null = null;
+let published: CdeIndex | null = null;
+let storageProblem = '';
+let storedQueue: string | null = null;
 const listeners = new Set<() => void>();
 let queue: Change[] = readQueue();
 let sessionAuthor: string | null = null;
@@ -50,22 +42,55 @@ function readStore(key: string): string | null {
   }
 }
 
-function writeStore(key: string, value: string | null): void {
+function writeStore(key: string, value: string | null): boolean {
   try {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, value);
+    return true;
   } catch {
-    // Blocked storage: the queue lives for this page only.
+    return false;
   }
 }
 
+function savedQueue(): string | null {
+  return readStore(PENDING_KEY) ?? readStore(PREVIEW_PENDING);
+}
+
 function readQueue(): Change[] {
+  storedQueue = savedQueue();
   try {
-    const parsed: unknown = JSON.parse(readStore(PENDING_KEY) ?? readStore(PREVIEW_PENDING) ?? '[]');
-    return Array.isArray(parsed) ? (parsed as Change[]) : [];
+    const parsed: unknown = JSON.parse(storedQueue ?? '[]');
+    if (Array.isArray(parsed)) {
+      const valid = parsed.filter(isChange);
+      if (valid.length !== parsed.length) storageProblem = 'Some stored proposals are unreadable.';
+      return valid;
+    }
   } catch {
-    return [];
+    // Leave the original data intact. Edits can still be downloaded in this tab.
   }
+  storageProblem = 'The stored proposal queue is unreadable.';
+  return [];
+}
+
+/** Warn before leaving when the current proposals exist only in memory. */
+export function queueWarning(): string {
+  return storageProblem ? storageProblem + ' Export before closing this tab.' : '';
+}
+
+/** A restore must not silently replace a newer queue from another tab. */
+export function queueIsCurrent(): boolean {
+  return !storageProblem && savedQueue() === storedQueue;
+}
+
+function persistQueue(): void {
+  if (storageProblem) return;
+  if (savedQueue() !== storedQueue) {
+    storageProblem = 'Another tab changed the queue. This tab has its own copy.';
+    return;
+  }
+  const text = JSON.stringify(queue);
+  if (writeStore(PENDING_KEY, text)) storedQueue = text;
+  else storageProblem = 'Browser storage unavailable. Proposals are temporary.';
 }
 
 function notify(): void {
@@ -92,37 +117,11 @@ async function fetchIndex(): Promise<CdeIndex> {
   return res.json();
 }
 
-/** Only an explicit connection grants local write mode, including after a refresh. */
+/** Reload the published index and replay the browser queue over an independent copy. */
 export async function loadIndex(): Promise<void> {
-  const next = await fetchIndex();
-  if (next.ownerPubkey !== connected || queue.length) connected = null;
-  next.writable = connected !== null;
-  if (!next.writable) for (const change of queue) applyLocal(next, change);
-  index = next;
-  notify();
-}
-
-/** Start with a clean server snapshot, keeping browser proposals separate from signed edits. */
-export async function connectOwner(): Promise<void> {
-  const before = getIndex();
-  const owner = before.ownerPubkey;
-  if (!owner) throw new Error('This editor accepts proposals only.');
-  if (queue.length) throw new Error('Export your proposals and clear them before connecting.');
-  await ownerSigner(owner);
-  const fresh = await fetchIndex();
-  if (index !== before || fresh.ownerPubkey !== owner || queue.length) {
-    throw new Error('The workspace changed. Review it and connect again.');
-  }
-  connected = owner;
-  fresh.writable = true;
-  index = fresh;
-  notify();
-}
-
-/** Return to local proposals immediately, even if a signature is outstanding. */
-export function disconnectOwner(): void {
-  connected = null;
-  getIndex().writable = false;
+  published = await fetchIndex();
+  index = structuredClone(published);
+  for (const change of queue) applyLocal(index, change);
   notify();
 }
 
@@ -170,8 +169,8 @@ function enqueue(change: Change): void {
     }
   }
   if (change.type === 'doc') {
-    const prior = queue.find((c) => c.type === 'doc' && c.file === change.file);
-    if (prior && prior.type === 'doc') {
+    const prior = queuedDoc(change.file);
+    if (prior) {
       queue = queue.map((c) => (c === prior ? { ...change, base: prior.base } : c));
       return;
     }
@@ -182,80 +181,79 @@ function enqueue(change: Change): void {
   queue = [...queue, change];
 }
 
-/** Send an owner-signed change or keep a proposal in this browser. */
+function queuedDoc(file: string) {
+  return queue.find((c): c is Extract<Change, { type: 'doc' }> =>
+    c.type === 'doc' && c.file === file);
+}
+
+/** Preview an edit locally. The checkout is only updated via a reviewed branch. */
 export async function submit(change: Change): Promise<void> {
   const target = getIndex();
+  if (change.type !== 'board' && !change.text.trim()) {
+    throw new Error('Empty text cannot be applied. Use a pull request to delete a line or file.');
+  }
   if (change.type === 'string' && change.base === undefined) {
-    // The file as this index saw it; the server refuses a repeated text against another one.
     const file = change.file;
     const base = target.lore.find((f) => f.file === file)?.hash;
     if (base !== undefined) change = { ...change, base };
   }
-  if (target.writable) {
-    if (!connected || target.ownerPubkey !== connected) throw new Error('Reconnect your signer.');
-    const body = JSON.stringify(change);
-    const request = await signChange(connected, body).catch((error: unknown) => {
-      if (error instanceof SignerUnavailable && index === target) disconnectOwner();
-      throw error;
-    });
-    if (index !== target || !target.writable) {
-      throw new Error('The workspace changed. No change was sent.');
+  if (change.type === 'doc') {
+    // Screenplay and Lore can edit the same document. Keep the first base for the CLI,
+    // but only replace a proposal if the editor started from its current text.
+    const prior = queuedDoc(change.file);
+    if (prior && (change.base !== await textHash(prior.text) || prior !== queuedDoc(change.file)
+      || index !== target)) {
+      throw new Error('Another edit changed this draft. Copy your text and reopen the document.');
     }
-    const res = await fetch(request.url, {
-      method: 'POST',
-      mode: 'same-origin',
-      redirect: 'error',
-      headers: { 'Content-Type': 'application/json', Authorization: request.authorization },
-      body,
-    });
-    if (!res.ok) {
-      let message = `HTTP ${res.status}`;
-      try {
-        message = ((await res.json()) as { error?: string }).error ?? message;
-      } catch {
-        // Keep the status as the message.
-      }
-      throw new Error(message);
-    }
-    await loadIndex();
-    return;
   }
   enqueue(change);
-  writeStore(PENDING_KEY, JSON.stringify(queue));
+  persistQueue();
   applyLocal(target, change);
   notify();
 }
 
-/** Changes queued in this browser and not yet exported. */
+/** Proposals stay in the browser after an export, until explicitly cleared. */
 export function pending(): readonly Change[] {
   return queue;
 }
 
 /** Download the queue as cde-changes.json. */
 export function exportPending(): void {
+  downloadProposals('cde-changes.json');
+}
+
+/** Name a local handoff so the agent cannot mistake it for an older export. */
+export function downloadProposals(name: string): void {
   const blob = new Blob([`${JSON.stringify(queue, null, 1)}\n`], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'cde-changes.json';
+  a.download = name;
   document.body.append(a);
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-/** Drop the queue and reload the index without it. */
+/** Restore the last published snapshot even if the server is now offline. */
 export function clearPending(): void {
+  if (savedQueue() !== storedQueue) {
+    throw new Error('Another tab changed the queue. Export your copy before reloading the page.');
+  }
+  if (storedQueue !== null && (!writeStore(PREVIEW_PENDING, null) || !writeStore(PENDING_KEY, null))) {
+    throw new Error('Unable to clear browser storage. Your proposals are still available.');
+  }
+  storedQueue = null;
+  storageProblem = '';
   queue = [];
-  writeStore(PREVIEW_PENDING, null);
-  writeStore(PENDING_KEY, null);
-  loadIndex().catch((error: unknown) => console.error('cde: reload failed', error));
+  if (published) index = structuredClone(published);
+  notify();
 }
 
 /** Text of a doc or lore file; a pending doc change for that path wins. */
 export async function fileText(path: string): Promise<string> {
-  const doc = [...queue].reverse().find((c) => c.type === 'doc' && c.file === path);
-  if (doc && doc.type === 'doc') return doc.text;
+  const doc = queuedDoc(path);
+  if (doc) return doc.text;
   const url = `./__cde/file/${path.split('/').map(encodeURIComponent).join('/')}`;
   const res = await fetch(url, { cache: 'no-store' });
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
