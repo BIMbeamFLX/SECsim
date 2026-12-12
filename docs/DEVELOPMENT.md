@@ -77,8 +77,9 @@ corepack pnpm dev                                          # http://localhost:51
 
 - Controls: WASD or arrows walk, Shift sprints, mouse drag or L looks, wheel zooms, E rides or
   leaves the scooter, T talks to an NPC, Esc opens the menu, C opens the credits.
-- Checks: `uv run ruff check . && uv run pytest` and
-  `corepack pnpm typecheck && corepack pnpm test`.
+- Checks: `uv run ruff check . && uv run ruff format --check . && uv run pytest` and
+  `corepack pnpm typecheck && corepack pnpm test && corepack pnpm build`. CI runs the same on
+  every pull request (`.github/workflows/ci.yml`).
 - URL parameters: `?quality=low|medium|high`, `?time=14.4` (solar time in hours),
   `?layers=sky,terrain,sea` (only these layers), `?photo=x,y,z,lookX,lookY,lookZ[,fov]`
   (free camera), `?hud=0`, `?post=0` (no post-processing), `?world=fixture`,

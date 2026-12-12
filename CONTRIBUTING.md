@@ -35,8 +35,11 @@ corepack pnpm typecheck
 corepack pnpm test
 corepack pnpm build
 uv run ruff check .
+uv run ruff format --check .
 uv run pytest
 ```
+
+CI runs the same commands on every pull request ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)). `uv run pre-commit install` once per clone runs ruff on every commit.
 
 ## Share it
 
