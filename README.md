@@ -38,6 +38,7 @@ Open the local address Vite prints, usually [127.0.0.1:5183](http://127.0.0.1:51
 A fresh checkout opens the bundled test world with local audio and skips the opening.
 Walk with **WASD**, drag to look around and press **Esc** for the phone. Press **Ctrl+C**
 in the terminal to stop. Run `./dev.sh cde` for the [story editor](#common-data-environment-cde).
+Keep editor exports on your computer. GitHub issues are public. Share reviewed changes by PR.
 
 On Windows or Linux you can also start Vite directly from the repository root.
 
