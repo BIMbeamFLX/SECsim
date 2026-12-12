@@ -1,0 +1,206 @@
+/* CDE view 'npcs': character list on the left, model, facts, lines and board on the right. */
+
+.cde-npc-left {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--cde-line);
+  padding-right: var(--ui-gap);
+}
+
+.cde-npc-left .cde-toolbar {
+  flex: none;
+}
+
+.cde-npc-left .cde-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.cde-npc-list.cde-split-list {
+  flex: 1;
+  border-right: 0;
+  padding-right: 0;
+}
+
+.cde-npc-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--ui-dim);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cde-npc-check input {
+  accent-color: var(--ui-orange);
+}
+
+.cde-npc-item {
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.cde-npc-item-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.cde-npc-item-sub {
+  display: block;
+  font-size: var(--ui-fs-xs);
+}
+
+.cde-npc-src {
+  margin-right: 4px;
+  color: var(--ui-copper);
+}
+
+.cde-npc-list-title {
+  margin: 12px 0 4px;
+  padding: 2px 8px;
+  font-size: var(--ui-fs-xs);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ui-warn);
+  border-top: 1px solid var(--cde-line);
+}
+
+.cde-npc-detailpane {
+  padding-right: 4px;
+}
+
+.cde-npc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ui-gap);
+  margin-bottom: var(--ui-gap);
+}
+
+.cde-npc-head h2 {
+  margin: 0;
+  font-size: var(--ui-fs-xl);
+}
+
+.cde-npc-consent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-gap);
+  align-items: baseline;
+  margin-bottom: var(--ui-gap);
+  border-color: var(--ui-phosphor);
+  font-size: var(--ui-fs-m);
+}
+
+.cde-npc-consent.is-warn {
+  border-color: var(--ui-warn);
+}
+
+.cde-npc-consent-label {
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--ui-phosphor);
+}
+
+.cde-npc-consent.is-warn .cde-npc-consent-label {
+  color: var(--ui-warn);
+}
+
+.cde-npc-problems {
+  margin: 0 0 var(--ui-gap);
+  padding-left: 18px;
+}
+
+.cde-npc-top {
+  display: grid;
+  grid-template-columns: minmax(260px, 380px) minmax(0, 1fr);
+  gap: var(--ui-edge);
+  align-items: start;
+}
+
+.cde-npc-stage {
+  height: 400px;
+  border: 1px solid var(--cde-line);
+  background: var(--cde-bg);
+}
+
+.cde-npc-nomodel {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  white-space: pre-line;
+  text-align: center;
+}
+
+.cde-npc-facts th {
+  position: static;
+  width: 92px;
+  background: none;
+}
+
+.cde-npc-facts td {
+  overflow-wrap: anywhere;
+}
+
+.cde-npc-section {
+  margin-top: 6px;
+}
+
+.cde-npc-units {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.cde-npc-group {
+  margin-bottom: 10px;
+}
+
+.cde-npc-group-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+  padding-bottom: 2px;
+  border-bottom: 1px solid rgb(244 236 219 / 10%);
+}
+
+.cde-npc-lines {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.cde-npc-line {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding: 2px 0;
+}
+
+.cde-npc-line > :last-child {
+  flex: 1;
+  min-width: 0;
+}
+
+.cde-npc-voice {
+  flex: none;
+  min-width: 1em;
+  text-decoration: none;
+}
+
+.cde-npc-empty {
+  padding: 24px 8px;
+}
+
+@media (max-width: 1100px) {
+  .cde-npc-top {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cde-npc-stage {
+    height: 340px;
+  }
+}

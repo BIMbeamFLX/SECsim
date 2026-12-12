@@ -1,0 +1,295 @@
+/* CDE view 'lore': search, lore files, documents. Shared classes come from cde.css. */
+
+.cde-lore-list h3 {
+  margin: 12px 0 4px;
+}
+
+.cde-lore-list h3:first-child {
+  margin-top: 0;
+}
+
+.cde-lore-list .cde-input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 4px;
+}
+
+.cde-lore-items {
+  max-height: 34vh;
+  overflow: auto;
+  border-top: 1px solid rgb(244 236 219 / 10%);
+}
+
+.cde-lore-item {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  padding: 4px 8px;
+  border-bottom: 1px solid rgb(244 236 219 / 6%);
+}
+
+.cde-lore-item__head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--ui-gap);
+  min-width: 0;
+}
+
+.cde-lore-item__path,
+.cde-lore-item__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ui-fs-s);
+}
+
+.cde-lore-item__doc,
+.cde-lore-item__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ui-fs-xs);
+}
+
+.cde-lore-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--ui-gap) 14px;
+}
+
+.cde-lore-head h2 {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+}
+
+.cde-lore-actions {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.cde-lore-count {
+  margin: 0 0 6px;
+}
+
+.cde-lore-table td:first-child {
+  white-space: nowrap;
+}
+
+.cde-lore-speaker {
+  font: 600 var(--ui-fs-xs) / 1.5 var(--ui-font-mono);
+  letter-spacing: 0.06em;
+  color: var(--ui-copper);
+  white-space: nowrap;
+}
+
+.cde-lore-ctx {
+  display: inline-block;
+  max-width: 22ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ui-fs-xs);
+  vertical-align: bottom;
+}
+
+.cde-lore-ro {
+  margin: 0 0 var(--ui-gap);
+  font-size: var(--ui-fs-s);
+}
+
+/* Document: rendered text with the outline on the right. */
+.cde-lore-docgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 240px;
+  gap: var(--ui-edge);
+  align-items: start;
+}
+
+.cde-lore-doc {
+  max-width: 80ch;
+  min-width: 0;
+}
+
+.cde-lore-doc--edit {
+  max-width: none;
+}
+
+.cde .cde-lore-doc h1,
+.cde .cde-lore-doc h2,
+.cde .cde-lore-doc h3,
+.cde .cde-lore-doc h4 {
+  margin: 1.2em 0 0.4em;
+  font-family: var(--ui-font-display);
+  letter-spacing: 0.02em;
+  text-transform: none;
+  scroll-margin-top: 8px;
+}
+
+.cde .cde-lore-head h2.cde-mono {
+  font-family: var(--ui-font-mono);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.cde .cde-lore-doc h1 {
+  font-size: var(--ui-fs-xl);
+}
+
+.cde-lore-doc p,
+.cde-lore-doc ul,
+.cde-lore-doc ol,
+.cde-lore-doc blockquote {
+  margin: 0 0 0.7em;
+}
+
+.cde-lore-doc ul,
+.cde-lore-doc ol {
+  padding-left: 1.4em;
+}
+
+.cde-lore-doc blockquote {
+  padding: 2px 12px;
+  border-left: 2px solid var(--ui-copper);
+  color: var(--ui-dim);
+}
+
+.cde-lore-doc code {
+  font: 0.92em var(--ui-font-mono);
+  padding: 0 3px;
+  background: var(--ui-raised);
+}
+
+.cde-lore-code {
+  margin: 0 0 0.8em;
+  padding: 8px 10px;
+  overflow: auto;
+  background: var(--cde-bg);
+  border: 1px solid var(--cde-line);
+}
+
+.cde-lore-code code {
+  padding: 0;
+  background: none;
+  font-size: var(--ui-fs-s);
+}
+
+.cde-lore-tablewrap {
+  margin: 0 0 0.8em;
+  overflow: auto;
+}
+
+.cde-lore-tablewrap .cde-table {
+  font-family: var(--ui-font);
+}
+
+.cde-lore-tablewrap .cde-table th {
+  position: static;
+}
+
+.cde-lore-doc hr {
+  border: 0;
+  border-top: 1px solid var(--cde-line);
+}
+
+.cde-lore-doc a {
+  color: var(--ui-link);
+}
+
+.cde-lore-deadlink {
+  border-bottom: 1px dotted var(--ui-dim);
+}
+
+.cde-lore-target {
+  outline: 1px solid var(--ui-orange);
+  outline-offset: 3px;
+}
+
+.cde-lore-area {
+  display: block;
+  width: 100%;
+  min-height: 60vh;
+  box-sizing: border-box;
+  resize: vertical;
+  font: var(--ui-fs-s) / 1.55 var(--ui-font-mono);
+}
+
+.cde-lore-outline {
+  position: sticky;
+  top: 0;
+  max-height: calc(100vh - 220px);
+  overflow: auto;
+  padding-left: var(--ui-gap);
+  border-left: 1px solid var(--cde-line);
+  font-size: var(--ui-fs-s);
+}
+
+.cde-lore-outline h3 {
+  margin: 0 0 4px;
+}
+
+.cde-lore-outline h3 + .cde-board {
+  margin-top: 4px;
+}
+
+.cde-lore-outline ol {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+
+.cde-lore-outline li {
+  padding: 1px 0;
+}
+
+.cde-lore-outline a {
+  color: var(--ui-text);
+  text-decoration: none;
+}
+
+.cde-lore-outline a:hover {
+  color: var(--ui-orange);
+}
+
+.cde-lore-outline__l1 a {
+  font-weight: 600;
+}
+
+.cde-lore-outline__l2 {
+  padding-left: 10px !important;
+}
+
+.cde-lore-outline__l3 {
+  padding-left: 20px !important;
+  color: var(--ui-dim);
+}
+
+.cde-lore-outline .cde-board-form {
+  flex-wrap: wrap;
+}
+
+/* The outline is narrow: the text field takes its own row. */
+.cde-lore-outline .cde-board-form input {
+  flex: 1 1 100%;
+  order: -1;
+}
+
+.cde-lore-actions [hidden] {
+  display: none;
+}
+
+@media (width < 1100px) {
+  .cde-lore-docgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cde-lore-outline {
+    position: static;
+    order: -1;
+    max-height: 30vh;
+    padding: 0 0 var(--ui-gap);
+    border-left: 0;
+    border-bottom: 1px solid var(--cde-line);
+  }
+}

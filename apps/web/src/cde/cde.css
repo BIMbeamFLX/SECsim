@@ -1,0 +1,772 @@
+/*
+ * SECsim CDE: an OG console. docs/DESIGN-GUIDE.md 2.1 (tokens), 2.4 (colour meaning), 9 (UI).
+ * Token values are copied from src/style.css (not imported: it styles the game canvas).
+ * Orange is the one accent (selection, active tab, primary action); phosphor green means
+ * live/ok and focus; copper is secondary; --ui-warn for warnings, never orange. Default text is
+ * the warm paper white. Mono is the data face (this is the terminal); Inter only for prose
+ * (.cde-prose, .cde-edit, board texts); Chakra Petch for the wordmark and section titles.
+ * Views style only their own views/<name>.css and use these names instead of new ones.
+ *
+ * Custom properties
+ *   --ui-ink --ui-panel --ui-panel-solid --ui-raised --ui-line --ui-paper --ui-text --ui-dim
+ *   --ui-orange --ui-orange-soft --ui-copper --ui-phosphor --ui-link --ui-warn
+ *   --ui-gap (8px) --ui-edge (14px) --ui-fs-xs/-s/-m/-l/-xl (11/12.5/14/16/24px)
+ *   --ui-font (Inter) --ui-font-display (Chakra Petch) --ui-font-mono
+ *   --ui-display-weight --ui-display-tracking
+ *   --cde-bg         page background (near-black ink)
+ *   --cde-cut        size of the cut corner of panels and cards (8px)
+ *   --cde-line       1px rule colour (= --ui-line)
+ *   --cde-focus      focus ring colour (= phosphor)
+ *   --cde-list-w     width of .cde-split-list (320px, 260px below 1100px)
+ *   --cde-header-h --cde-tabs-h --cde-status-h   shell rows
+ *
+ * Shell (main.ts; views do not use these)
+ *   .cde .cde-header .cde-title(__mark __slash) .cde-cursor .cde-header-sub .cde-header-gap
+ *   .cde-tabs .cde-tab(--active) .cde-tab__key .cde-shell .cde-view .cde-pending
+ *   .cde-status .cde-status__seg(.cde-status__branch __head __ok __warn) .cde-status__gap
+ * Layout
+ *   .cde-panel          terminal window: 1px line, cut top-right corner, 12px padding;
+ *                       a column flexbox, so a child with flex: 1 fills it
+ *   .cde-panel__title   its title bar, a path or prompt: `~/secsim/map $`
+ *   .cde-split          list/detail two panes, each scrolls on its own; children:
+ *     .cde-split-list     left pane (--cde-list-w)
+ *     .cde-split-detail   right pane (rest)
+ *   .cde-toolbar        row of filters and buttons; wraps
+ *   .cde-grid           card grid (min 220px per column)
+ *   .cde-card           small squared box with a cut corner (grid items)
+ *   .cde-list-item      clickable row in a list pane; .is-selected marks the current one
+ *   .cde-table          dense mono table, tabular numbers; tr.is-selected marks a row
+ *   .cde-section-title  Chakra Petch section heading (h2/h3 inside .cde get it already)
+ * Controls
+ *   .cde-btn            button or link as button; .cde-btn--small, .cde-btn--primary (orange)
+ *   .cde-input          input, select, textarea
+ * Text
+ *   .cde-badge          terminal tag `[TEXT]`, upper-case; modifiers --todo --discuss --note
+ *                       --warn --ok --count (write the bare word, CSS adds the brackets)
+ *   .cde-muted          secondary text (dim)   .cde-copper  secondary accent
+ *   .cde-mono           monospace              .cde-prose   Inter, for long text
+ *   .cde-ok / .cde-warn / .cde-accent   text in phosphor / warn / orange
+ *   .cde-edit           editable lore text (widgets.editable); .cde-edit-wrap, .cde-edit-dot
+ *                       pending mark, .cde-edit-area textarea, .cde-edit-error inline error
+ *   .cde-source         path:line chip (widgets.sourceLink)
+ *   .cde-chips .cde-chip(--at)   people chips (widgets.personChips)
+ *   .cde-voice          voice mark badge (widgets.voiceMark)
+ *   .cde-board .cde-board-list .cde-board-item(--open --done) .cde-board-text .cde-board-form
+ *   .cde-error          error panel
+ * Motion (cursor blink, scanlines) is off under prefers-reduced-motion.
+ */
+
+:root {
+  --ui-ink: #171816;
+  --ui-copper: #bd8459;
+  --ui-phosphor: #84e8a6;
+  --ui-panel: rgb(27 28 25 / 90%);
+  --ui-panel-solid: #20211e;
+  --ui-raised: rgb(244 236 219 / 8%);
+  --ui-line: rgb(244 236 219 / 24%);
+  --ui-paper: #f4ecdb;
+  --ui-text: #f6f2e8;
+  --ui-dim: rgb(246 242 232 / 70%);
+  --ui-orange: #f7931a;
+  --ui-orange-soft: rgb(247 147 26 / 16%);
+  --ui-link: #9fc5ff;
+  --ui-warn: #ffd27a;
+  --ui-gap: 8px;
+  --ui-edge: 14px;
+  --ui-fs-xs: 11px;
+  --ui-fs-s: 12.5px;
+  --ui-fs-m: 14px;
+  --ui-fs-l: 16px;
+  --ui-fs-xl: 24px;
+  --ui-font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ui-font-display: 'Chakra Petch', 'Arial Black', system-ui, sans-serif;
+  --ui-font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  --ui-display-weight: 700;
+  --ui-display-tracking: 0.03em;
+
+  --cde-bg: #10110f;
+  --cde-cut: 8px;
+  --cde-line: var(--ui-line);
+  --cde-focus: var(--ui-phosphor);
+  --cde-list-w: 320px;
+  --cde-header-h: 46px;
+  --cde-tabs-h: 32px;
+  --cde-status-h: 24px;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background-color: var(--cde-bg);
+  color: var(--ui-text);
+  font: var(--ui-fs-s) / 1.5 var(--ui-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Scanlines sit in the background, under the panels' solid fill, so text keeps its contrast. */
+body {
+  background-image: repeating-linear-gradient(
+    to bottom,
+    rgb(244 236 219 / 2.2%) 0 1px,
+    transparent 1px 3px
+  );
+}
+
+::selection {
+  background: var(--ui-orange);
+  color: var(--ui-ink);
+}
+
+:focus-visible {
+  outline: 1px solid var(--cde-focus);
+  outline-offset: 2px;
+}
+
+.cde {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  /* A 900 px window minus its frame and scrollbar still fits without sideways scroll. */
+  min-width: 820px;
+  gap: 6px;
+  padding: 6px var(--ui-edge) 0;
+}
+
+.cde a {
+  color: var(--ui-link);
+}
+
+.cde h2,
+.cde h3,
+.cde-section-title {
+  margin: 0 0 var(--ui-gap);
+  font-family: var(--ui-font-display);
+  font-weight: var(--ui-display-weight);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ui-text);
+}
+
+.cde h2 {
+  font-size: var(--ui-fs-l);
+}
+
+.cde h3 {
+  margin-top: 14px;
+  font-size: var(--ui-fs-m);
+  color: var(--ui-copper);
+}
+
+/* ------------------------------------------------------------------- shell: header */
+
+.cde-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--cde-header-h);
+  white-space: nowrap;
+  overflow: hidden;
+  border-bottom: 1px solid var(--cde-line);
+}
+
+.cde-title {
+  margin: 0;
+  font: var(--ui-display-weight) var(--ui-fs-xl) / 1 var(--ui-font-display);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ui-text);
+}
+
+.cde-title__mark {
+  color: var(--ui-orange);
+}
+
+.cde-title__slash {
+  margin: 0 0.15em;
+  color: var(--ui-copper);
+}
+
+.cde-cursor {
+  display: inline-block;
+  width: 0.55em;
+  height: 0.9em;
+  margin-left: 0.2em;
+  vertical-align: -0.05em;
+  background: var(--ui-phosphor);
+  animation: cde-blink 1.06s steps(1) infinite;
+}
+
+@keyframes cde-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.cde-header-sub {
+  font-size: var(--ui-fs-xs);
+  letter-spacing: 0.06em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.cde-header-gap {
+  flex: 1;
+}
+
+.cde-pending {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* --------------------------------------------------------------------- shell: tabs */
+
+.cde-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 4px;
+  min-height: var(--cde-tabs-h);
+  align-items: center;
+}
+
+.cde-tab {
+  padding: 3px 8px;
+  color: var(--ui-dim) !important;
+  text-decoration: none;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  border: 1px solid transparent;
+}
+
+.cde-tab__key {
+  color: var(--ui-copper);
+}
+
+.cde-tab:hover {
+  color: var(--ui-text) !important;
+  border-color: var(--cde-line);
+}
+
+.cde-tab--active {
+  color: var(--ui-ink) !important;
+  background: var(--ui-orange);
+  border-color: var(--ui-orange);
+}
+
+.cde-tab--active .cde-tab__key {
+  color: var(--ui-ink);
+}
+
+/* ----------------------------------------------------------------- panels, shell body */
+
+.cde-panel,
+.cde-card {
+  position: relative;
+  background: var(--ui-panel-solid);
+  border: 1px solid var(--cde-line);
+  clip-path: polygon(
+    0 0, calc(100% - var(--cde-cut)) 0, 100% var(--cde-cut), 100% 100%, 0 100%
+  );
+}
+
+/* The diagonal of the cut corner, drawn as a 1px line. */
+.cde-panel::after,
+.cde-card::after {
+  content: '';
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  width: var(--cde-cut);
+  height: var(--cde-cut);
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom left,
+    transparent calc(50% - 0.75px),
+    var(--cde-line) calc(50% - 0.75px) calc(50% + 0.75px),
+    transparent calc(50% + 0.75px)
+  );
+}
+
+.cde-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin-bottom: var(--ui-gap);
+  padding: 0 12px 10px;
+}
+
+.cde-panel__title {
+  flex: none;
+  margin: 0 -12px 10px;
+  padding: 3px 12px;
+  font-size: var(--ui-fs-xs);
+  letter-spacing: 0.04em;
+  color: var(--ui-copper);
+  background: rgb(244 236 219 / 4%);
+  border-bottom: 1px solid var(--cde-line);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cde-panel__title::before {
+  content: '▌ ';
+  color: var(--ui-orange);
+}
+
+.cde-shell {
+  flex: 1;
+  margin: 0;
+}
+
+.cde-view {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.cde-view:has(> .cde-split) {
+  overflow: hidden;
+}
+
+.cde-card {
+  padding: 8px 10px;
+}
+
+/* ---------------------------------------------------------------------- shell: status */
+
+.cde-status {
+  display: flex;
+  align-items: center;
+  height: var(--cde-status-h);
+  margin: 0 calc(-1 * var(--ui-edge));
+  padding: 0 var(--ui-edge);
+  font-size: var(--ui-fs-xs);
+  color: var(--ui-dim);
+  background: var(--ui-panel-solid);
+  border-top: 1px solid var(--cde-line);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.cde-status__seg {
+  padding: 0 10px;
+  border-right: 1px solid var(--cde-line);
+}
+
+.cde-status__seg:first-child {
+  padding-left: 0;
+}
+
+.cde-status__seg:last-child {
+  border-right: 0;
+  padding-right: 0;
+}
+
+.cde-status__branch {
+  color: var(--ui-phosphor);
+}
+
+.cde-status__branch::before {
+  content: '⎇ ';
+}
+
+.cde-status__head {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.cde-status__gap {
+  flex: 1;
+}
+
+.cde-status__ok {
+  color: var(--ui-phosphor);
+}
+
+.cde-status__warn {
+  color: var(--ui-warn);
+}
+
+/* -------------------------------------------------------------------------- layout */
+
+.cde-split {
+  display: grid;
+  grid-template-columns: var(--cde-list-w) minmax(0, 1fr);
+  gap: var(--ui-edge);
+  height: 100%;
+  min-height: 0;
+}
+
+.cde-split-list,
+.cde-split-detail {
+  min-height: 0;
+  overflow: auto;
+}
+
+.cde-split-list {
+  border-right: 1px solid var(--cde-line);
+  padding-right: var(--ui-gap);
+}
+
+.cde-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-gap);
+  margin-bottom: var(--ui-gap);
+}
+
+.cde-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--ui-gap);
+}
+
+.cde-list-item {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-gap);
+  padding: 3px 8px;
+  color: var(--ui-text) !important;
+  text-decoration: none;
+  cursor: pointer;
+  border-left: 2px solid transparent;
+}
+
+.cde-list-item:hover {
+  background: var(--ui-raised);
+}
+
+.cde-list-item.is-selected {
+  background: var(--ui-orange-soft);
+  border-left-color: var(--ui-orange);
+}
+
+.cde-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--ui-fs-s);
+  font-variant-numeric: tabular-nums;
+}
+
+.cde-table th,
+.cde-table td {
+  padding: 3px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid rgb(244 236 219 / 10%);
+}
+
+.cde-table th {
+  position: sticky;
+  top: 0;
+  background: var(--ui-panel-solid);
+  color: var(--ui-copper);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: var(--ui-fs-xs);
+  border-bottom-color: var(--cde-line);
+}
+
+.cde-table tbody tr:hover {
+  background: var(--ui-raised);
+}
+
+.cde-table tr.is-selected {
+  background: var(--ui-orange-soft);
+}
+
+/* ------------------------------------------------------------------------ controls */
+
+.cde-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 10px;
+  font: var(--ui-fs-s) / 1.5 var(--ui-font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ui-text) !important;
+  text-decoration: none;
+  background: transparent;
+  border: 1px solid var(--cde-line);
+  border-radius: 0;
+  cursor: pointer;
+}
+
+.cde-btn:hover:not(:disabled) {
+  border-color: var(--ui-orange);
+  color: var(--ui-orange) !important;
+}
+
+.cde-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.cde-btn--small {
+  padding: 0 6px;
+  font-size: var(--ui-fs-xs);
+}
+
+.cde-btn--primary {
+  background: var(--ui-orange);
+  border-color: var(--ui-orange);
+  color: var(--ui-ink) !important;
+}
+
+.cde-btn--primary:hover:not(:disabled) {
+  color: var(--ui-ink) !important;
+  background: var(--ui-paper);
+}
+
+.cde-input {
+  padding: 3px 8px;
+  font: var(--ui-fs-s) / 1.5 var(--ui-font-mono);
+  color: var(--ui-text);
+  background: var(--cde-bg);
+  border: 1px solid var(--cde-line);
+  border-radius: 0;
+  caret-color: var(--ui-phosphor);
+}
+
+.cde-input:focus {
+  outline: 1px solid var(--cde-focus);
+  outline-offset: 0;
+  border-color: var(--cde-focus);
+}
+
+/* ---------------------------------------------------------------------------- text */
+
+.cde-badge {
+  display: inline-block;
+  font: 600 var(--ui-fs-xs) / 1.5 var(--ui-font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--ui-dim);
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+.cde-badge::before {
+  content: '[';
+}
+
+.cde-badge::after {
+  content: ']';
+}
+
+.cde-badge--todo {
+  color: var(--ui-orange);
+}
+
+.cde-badge--discuss {
+  color: var(--ui-link);
+}
+
+.cde-badge--note {
+  color: var(--ui-copper);
+}
+
+.cde-badge--warn {
+  color: var(--ui-warn);
+}
+
+.cde-badge--ok {
+  color: var(--ui-phosphor);
+}
+
+.cde-badge--count {
+  color: var(--ui-orange);
+}
+
+.cde-muted {
+  color: var(--ui-dim);
+}
+
+.cde-copper {
+  color: var(--ui-copper);
+}
+
+.cde-ok {
+  color: var(--ui-phosphor);
+}
+
+.cde-warn {
+  color: var(--ui-warn);
+}
+
+.cde-accent {
+  color: var(--ui-orange);
+}
+
+.cde-mono {
+  font-family: var(--ui-font-mono);
+}
+
+.cde-prose {
+  font: var(--ui-fs-m) / 1.55 var(--ui-font);
+  font-variant-numeric: normal;
+}
+
+.cde-edit {
+  font: var(--ui-fs-m) / 1.55 var(--ui-font);
+  cursor: text;
+  white-space: pre-wrap;
+  border-bottom: 1px dashed var(--cde-line);
+}
+
+.cde-edit:hover,
+.cde-edit:focus {
+  outline: none;
+  border-bottom-color: var(--ui-orange);
+  background: var(--ui-orange-soft);
+}
+
+.cde-edit-dot {
+  display: inline-block;
+  width: 0.6em;
+  height: 0.6em;
+  margin-left: 4px;
+  background: var(--ui-warn);
+  vertical-align: middle;
+}
+
+.cde-edit-area {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  font: var(--ui-fs-m) / 1.55 var(--ui-font);
+}
+
+.cde-edit-error {
+  color: var(--ui-warn);
+  font-size: var(--ui-fs-s);
+}
+
+.cde-edit-error::before {
+  content: '! ';
+}
+
+.cde-edit-error:empty {
+  display: none;
+}
+
+.cde-source {
+  padding: 0 4px;
+  font: var(--ui-fs-xs) / 1.5 var(--ui-font-mono);
+  color: var(--ui-dim);
+  background: none;
+  border: 1px solid transparent;
+  cursor: copy;
+}
+
+.cde-source:hover {
+  color: var(--ui-text);
+  border-color: var(--cde-line);
+}
+
+/* People chips (widgets.personChips). */
+.cde-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+a.cde-chip {
+  padding: 0 6px;
+  font: var(--ui-fs-xs) / 1.6 var(--ui-font-mono);
+  color: var(--ui-text);
+  text-decoration: none;
+  border: 1px solid var(--cde-line);
+}
+
+a.cde-chip:hover {
+  color: var(--ui-orange);
+  border-color: var(--ui-orange);
+}
+
+a.cde-chip--at {
+  color: var(--ui-dim);
+  border-style: dashed;
+}
+
+/* Voice mark (widgets.voiceMark): never wraps inside the brackets. */
+.cde-voice {
+  white-space: nowrap;
+}
+
+.cde-error {
+  padding: 10px 12px;
+  border-color: var(--ui-warn);
+  color: var(--ui-text);
+}
+
+/* ---------------------------------------------------------------------------- board */
+
+.cde-board-list {
+  list-style: none;
+  margin: 0 0 var(--ui-gap);
+  padding: 0;
+}
+
+.cde-board-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  padding: 4px 0;
+  border-bottom: 1px solid rgb(244 236 219 / 10%);
+}
+
+.cde-board-text {
+  flex: 1;
+  min-width: 160px;
+  font: var(--ui-fs-m) / 1.5 var(--ui-font);
+}
+
+.cde-board-item--done .cde-board-text {
+  color: var(--ui-dim);
+  text-decoration: line-through;
+}
+
+.cde-board-form {
+  display: flex;
+  gap: 6px;
+}
+
+.cde-board-form input {
+  flex: 1;
+  min-width: 0;
+}
+
+@media (width < 1100px) {
+  :root {
+    --cde-list-w: 260px;
+  }
+
+  .cde-header-sub {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cde-cursor {
+    animation: none;
+  }
+
+  body {
+    background-image: none;
+  }
+}
