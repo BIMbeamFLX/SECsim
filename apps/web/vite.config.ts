@@ -36,7 +36,7 @@ export default defineConfig(({ mode }) => ({
     fs: {
       deny: [
         '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml',
-        '**/.git/**', '**/private-archive/**',
+        '**/.git/**', '**/.cache/**', '**/private-archive/**',
       ],
     },
     port: 5183, strictPort: false },

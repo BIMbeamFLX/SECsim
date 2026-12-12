@@ -1,7 +1,7 @@
 /**
  * Vite config of the development CDE (docs/CDE.md): `pnpm cde` serves cde.html on port 5190
- * and applies changes to the working tree; `pnpm cde:build` writes a read-only copy to
- * dist/cde/ next to the game build. CDE_PUBLIC points at another asset folder (e.g. the main
+ * and accepts owner-signed changes. The separate static build lives in
+ * .cde-preview/cde/ and has no write endpoint. CDE_PUBLIC points at another asset folder (e.g. the main
  * checkout's public/ from a worktree without the git-ignored assets).
  */
 import { readFileSync } from 'node:fs';
@@ -9,9 +9,10 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import {
-  applyChange, buildIndex, defaultOptions, isLoreFile, normalizePath, repoFile, storyOf,
-  storyServer, type CdeIndex, type Change,
+  buildIndex, defaultOptions, isLoreFile, normalizePath, repoFile, storyOf,
+  storyServer, type CdeIndex,
 } from './scripts/cde';
+import { localOwner, saveUrl, signedSave } from './scripts/cde-write';
 import { rapierWasmFile } from './scripts/rapier-wasm';
 
 /** Marker of every CDE endpoint in a URL path. */
@@ -43,22 +44,8 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-/** A change POST: JSON, and from this server's own origin when the browser names one. */
-function isOwnPost(req: IncomingMessage): boolean {
-  const type = (req.headers['content-type'] ?? '').split(';')[0].trim().toLowerCase();
-  if (type !== 'application/json') return false;
-  const origin = req.headers.origin;
-  if (origin === undefined) return true;
-  try {
-    const url = new URL(origin);
-    return /^https?:$/.test(url.protocol) && url.host === req.headers.host;
-  } catch {
-    return false;
-  }
-}
-
-/** The whole request body as text; null when it is larger than `limit` bytes. */
-function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
+/** The original request bytes; null when it is larger than `limit` bytes. */
+function readBody(req: IncomingMessage, limit: number): Promise<Buffer | null> {
   return new Promise((done, fail) => {
     const chunks: Buffer[] = [];
     let size = 0;
@@ -66,7 +53,7 @@ function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
       size += chunk.length;
       if (size <= limit) chunks.push(chunk);
     });
-    req.on('end', () => done(size > limit ? null : Buffer.concat(chunks).toString('utf8')));
+    req.on('end', () => done(size > limit ? null : Buffer.concat(chunks)));
     req.on('error', fail);
   });
 }
@@ -74,6 +61,7 @@ function readBody(req: IncomingMessage, limit: number): Promise<string | null> {
 /** Dev endpoints and build output of the CDE: index.json, story.json, file/<path>, change. */
 function cdePlugin(): Plugin {
   let repo = '';
+  let owner: string | null = null;
   let publicDir = '';
   let cache: { at: number; index: CdeIndex } | null = null;
   /** Files the CDE wrote, by absolute path with forward slashes, and when. */
@@ -91,7 +79,7 @@ function cdePlugin(): Plugin {
     buildIndex({ ...defaultOptions(), repo, publicDir, writable });
 
   const cachedIndex = (): CdeIndex => {
-    if (!cache || Date.now() - cache.at > CACHE_MS) cache = { at: Date.now(), index: index(true) };
+    if (!cache || Date.now() - cache.at > CACHE_MS) cache = { at: Date.now(), index: index(false) };
     return cache.index;
   };
 
@@ -103,6 +91,7 @@ function cdePlugin(): Plugin {
       publicDir = config.publicDir || resolve(config.root, 'public');
     },
     configureServer(server) {
+      owner = localOwner(repo);
       server.middlewares.use((req, res, next) => {
         const pathname = new URL(req.url ?? '/', 'http://cde').pathname;
         const at = pathname.indexOf(API);
@@ -116,7 +105,8 @@ function cdePlugin(): Plugin {
         void (async () => {
           try {
             if (req.method === 'GET' && rest === 'index.json') {
-              return sendJson(res, 200, cachedIndex());
+              const data = cachedIndex();
+              return sendJson(res, 200, owner ? { ...data, ownerPubkey: owner } : data);
             }
             if (req.method === 'GET' && rest === 'story.json') {
               return sendJson(res, 200, await storyOf(cachedIndex(), server));
@@ -141,26 +131,19 @@ function cdePlugin(): Plugin {
               return res.end(readFileSync(full));
             }
             if (req.method === 'POST' && rest === 'change') {
-              if (!isOwnPost(req)) {
+              const url = saveUrl(req);
+              if (!owner || !url || !req.headers.authorization) {
                 req.resume();
-                return sendJson(res, 403, { error: 'Change refused: JSON from this page only' });
+                return sendJson(res, 403, { error: 'Owner-signed local changes only.' });
               }
-              let change: Change;
-              try {
-                const body = await readBody(req, MAX_BODY);
-                if (body === null) return sendJson(res, 413, { error: 'Change body over 2 MB' });
-                change = JSON.parse(body) as Change;
-              } catch {
-                return sendJson(res, 400, { error: 'Body is not JSON' });
-              }
-              try {
-                const file = applyChange(repo, change);
-                written.set(resolve(repo, file).replace(/\\/g, '/'), Date.now());
+              const raw = await readBody(req, MAX_BODY);
+              if (!raw) return sendJson(res, 413, { error: 'Change body over 2 MB' });
+              const result = signedSave(repo, owner, url, req.headers.authorization, raw);
+              if ('file' in result.body) {
+                written.set(resolve(repo, result.body.file).replace(/\\/g, '/'), Date.now());
                 cache = null;
-                return sendJson(res, 200, { ok: true, file });
-              } catch (error) {
-                return sendJson(res, 409, { error: (error as Error).message });
               }
+              return sendJson(res, result.status, result.body);
             }
             return sendJson(res, 404, { error: `Unknown endpoint: ${req.method} ${rest}` });
           } catch (error) {
@@ -216,7 +199,7 @@ export default defineConfig({
     fs: {
       deny: [
         '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml',
-        '**/.git/**', '**/private-archive/**',
+        '**/.git/**', '**/.cache/**', '**/private-archive/**',
       ],
     },
     host: '127.0.0.1', port: 5190, strictPort: true },

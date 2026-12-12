@@ -20,7 +20,8 @@
 import './cde.css';
 import { fontFaceCss } from '../fonts';
 import {
-  GAME, clearPending, exportPending, getIndex, loadIndex, onChange, pending,
+  GAME, clearPending, connectOwner, disconnectOwner, exportPending, getIndex, loadIndex,
+  onChange, pending,
 } from './api';
 import { clear, h } from './dom';
 import { VIEW_NAMES, href, parseRoute, type ViewName } from './router';
@@ -69,12 +70,27 @@ app.replaceChildren(
 let dispose: Dispose;
 let renderSeq = 0;
 let deferred = false;
+let connecting = false;
 
 function installFonts(): void {
   const style = document.createElement('style');
   style.dataset.cdeFonts = '';
   style.textContent = fontFaceCss(GAME);
   document.head.append(style);
+}
+
+async function connectSigner(): Promise<void> {
+  if (connecting) return;
+  connecting = true;
+  renderHeader();
+  try {
+    await connectOwner();
+  } catch (error) {
+    window.alert((error as Error).message);
+  } finally {
+    connecting = false;
+    renderHeader();
+  }
 }
 
 function renderHeader(): void {
@@ -88,7 +104,8 @@ function renderHeader(): void {
       }),
       h('button', {
         class: 'cde-btn cde-btn--small', type: 'button', text: 'Export', disabled: count === 0,
-        title: 'Download cde-changes.json for `node scripts/cde.ts apply`', onclick: exportPending,
+        title: 'Download cde-changes.json to share in a GitHub pull request or issue.',
+        onclick: exportPending,
       }),
       h('button', {
         class: 'cde-btn cde-btn--small', type: 'button', text: 'Clear', disabled: count === 0,
@@ -108,6 +125,12 @@ function renderHeader(): void {
     }),
     h('span', { class: 'cde-header-gap' }),
     queueControl ?? '',
+    index.ownerPubkey ? h('button', {
+      class: 'cde-btn', type: 'button', disabled: connecting,
+      text: connecting ? 'Connecting…' : index.writable ? 'Disconnect' : 'Connect signer',
+      title: index.writable ? 'Return to proposals' : 'Use your NIP-07 browser signer',
+      onclick: () => index.writable ? disconnectOwner() : void connectSigner(),
+    }) : '',
     h('button', {
       class: 'cde-btn', type: 'button', text: 'Reload', title: 'Rebuild the index',
       onclick: () => reload(),
@@ -131,8 +154,8 @@ function renderStatus(): void {
     h('span', { class: 'cde-status__gap' }),
     h('span', { class: 'cde-status__seg', title: index.generatedAt, text: `idx ${stamp}` }),
     index.writable
-      ? h('span', { class: 'cde-status__seg cde-status__ok', text: 'RW local' })
-      : h('span', { class: 'cde-status__seg cde-status__warn', text: 'RO hosted' }),
+      ? h('span', { class: 'cde-status__seg cde-status__ok', text: 'Owner · signed saves' })
+      : h('span', { class: 'cde-status__seg cde-status__warn', text: 'Proposals only' }),
     h('span', {
       class: count ? 'cde-status__seg cde-status__warn' : 'cde-status__seg',
       text: `${count} pending`,

@@ -6,17 +6,17 @@
  *   `CdeIndex` in scripts/cde.ts; treat it as read-only, `submit` is the only way to change it.
  * - `onChange(fn)` fires after every load and after every queued change; main re-renders the
  *   current view then, so views rarely need it themselves.
- * - Local (`pnpm cde`, index.writable true): `submit` POSTs the change, the server writes the
- *   working tree, the index is reloaded. A refused change throws with the server's message.
- * - Hosted (.cde-preview/cde, writable false): `submit` queues the change in localStorage and applies
+ * - A connected owner signs each POST. The server checks it and the client reloads the index.
+ * - By default `submit` queues the change in localStorage and applies
  *   it to the in-memory index (board items, lore strings; doc texts via `fileText`). The
- *   header offers Export (cde-changes.json for `node scripts/cde.ts apply`) and Clear.
+ *   header offers Export (cde-changes.json for a GitHub pull request or issue) and Clear.
  * - A string change carries `base`, the LoreFile.hash of the index it was made on; `submit`
  *   fills it in when the caller leaves it out. A second queued edit of one string folds into
  *   the first.
  * - URLs: `./__cde/...` for the CDE's own data, `GAME + path` for the game's files
  *   (assets/, models/, world*, credits.json, the game page).
  */
+import { ownerSigner, signChange, SignerUnavailable } from './owner';
 import type {
   AssetFile, BoardItem, CdeIndex, Change, DocInfo, GitInfo, GlbInfo, LoreFile, LoreString,
   MediaFile, MediaIndex, ModuleInfo, VideoFile, VoiceFile,
@@ -37,6 +37,7 @@ const PREVIEW_PENDING = 'cde.secsim-editor.pending.v1';
 const PREVIEW_AUTHOR = 'cde.secsim-editor.author.v1';
 
 let index: CdeIndex | null = null;
+let connected: string | null = null;
 const listeners = new Set<() => void>();
 let queue: Change[] = readQueue();
 let sessionAuthor: string | null = null;
@@ -83,13 +84,45 @@ export function getIndex(): CdeIndex {
   return index;
 }
 
-/** Fetch the index (pending changes are applied on top when hosted), then notify. */
-export async function loadIndex(): Promise<void> {
-  const res = await fetch('./__cde/index.json', { cache: 'no-store' });
+async function fetchIndex(): Promise<CdeIndex> {
+  const res = await fetch('./__cde/index.json', {
+    cache: 'no-store', mode: 'same-origin', redirect: 'error',
+  });
   if (!res.ok) throw new Error(`Index: HTTP ${res.status}`);
-  const next = (await res.json()) as CdeIndex;
+  return res.json();
+}
+
+/** Only an explicit connection grants local write mode, including after a refresh. */
+export async function loadIndex(): Promise<void> {
+  const next = await fetchIndex();
+  if (next.ownerPubkey !== connected || queue.length) connected = null;
+  next.writable = connected !== null;
   if (!next.writable) for (const change of queue) applyLocal(next, change);
   index = next;
+  notify();
+}
+
+/** Start with a clean server snapshot, keeping browser proposals separate from signed edits. */
+export async function connectOwner(): Promise<void> {
+  const before = getIndex();
+  const owner = before.ownerPubkey;
+  if (!owner) throw new Error('This editor accepts proposals only.');
+  if (queue.length) throw new Error('Export your proposals and clear them before connecting.');
+  await ownerSigner(owner);
+  const fresh = await fetchIndex();
+  if (index !== before || fresh.ownerPubkey !== owner || queue.length) {
+    throw new Error('The workspace changed. Review it and connect again.');
+  }
+  connected = owner;
+  fresh.writable = true;
+  index = fresh;
+  notify();
+}
+
+/** Return to local proposals immediately, even if a signature is outstanding. */
+export function disconnectOwner(): void {
+  connected = null;
+  getIndex().writable = false;
   notify();
 }
 
@@ -149,7 +182,7 @@ function enqueue(change: Change): void {
   queue = [...queue, change];
 }
 
-/** Apply a change: POST it (local) or queue it (hosted). Throws the server's message. */
+/** Send an owner-signed change or keep a proposal in this browser. */
 export async function submit(change: Change): Promise<void> {
   const target = getIndex();
   if (change.type === 'string' && change.base === undefined) {
@@ -159,10 +192,21 @@ export async function submit(change: Change): Promise<void> {
     if (base !== undefined) change = { ...change, base };
   }
   if (target.writable) {
-    const res = await fetch('./__cde/change', {
+    if (!connected || target.ownerPubkey !== connected) throw new Error('Reconnect your signer.');
+    const body = JSON.stringify(change);
+    const request = await signChange(connected, body).catch((error: unknown) => {
+      if (error instanceof SignerUnavailable && index === target) disconnectOwner();
+      throw error;
+    });
+    if (index !== target || !target.writable) {
+      throw new Error('The workspace changed. No change was sent.');
+    }
+    const res = await fetch(request.url, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(change),
+      mode: 'same-origin',
+      redirect: 'error',
+      headers: { 'Content-Type': 'application/json', Authorization: request.authorization },
+      body,
     });
     if (!res.ok) {
       let message = `HTTP ${res.status}`;

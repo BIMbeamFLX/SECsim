@@ -15,6 +15,7 @@ you check seems to be 21 seconds off.
 
 | If you have… | Start here |
 | --- | --- |
+| A scene to write or review | [Open the Common Data Environment](#common-data-environment-cde) to compare the script with the game. |
 | A fresh checkout | [Run the small test world](#run-the-test-world). It includes sample terrain, roads and buildings for development. |
 | The approved island assets | [Run Funchal](#run-funchal) to play the story and check the full route. |
 | The private Windows playtest ZIP | [Play Week 1](#play-week-1). No source checkout is needed. |
@@ -80,6 +81,31 @@ Pablo and take the stage. After the barbecue, head home for two bedside notes an
 Week 1 receipt. The beta ends there.
 
 ![A cutaway view of the shared flat in Funchal’s Old Town](docs/img/readme/housewarming.jpg)
+
+## Common Data Environment (CDE)
+
+The CDE is SEC Simulator’s local editor for writers, artists and developers. Pick a scene
+to see the screenplay beside the dialogue and choices players encounter. Follow the links
+to the mission, cast and artwork, or leave a review note tied to the scene.
+
+After [installing the dependencies](#run-the-test-world), run this from the repository root
+on your working branch.
+
+```sh
+corepack pnpm cde
+```
+
+Open [Scene 06 · Tuesday at the market](http://127.0.0.1:5190/cde.html?theme=local#/screenplay/06).
+Compare the reply when the scooter carries the coffee with the one when the vendor sends
+his nephew. **Edit scene** revises the screenplay. **Game text** changes the lines players
+see. **Scene notes** lets you flag a question for the team.
+
+Every tab starts in **Proposals only**. Edit locally, choose **Export** and use GitHub
+for review. Contributors and agents need no Nostr key. Only the configured owner can
+save directly through the internal editor, using **Connect signer** and a fresh NIP-07
+signature for each save. Changes still go through a pull request before reaching `main`.
+
+The [CDE guide](docs/CDE.md) covers proposals, owner setup and private review snapshots.
 
 ## Explore the project
 

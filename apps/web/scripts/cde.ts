@@ -166,8 +166,10 @@ export interface MediaIndex {
 
 export interface CdeIndex {
   generatedAt: string;
-  /** True when this server applies changes; a hosted build exports them instead. */
+  /** Only a connected owner tab enables direct saves. Snapshots always export proposals. */
   writable: boolean;
+  /** Offered by the internal loopback server only, never embedded in a static snapshot. */
+  ownerPubkey?: string;
   git: GitInfo;
   modules: ModuleInfo[];
   docs: DocInfo[];
