@@ -10,9 +10,9 @@ You leave a job where finishing early earns you another meeting. Scarf, your old
 
 **Office · Branch 384**
 
-The **SECsim Alumni Beta** title comes before the clock. The narrator remembers saving ten minutes at a fiat job and losing them to the Grey Gentlemen. In Madeira, autistic friends build Web5 together. A server goes down and the group stays online.
+The **SECsim Alumni Beta** title comes before the clock. The narrator remembers saving ten minutes at a fiat job and losing them to the Grey Gentlemen. In Madeira, new friends make room for one more person at the table and build Web5 together. A server goes down and the group stays online.
 
-Watch both balances. Each of the opening clock’s 21 ticks takes one second from you and credits it to account 384. Watch the name change to Time-Savings Bank just before it stamps “By waiting, you agreed.”
+The monologue lasts 21 seconds. Let the company at the table fill the frame for three more seconds. “We saved you a seat.” The original ledger sequence remains available with `?intro=1&introcut=full`.
 
 Inside the branch, a meeting finishes ten minutes early. A colleague moves the next meeting forward ten minutes. That is how the Grey Gentlemen collect. When Scarf suggests actually building something, someone switches off the microphone.
 

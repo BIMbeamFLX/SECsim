@@ -1446,8 +1446,11 @@ export const INTRO_CUT: readonly ShotSpec[] = INTRO_SHOTS.filter(
   (shot) => !LONG_ONLY.has(shot.id),
 ).map((shot) => {
   switch (shot.id) {
+    // Keep the 21-second monologue, then let the invitation land.
+    case 'c00': return { ...shot, durationS: CARD_S + 3, sfx: [] };
     // Let the heads popping up, the mute switch and the buzzing phone speak for themselves.
     case 's03': return trim(shot, 3.6, 'office.s03.cap');
+    case 's05': return trim(shot, 8, 'quote.momo.q4');
     case 's05b': return trim(shot, 4.9, 'office.s05b.cap');
     case 'mg1r': return { ...shot, durationS: 4.5, textAt: 1 };
     case 's07': return trim(shot, 2, 'office.s07.it');
