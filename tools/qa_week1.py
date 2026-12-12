@@ -523,6 +523,20 @@ def moves(row: Row) -> bool:
     return "objective()?.id ===" in row.wait
 
 
+DIALOGUE_STEPS = {"hear-kickoff", "follow-smoke", "notices-0600", "bbq-friday"}
+
+
+def answer_dialogue(page: Page, step: str, *, invite_bot: bool) -> None:
+    """A dialogue waits for the player even when a debug call ended its objective."""
+    choices = page.locator(".story-choices")
+    choices.wait_for(state="visible", timeout=STEP_MS)
+    if step == "bbq-friday":
+        recall = "entire office" if invite_bot else "quick sync"
+        page.locator(".hud-say", has_text=recall).wait_for(timeout=STEP_MS)
+    page.keyboard.press("2" if step == "hear-kickoff" and invite_bot else "1")
+    choices.wait_for(state="hidden", timeout=STEP_MS)
+
+
 def play_row(run: Run, page: Page, nr: int, row: Row, stubs: set[str]) -> bool:
     """One row of the week, then the hour of the step it started; False ends the pass."""
     label = f"{nr:02d} {row.wait if row.call == 'null' else row.call}"
@@ -537,17 +551,12 @@ def play_row(run: Run, page: Page, nr: int, row: Row, stubs: set[str]) -> bool:
         call(page, js)
         # Take real dialogue choices on the route. The second answer on Monday must
         # survive the whole week and change the incoming call after the demo.
-        prompts = {"hear-kickoff", "follow-smoke", "notices-0600", "bbq-friday"}
         if not placeholder and before == "market-coffee":
             page.locator('.market-relay[data-phase="ready"]').wait_for(timeout=STEP_MS)
             page.keyboard.press("e")
             page.locator('.market-relay[data-phase="delivered"]').wait_for(timeout=STEP_MS)
-        if not placeholder and before in prompts:
-            page.locator(".story-choices").wait_for(state="visible", timeout=STEP_MS)
-            if before == "bbq-friday":
-                page.locator(".hud-say", has_text="entire office").wait_for(timeout=STEP_MS)
-            page.keyboard.press("2" if before == "hear-kickoff" else "1")
-            page.locator(".story-choices").wait_for(state="hidden", timeout=STEP_MS)
+        if not placeholder and isinstance(before, str) and before in DIALOGUE_STEPS:
+            answer_dialogue(page, before, invite_bot=True)
         until(page, wait)
     except PlaywrightError as error:
         failed = f"{first_line(error)}; {where(page)}"
@@ -975,6 +984,8 @@ def completed(page: Page, done: str, step: str) -> str:
     """story.complete ends `done`; `step` starts on its day, with its chip and its hour."""
     if call(page, f"s.story.complete('{done}')") is not True:
         raise AssertionError(f"complete('{done}') refused")
+    if done in DIALOGUE_STEPS:
+        answer_dialogue(page, done, invite_bot=False)
     wait_for(page, at(step), f"at {step}", STEP_MS)
     day = DAY[step]
     wait_for(page, f"s.story.day() === '{day}'", f"day {day}")
@@ -1000,7 +1011,7 @@ def week_done(page: Page) -> str:
 
 
 def pass_complete(run: Run) -> None:
-    """P1: story.complete alone walks the chain from catch-key to the end of week 1."""
+    """P1: complete each objective and answer the four interactive scenes without the bot."""
     page = run.open()
     try:
         if not run.check("complete", "fresh Sunday", "P1", page, fresh_sunday, page, run.url):
