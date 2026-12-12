@@ -115,7 +115,7 @@ function personDetail(p: Person, game: Game, story: Story, index: CdeIndex,
   let stage: HTMLElement = h('div', { class: 'cde-npc-stage' });
   const controls = h('div');
   if (p.model) {
-    const kept = viewerStage('cde-npc-stage', assetUrl(p.model.path));
+    const kept = viewerStage('cde-npc-stage', assetUrl(p.model.path) + (p.id === 'sandwich' ? '#napfather' : ''));
     const { viewer, reused } = kept;
     stage = kept.stage;
     disposers.push(kept.release);

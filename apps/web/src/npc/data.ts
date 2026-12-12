@@ -1,4 +1,4 @@
-import { ROSTER_DIR } from '../assets';
+import { BUILDER_FILE, ROSTER_DIR } from '../assets';
 import { CAST } from './cast';
 import { FLX } from './flx.data';
 import type { NpcDef, NpcRanges } from './logic';
@@ -196,13 +196,29 @@ const COURTYARD_GRILL = { x: 153.1, z: 728.6 } as const;
 
 /**
  * The locals of week 1 (docs/W1-DEMO-SPEC.md 5.1), hidden from the start: the week 1 parts show
- * them on their day. Both are invented Madeirans and have no models yet. Zé wears a figure of the
+ * them on their day. Sandwich is a visiting SEC member. Zé wears a figure of the
  * CC0 cast, tinted a little towards his concept sheet (b3-ze, the sage shirt), and his world
  * cutout (cutouts/ze.webp) shows while it loads. The vendor stands as his world cutout alone,
  * cut from his approved b8-mv A-pose and served from the asset base (art2d
  * `cutouts-coffee-vendor`), so he looks like the face beside his lines.
  */
 export const W1_NPCS: readonly NpcDef[] = [
+  {
+    // SEC member. The mask rides on the same cached skeleton and clips as the Builder.
+    id: 'sandwich',
+    name: 'Sandwich · The Napfather',
+    model: BUILDER_FILE,
+    heightM: 1.78,
+    x: 174.6,
+    z: 728.8,
+    facing: -0.35,
+    lines: [
+      'Ok, how much of Madeira do you need to play table tennis?',
+      'Why would the guy who wrote the ball physics ever need your private key?',
+      'I’m still trying to get the ball to bounce correctly.',
+      'Then give me the real link.',
+    ],
+  },
   {
     // Zé Espetada, the barbecue chef. He waits behind the courtyard grill, where Friday's
     // barbecue finds him; Monday's moves him to Câmara de Lobos.

@@ -342,7 +342,7 @@ const DOOR_AT = {
   x: DOOR_SPOT.x - Math.sin(DOOR_SPOT.yaw) * STORY.resumeFrontM,
   z: DOOR_SPOT.z - Math.cos(DOOR_SPOT.yaw) * STORY.resumeFrontM,
 };
-const CAST = ['ze', 'pablo', 'gigi'];
+const CAST = ['ze', 'pablo', 'gigi', 'sandwich'];
 const nightHours = objectives.find((def) => def.id === NOTES_STEP)?.hours;
 const bbqDef = objectives.find((def) => def.id === BBQ_STEP);
 /** Where the barbecue starts, in front of the grill: where a jump to it puts the player. */
@@ -451,7 +451,19 @@ afterEach(() => {
 });
 
 describe("Friday's barbecue and the messages", () => {
-  it('stages Zé, Pablo and Gigi at the grill; the next step puts back only what it holds', () => {
+  it('keeps the Napfather at the match through the result and clears him for the annex', () => {
+    const world = friday();
+    world.start('play-match');
+    expect(world.npcs.at('sandwich').visible).toBe(true);
+    world.start('demo-w1');
+    expect(world.npcs.at('sandwich').visible).toBe(false);
+    world.start(BBQ_STEP);
+    expect(world.npcs.at('sandwich').visible).toBe(true);
+    world.start(NOTES_STEP);
+    expect(world.npcs.at('sandwich').visible).toBe(false);
+  });
+
+  it('stages all four grill guests and restores only the figures it still holds', () => {
     const world = friday();
     const before = CAST.map(world.npcs.at);
     world.start(BBQ_STEP);

@@ -8,6 +8,8 @@ import {
   createCharacterAvatar,
 } from '../player/avatar';
 import { turnTowards, wrapAngle } from '../player/avatar/locomotion';
+import { fitNapfather } from './napfather';
+import { loadCharacterModel } from '../player/avatar/model';
 import { AVATAR } from '../player/avatar/settings';
 import { cullLod } from '../render/distanceCull';
 import { currentDetailTier } from '../render/screenLod';
@@ -275,6 +277,18 @@ const NAME_STYLE = {
   maxChars: 24,
 };
 
+const loadSandwich: typeof loadCharacterModel = async (...args) => {
+  const model = await loadCharacterModel(...args);
+  const face = fitNapfather(model.scene);
+  if (!face) return model;
+  return { ...model, dispose() {
+    face.removeFromParent();
+    face.geometry.dispose();
+    face.material.dispose();
+    model.dispose();
+  } };
+};
+
 /** Create every NPC that can be placed; models load in the background. */
 export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
   const { scene, physics, hudContainer } = options;
@@ -307,6 +321,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       tint: def.tint,
       depthFixes: def.depthFixes,
       onError: options.onError,
+      ...(def.id === 'sandwich' ? { load: loadSandwich } : {}),
       // No model file (NpcDef.model ''): nothing loads or fails; the cutout stays, ready pends.
       ...(def.model ? {} : { load: () => new Promise<never>(() => {}) }),
     });
@@ -615,7 +630,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
   function gesture(speaker: string): void {
     if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const id = speaker === 'ZÉ' ? 'ze' : speaker.toLowerCase();
-    if (!['franchovy', 'ze', 'brainorb', 'shadrach', 'bitblitboi'].includes(id)) return;
+    if (!['franchovy', 'ze', 'brainorb', 'shadrach', 'bitblitboi', 'sandwich'].includes(id)) return;
     const npc = npcs.find((entry) => entry.def.id === id);
     if (!npc || npc.hidden || npc.riding || npc.seated) return;
     if (id === 'brainorb') orbT = 0;

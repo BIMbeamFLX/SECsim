@@ -56,6 +56,7 @@ const facingFront = (id: string, x: number, z: number): BbqPlace => ({
  */
 export const BBQ_PLACES: readonly BbqPlace[] = [
   facingFront('pablo', COURTYARD_GRILL.x + 1.5, COURTYARD_GRILL.z - 0.7),
+  facingFront('sandwich', COURTYARD_GRILL.x + 2.25, COURTYARD_GRILL.z + 0.65),
   facingFront('gigi', COURTYARD_GRILL.x - 2.1, COURTYARD_GRILL.z),
 ];
 
@@ -180,7 +181,13 @@ export function createFridayBbq(ctx: Week1Context): FridayBbq {
     return true;
   }
 
+  let watching = false;
   const off = ctx.story.onStart((id) => {
+    // He watches the match and stays for its result beat. The grill stages him separately.
+    if (watching || id === 'play-match') {
+      watching = id === 'play-match';
+      ctx.npcs.setHidden('sandwich', !watching);
+    }
     arriving = id === BBQ_STEP;
     if (id === BBQ_STEP) {
       releaseAfterCut = false;
@@ -236,6 +243,7 @@ export function createFridayBbq(ctx: Week1Context): FridayBbq {
     choose: (choice) => (choice === 'skewer' || choice === 'poncha') && take(choice),
     held: () => [...holds.keys()],
     dispose(): void {
+      if (watching) ctx.npcs.setHidden('sandwich', true);
       off();
     },
   };

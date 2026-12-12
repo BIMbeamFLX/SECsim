@@ -352,7 +352,7 @@ export function laterStored(
 }
 
 /** What a guided story shot frames: a figure, or the flat's door with both flatmates. */
-export type ShotSubject = 'gigi' | 'brainorb' | 'franchovy' | 'pablo' | 'door' | 'photographer' | 'ze';
+export type ShotSubject = 'gigi' | 'brainorb' | 'franchovy' | 'pablo' | 'door' | 'photographer' | 'ze' | 'sandwich';
 
 /** A point in the local frame, metres; y up. */
 export interface Point3 extends GroundPoint {
@@ -448,6 +448,10 @@ export function storyShot(
   const feet = stage.figure(subject);
   if (!feet) return null;
   const look = { x: feet.x, y: feet.y + framing.headM, z: feet.z };
+  if (subject === 'sandwich') {
+    look.y = feet.y + 1.48;
+    return { eye: eyeFrom(look, towards(feet, stage.player, 0), 1.85, 0.08), look };
+  }
   if (subject === 'photographer') {
     // Cut in on the camera at chest height. Keep the grill out of the foreground.
     look.y = feet.y + 1.36;

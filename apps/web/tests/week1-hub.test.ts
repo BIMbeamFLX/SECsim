@@ -322,9 +322,9 @@ describe('the week 1 hub', () => {
   });
 
   it('stages the Friday barbecue at the grill, and the next step puts back what it holds', () => {
-    const npcs = stageNpcs(['ze', 'pablo', 'gigi']);
+    const npcs = stageNpcs(['ze', 'pablo', 'gigi', 'sandwich']);
     const world = made(hub({ npcs: npcs.npcs as unknown as NpcSystem }));
-    const before = ['ze', 'pablo', 'gigi'].map(npcs.at);
+    const before = ['ze', 'pablo', 'gigi', 'sandwich'].map(npcs.at);
     world.start('bedside-notes');
     expect(npcs.calls).toEqual([]);
     world.start('bbq-friday');
@@ -333,7 +333,7 @@ describe('the week 1 hub', () => {
       expect(npcs.at(place.id)).toEqual({ ...place, visible: true, seat: null });
     }
     world.start('bedside-notes');
-    expect(['ze', 'pablo', 'gigi'].map(npcs.at)).toEqual(before);
+    expect(['ze', 'pablo', 'gigi', 'sandwich'].map(npcs.at)).toEqual(before);
     npcs.calls.length = 0;
     world.start('week-end');
     expect(npcs.calls).toEqual([]);

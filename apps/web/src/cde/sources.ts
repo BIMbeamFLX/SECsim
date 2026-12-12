@@ -133,6 +133,7 @@ export function people(game: Game, index: CdeIndex): Person[] {
     if (!person.source.includes(source)) person.source.push(source);
   };
   const defs: NpcDef[] = [...(game.npcs?.NPCS ?? [])];
+  for (const def of game.npcs?.W1_NPCS ?? []) defs.push(def);
   if (game.talks?.MAPSKY_NPC) defs.push(game.talks.MAPSKY_NPC);
   for (const def of defs) add(def.id, 'npc', def.model, def);
   for (const asset of index.assets) {

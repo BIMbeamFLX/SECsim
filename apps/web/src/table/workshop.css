@@ -97,3 +97,12 @@
   .stt-chat { padding: 6px 10px; }
   .stt-actions { gap: 2px; padding-bottom: 6px; }
 }
+
+.stt-signal { color: #f4ebdf; font-size: 14px; }
+.stt-signal button { width: 100%; }
+.stt-signal [role=status]:not(:empty) { padding: 6px 0; }
+.stt-signal.received [role=status] { color: #61e1c0; }
+@media (prefers-reduced-motion: no-preference) {
+  .stt-signal.received [role=status] { animation: stt-receive .48s steps(34); }
+}
+@keyframes stt-receive { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }

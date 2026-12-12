@@ -1,6 +1,7 @@
 import type { HeistHaul } from '../lockin/rooms/w1.heist';
 import type { TapeSlot } from '../minigames/pingpong/tape';
 import { SLOTS, tableLink } from './model';
+import { soundDemo } from './soundDemo';
 import { mountTable } from './portable';
 import './workshop.css';
 
@@ -79,6 +80,7 @@ export function mountWorkshop(container: HTMLElement, options: WorkshopOptions):
       haul?.ticket ? 'Still waiting · #9999' : 'No ticket',
     ].join('   /   '));
   } else {
+    actions.append(soundDemo());
     const url = tableLink(document.baseURI, slot);
     const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
     const download = add(rack, 'a', 'stt-key', 'Save offline HTML');

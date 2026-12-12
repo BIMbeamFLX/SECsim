@@ -140,15 +140,19 @@ export const objectives: readonly ObjectiveDef[] = [
 export const beats: readonly BeatDef[] = [
   {
     id: 'won',
-    endS: 5.5,
+    endS: 14.5,
     steps: [
-      { atS: 0, look: 'pablo' },
+      { atS: 0, speaker: 'LGTM', text: 'Saved your first napp.' },
+      { atS: 2.9, look: 'sandwich', speaker: 'SANDWICH', text: 'napplet*' },
+      { atS: 4.7, speaker: 'YOU', text: 'What did you call them originally?' },
+      { atS: 7.3, speaker: 'SANDWICH', text: 'napps' },
       {
-        atS: 0.4,
+        atS: 9.2,
+        look: 'pablo',
         speaker: 'PABLO',
         text: 'The stage is in the annex. E at the wall. Show what you built.',
       },
-      { atS: 5.4, look: 'free' },
+      { atS: 14.4, look: 'free' },
     ],
   },
   {
