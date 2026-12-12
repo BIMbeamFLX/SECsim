@@ -77,7 +77,8 @@
   padding: 18px;
   gap: 14px;
 }
-.stt-host { height: 100%; min-width: 0; min-height: min(54vh, 430px); }
+/* Keep the canvas backing size from feeding back into the auto-sized grid row. */
+.stt-host { contain: size; height: 100%; min-width: 0; min-height: min(54vh, 430px); }
 .stt-kit { text-align: center; color: #abc1d4; font-size: 11px; }
 @media (max-height: 640px), (max-width: 940px) {
   .stt-copy { gap: 8px; padding: 14px; font-size: 14px; }
