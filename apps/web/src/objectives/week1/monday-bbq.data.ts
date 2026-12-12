@@ -84,7 +84,7 @@ export const objectives: readonly ObjectiveDef[] = [
   },
   sleepStep('sleep-mon', 'monday', '20:30', 'market-coffee', {
     by: 'BRAINORB',
-    line: 'Door, E, bed. LGTM went to bed an hour ago. It says it is thinking.',
+    line: 'E at the door. The clanker just asked how much paint we have left.',
   }),
 ];
 
@@ -99,7 +99,7 @@ export const beats: readonly BeatDef[] = [
       {
         atS: 0.3,
         speaker: 'FRANCHOVY',
-        text: "Friday. Coffee and a game with Scarf before the bank calls your number. The list.",
+        text: "Friday. Coffee with Scarf before the bank calls our number. Here’s the list.",
       },
       { atS: 3.3, action: 'slip' },
       { atS: 5.1, look: 'photographer', action: 'frame-photo' },
@@ -115,6 +115,7 @@ export const beats: readonly BeatDef[] = [
         atS: 10.65,
         exchange: {
           speaker: 'FRANCHOVY',
+          evidence: 'calendar',
           text: 'Grey Gentleman. His bank sells your free time to your boss. He just spotted ten minutes.',
           replies: [
             {

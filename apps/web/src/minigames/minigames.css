@@ -227,6 +227,85 @@
   font-weight: 600;
 }
 
+.pp-card:has(.pp-loan) {
+  max-height: calc(100% - 16px);
+  overflow-y: auto;
+}
+
+.pp-loan {
+  margin: 0 auto;
+  max-width: 32ch;
+  font: 600 14px/1.3 system-ui, sans-serif;
+  color: #f7e8cb;
+}
+
+.pp-handheld {
+  display: grid;
+  place-content: center;
+  container-type: inline-size;
+  width: min(260px, 100%);
+  aspect-ratio: 3;
+  margin: 0 auto 6px;
+  background: url('./pingpong/handheld.svg') center / contain no-repeat;
+  color: #233824;
+}
+
+.pp-handheld span {
+  font: bold 4.6cqw/1.3 monospace;
+}
+
+.pp-handheld strong {
+  font: bold 8.5cqw/1.1 monospace;
+}
+
+.pp-loan + .pp-small {
+  margin: 10px 0;
+  opacity: 0.9;
+}
+
+.pp-root[data-phase='over']:has(.pp-loan) .pp-subtitle {
+  width: max-content;
+  text-wrap: balance;
+}
+
+/* Leave room for Pablo's last line below the prize on a short landscape screen. */
+@media (max-height: 620px) {
+  .pp-root[data-phase='over']:has(.pp-loan) :is(.pp-board, .pp-hint) {
+    display: none;
+  }
+
+  .pp-root[data-phase='over']:has(.pp-loan) .pp-sound {
+    font-size: 0;
+    padding: 8px;
+  }
+
+  .pp-card:has(.pp-loan) {
+    top: calc(50% - 26px);
+    max-height: calc(100% - 60px);
+    padding-block: 8px;
+    background: #080e18;
+  }
+
+  .pp-card:has(.pp-loan) :is(.pp-title, .pp-text) {
+    display: inline;
+    margin-inline: 4px;
+    font-size: 18px;
+  }
+
+  .pp-card:has(.pp-loan) :is(.pp-reward, .pp-small) {
+    margin-block: 4px;
+  }
+
+  .pp-handheld {
+    max-width: 58vh;
+  }
+
+  .pp-root[data-phase='over']:has(.pp-loan) .pp-subtitle {
+    bottom: 5px;
+    font-size: 14px;
+  }
+}
+
 .pp-row {
   display: flex;
   flex-wrap: wrap;

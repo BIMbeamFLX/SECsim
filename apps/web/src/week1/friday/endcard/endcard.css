@@ -10,7 +10,9 @@
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgb(6 8 14 / 94%);
+  overflow-y: auto;
+  background: linear-gradient(90deg, #080b0d30, #080b0d05 48%, #080b0dc0),
+    var(--w1-rings, none) center / cover no-repeat, #141515;
   pointer-events: auto;
   animation: w1-endcard-in 0.45s ease-out;
 }
@@ -21,11 +23,26 @@
 
 .w1-endcard-card {
   position: static;
-  min-width: min(420px, 100%);
+  width: min(100%, 510px);
+  max-height: 100%;
+  overflow: auto;
+  background: rgb(15 18 22 / 93%);
   max-width: 560px;
   padding: 18px 24px;
   border-top: 3px solid var(--ui-orange);
   text-align: center;
+}
+
+@media (min-aspect-ratio: 5/4) and (min-width: 960px) {
+  .w1-endcard {
+    justify-items: end;
+    padding-right: 4vw;
+    background-size: cover;
+    background-position: center, left center;
+    background-image: linear-gradient(90deg, transparent 44%, #0d0f13de 100%),
+      var(--w1-rings, none);
+  }
+  .w1-endcard-card { width: min(38vw, 500px); }
 }
 
 .w1-endcard-title {
@@ -82,4 +99,16 @@
   .w1-endcard {
     animation: none;
   }
+}
+
+.w1-endcard::before {
+  content: var(--w1-rings-label, '');
+  position: absolute;
+  left: 14%;
+  width: 16vw;
+  aspect-ratio: 1;
+  border: .55vw solid #966039;
+  border-radius: 50%;
+  box-shadow: 12vw .8vw 0 -.5vw #141515, 12vw .8vw 0 0 #ac7950;
+  z-index: -1;
 }

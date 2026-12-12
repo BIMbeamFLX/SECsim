@@ -374,7 +374,7 @@ describe('lock-in help', () => {
 
 describe('lock-in prints', () => {
   it('match node:crypto SHA-256', () => {
-    for (const text of ['', 'Hello', 'Hallo', 'café ☕', 'x'.repeat(200), printedText()]) {
+    for (const text of ['', 'Hello', 'Cello', 'café ☕', 'x'.repeat(200), printedText()]) {
       expect(sha256Hex(text)).toBe(createHash('sha256').update(text).digest('hex'));
     }
   });
@@ -396,6 +396,7 @@ describe('lock-in prints', () => {
     expect(icons(PAGES[2].print)).toBe('banana octopus star star');
     expect(icons(BANK_PAGE.print)).toBe('parrot fish fish fish');
     expect(icons('0605')).toBe('anchor star anchor parrot');
+    expect(icons('1500')).toBe('banana parrot anchor anchor');
   });
 
   it('keep any two visible prints 3 apart with no shared run of three', () => {

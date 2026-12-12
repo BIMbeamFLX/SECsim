@@ -36,6 +36,8 @@ function reveal(node: Element | null | undefined): void {
 interface BankVisit {
   counter: BankCounter;
   said: string;
+  /** Absent until the first scan. Retain checked drawers across visits to the bell. */
+  opened?: Set<number>;
   /** Writes the display while the machine's station shows it. */
   show: (text: string) => void;
 }
@@ -98,6 +100,72 @@ function waitAtBank(host: HTMLElement, visit: BankVisit): void {
     clearInterval(timer);
     setTimeout(() => leaveRoom(host), LUNCH_MS);
   }, 1000);
+}
+
+/** The second scan and a hand-pulled drawer share the same slip and the same queue. */
+function bankDrawers(ticket: HTMLElement, visit: BankVisit, message: HTMLElement): void {
+  const scan = document.createElement('button');
+  scan.type = 'button';
+  scan.className = 'ui-button';
+  scan.textContent = BANK.scan;
+  ticket.append(scan);
+
+  function show(opened: Set<number>): void {
+    const cabinet = document.createElement('div');
+    cabinet.className = 'bank-drawers';
+    cabinet.setAttribute('role', 'group');
+    cabinet.setAttribute('aria-label', 'Open a drawer');
+    ticket.append(cabinet, message);
+
+    const drawers = new Map<number, HTMLButtonElement>();
+    const open = (number: number) => {
+      if (visit.counter.phase !== 'waiting' || opened.has(27) || opened.has(number)) return;
+      opened.add(number);
+      update();
+    };
+    scan.textContent = BANK.deeper;
+    scan.onclick = () => open(27);
+    for (let n = 21; n <= 30; n++) {
+      const drawer = document.createElement('button');
+      drawer.type = 'button';
+      drawer.setAttribute('aria-label', `Drawer ${n}`);
+      const label = document.createElement('span');
+      label.textContent = String(n);
+      drawer.append(label);
+      drawer.onclick = () => open(n);
+      drawers.set(n, drawer);
+      cabinet.append(drawer);
+    }
+    function update(): void {
+      const found = opened.has(27);
+      scan.disabled = found;
+      for (const [n, drawer] of drawers) {
+        drawer.disabled = found || opened.has(n);
+        if (opened.has(n)) drawer.dataset.open = n === 27 ? 'slip' : 'empty';
+      }
+      if (found) {
+        message.className = 'bank-slip';
+        message.textContent = BANK.slip;
+        const signal = document.createElement('small');
+        signal.textContent = BANK.signal;
+        ticket.append(signal);
+      } else if (opened.size === 0) message.textContent = BANK.empty;
+      else if (opened.size === 1) {
+        message.textContent = 'LGTM: “A letter!” You shake the empty envelope. “Air mail.”';
+      } else {
+        const last = [...opened].at(-1);
+        message.textContent = `Drawer ${last} · Empty envelope. LGTM stops counting letters.`;
+      }
+      reveal(ticket.parentElement?.lastElementChild);
+    }
+    update();
+  }
+  if (visit.opened) show(visit.opened);
+  else scan.onclick = () => {
+    if (visit.counter.phase !== 'waiting') return;
+    visit.opened = new Set();
+    show(visit.opened);
+  };
 }
 
 /** The visit at this room's messages; a new one on the first look. */
@@ -194,22 +262,7 @@ export function inspectEncounter(host: HTMLElement, id: string, station: number,
       }, machine);
     } else {
       const ticket = paper(BANK.ticket, BANK.ticketWords);
-      const scan = document.createElement('button');
-      scan.type = 'button';
-      scan.className = 'ui-button';
-      scan.textContent = BANK.scan;
-      ticket.append(scan);
-      let inspected = false;
-      scan.onclick = () => {
-        if (inspected) {
-          scan.disabled = true;
-          tell(ticket, BANK.slip);
-          return;
-        }
-        inspected = true;
-        scan.textContent = BANK.deeper;
-        tell(ticket, BANK.empty);
-      };
+      ticket.className = 'w1-ticket';
       const display = paper(BANK.display, '');
       const screen = document.createElement('span');
       screen.className = 'heist-bank-display';
@@ -222,6 +275,7 @@ export function inspectEncounter(host: HTMLElement, id: string, station: number,
         leaveRoom(host);
       });
       say(visit.said);
+      bankDrawers(ticket, visit, message);
     }
   } else if (id === 'fiat-bank' && station === 1) {
     action(BANK.bell, () => say(BANK.bellLine));
@@ -262,5 +316,5 @@ export function inspectEncounter(host: HTMLElement, id: string, station: number,
         delivered: 'Friday barbecue invitation, received by Shadrach.' }[state]);
     } else action('Check the capsule seal', () => say(courier.receive()));
   }
-  if (host.childElementCount) host.append(message);
+  if (host.childElementCount && !message.parentElement) host.append(message);
 }

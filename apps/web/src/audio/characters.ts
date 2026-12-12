@@ -14,6 +14,8 @@ interface Motif {
 // Scarf taps a ceramic mug twice. The player answers once. A register, a rubber stamp,
 // the bakery doorbell and a crackling grill put other conversations in their own rooms.
 const cues = {
+  GLASS: { wave: 'sine', notes: [[0, 180, 1210, 1200], [5, 85, 2440, 2420]] },
+  WHISK: { wave: 'triangle', notes: [[0, 80, 160, 240], [108, 97, 180, 310], [219, 180, 210, 600]] },
   SCARF: { wave: 'sine', notes: [[0, 104, 934, 922], [120, 108, 937, 925]] },
   YOU: { wave: 'sine', notes: [[0, 112, 702, 690]] },
   LGTM: { wave: 'triangle', notes: [[0, 56, 440, 440], [68, 86, 660, 880]] },

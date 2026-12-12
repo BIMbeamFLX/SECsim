@@ -172,14 +172,16 @@ describe('cabin geometry', () => {
     }
   });
 
-  it('puts the biscuit tin and the player cup on the lowered trays of row 4', () => {
+  it('puts Shadrach’s coffee and the Builder’s coffee on the lowered trays of row 4', () => {
     const parts = buildCabin(new Texture());
     const trayZ = ROW_Z[PLAYER_ROW] - SEAT.trayAheadM;
-    for (const at of [parts.trayBase, parts.cupBase[parts.cupBase.length - 1]]) {
+    const [shadrach, builder] = parts.cupBase.slice(-2);
+    for (const at of [shadrach, builder]) {
       expect(at.y).toBeCloseTo(SEAT_DIM.trayTopY, 6);
       expect(Math.abs(at.z - trayZ)).toBeLessThan(SEAT_DIM.trayDepth / 2);
     }
-    expect(Math.abs(parts.trayBase.x - SEAT_X[1])).toBeLessThan(SEAT_DIM.trayWidth / 2);
+    expect(Math.abs(shadrach.x - SEAT_X[1])).toBeLessThan(SEAT_DIM.trayWidth / 2);
+    expect(Math.abs(builder.x - SEAT_X[0])).toBeLessThan(SEAT_DIM.trayWidth / 2);
     expect(loweredTrays().has(`${PLAYER_ROW}:0`)).toBe(true);
     expect(loweredTrays().has(`${PLAYER_ROW}:1`)).toBe(true);
   });

@@ -87,7 +87,7 @@ export const WEEK1_QUESTS: readonly QuestDef[] = [
     day: 'friday',
     kind: 'main',
     giver: null,
-    title: 'Steal the Table',
+    title: 'Proof of Coffee',
     steps: ['lock-in'],
     endsOn: { kind: 'collectible', id: 'bitcoin-node' },
     opens: 'lockin',

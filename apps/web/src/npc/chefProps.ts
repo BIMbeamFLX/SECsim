@@ -1,12 +1,31 @@
 /** The charcoal apron, laurel sprig and turning espetada follow the corresponding bones
- * of the waiter rig. Each moving part is a single vertex-coloured draw. */
+ * of the chef's rig. Each moving part is a single vertex-coloured draw. */
 import {
   BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Mesh,
   MeshStandardMaterial, SphereGeometry, type Object3D,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+/** Only the polo occupies the lower left of this rig's atlas. Each actor owns its geometry. */
+function fitChefShirt(actor: Object3D): void {
+  actor.traverse((mesh) => {
+    if (!(mesh instanceof Mesh) || !(mesh.material instanceof MeshStandardMaterial)
+      || mesh.material.name !== 'atlas:pax_dad' || mesh.geometry.hasAttribute('color')) return;
+    const uv = mesh.geometry.getAttribute('uv');
+    if (!uv) return;
+    const colors = new Float32BufferAttribute(new Float32Array(uv.count * 3).fill(1), 3);
+    for (let i = 0; i < uv.count; i++) {
+      // Linear factors from the baked blue (#2f6f8f) to the portrait's sage (#b5b37d).
+      if (uv.getX(i) < 0.5 && uv.getY(i) > 0.5) colors.setXYZ(i, 16.26, 2.84, 0.747);
+    }
+    mesh.geometry.setAttribute('color', colors);
+    mesh.material.vertexColors = true;
+    mesh.material.needsUpdate = true;
+  });
+}
+
 export function chefProps(actor: Object3D, head: Object3D, chest: Object3D, waist: Object3D) {
+  fitChefShirt(actor);
   const material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   const pieces: BufferGeometry[] = [];
   const meshes: Mesh[] = [];
@@ -34,8 +53,9 @@ export function chefProps(actor: Object3D, head: Object3D, chest: Object3D, wais
   add(new CylinderGeometry(0.215, 0.215, 0.34, 12, 1, true, -0.79, 1.58)
     .scale(1, 1, 0.87), charcoal, 0, 0.023, 0.05);
   for (const s of [-1, 1]) {
-    add(new BoxGeometry(0.027, 0.17, 0.012).rotateX(-0.34), charcoal, s * 0.098, 0.235, 0.196);
-    add(new BoxGeometry(0.027, 0.017, 0.18).rotateX(0.25), charcoal, s * 0.098, 0.323, 0.082);
+    add(new BoxGeometry(0.027, 0.16, 0.012).rotateX(-0.42), charcoal, s * 0.098, 0.23, 0.194);
+    add(new BoxGeometry(0.027, 0.012, 0.12), charcoal, s * 0.098, 0.301, 0.103);
+    add(new BoxGeometry(0.027, 0.012, 0.12).rotateX(-0.86), charcoal, s * 0.098, 0.258, 0.007);
     add(new SphereGeometry(0.01, 6, 4), 0xdca252, s * 0.098, 0.17, 0.221);
   }
   mount(chest, 'bib');

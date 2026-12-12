@@ -20,6 +20,7 @@ export const BACKUPS_KEPT = 3;
 /** What the player has done. "New game" moves these into a backup and removes them. */
 export const PROGRESS_KEYS = [
   'secsim.story.v1',
+  'secsim.messages.v1',
   COUNTER_KEY,
   QUESTS_KEY,
   'secsim.collectibles.v1',

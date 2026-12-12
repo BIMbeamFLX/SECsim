@@ -6,11 +6,14 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Line } from '../src/minigames/pingpong/commentary';
+import type { ResultInfo } from '../src/minigames/pingpong/view';
 import { lobbyRule, WELCOME, welcomePlan } from '../src/minigames/pingpong/welcome';
+import { RELAY } from '../src/week1/heist/market-relay.data';
 
 const calls = vi.hoisted(() => ({
   welcome: [] as boolean[],
   subtitles: [] as (Line | null)[],
+  results: [] as ResultInfo[],
   lobbies: 0,
 }));
 
@@ -20,7 +23,9 @@ vi.mock('../src/minigames/pingpong/view', () => ({
     showLobby() {
       calls.lobbies += 1;
     },
-    showResult() {},
+    showResult(result: ResultInfo) {
+      calls.results.push(result);
+    },
     hideCards() {},
     setWelcome(on: boolean) {
       calls.welcome.push(on);
@@ -63,6 +68,7 @@ describe('the welcome match on the board', () => {
   beforeEach(() => {
     calls.welcome.length = 0;
     calls.subtitles.length = 0;
+    calls.results.length = 0;
     calls.lobbies = 0;
     vi.stubGlobal('window', {
       addEventListener() {},
@@ -84,7 +90,41 @@ describe('the welcome match on the board', () => {
     games.dispose();
   });
 
-  it('drops the promise for a free match', () => {
+  it('kicks the first serve off the centre tape in the actual courtyard match', () => {
+    const games = table(0);
+    games.update(0.1, AT_TABLE, true, false);
+    expect(games.debug.state().tape).toBe('centre');
+    expect(games.debug.state().waiting).toBe(true);
+    games.debug.autoplay();
+    games.update(0.8, AT_TABLE, false, false);
+    expect(games.debug.state().ball?.vx).toBe(0);
+    games.update(0.25, AT_TABLE, false, false);
+    expect(games.debug.state().ball?.vx).toBeGreaterThan(0);
+    expect(games.debug.state().score).toEqual({ player: 0, pablo: 0 });
+    games.dispose();
+  });
+
+  it.each([0, 3])('lends the handheld after a story win with %i past losses', (losses) => {
+    const games = table(losses);
+    games.update(0.1, AT_TABLE, true, false);
+    expect(calls.results).toHaveLength(0);
+    games.debug.finish('player');
+    const result = calls.results[0];
+    expect(result.consoleSync).toBe('08:32:00');
+    expect(RELAY.stamp).toContain(`Tin ${result.consoleSync}`);
+    expect(result.reward).toBe('Meshtastic radio');
+    games.dispose();
+  });
+
+  it('keeps the handheld with Pablo when the player loses', () => {
+    const games = table(0);
+    games.update(0.1, AT_TABLE, true, false);
+    games.debug.finish('pablo');
+    expect(calls.results[0].consoleSync).toBeNull();
+    games.dispose();
+  });
+
+  it('drops the promise, tape and handheld for a free match', () => {
     const games = createMinigames({
       container: {} as HTMLElement,
       tablePose: () => TABLE,
@@ -92,8 +132,11 @@ describe('the welcome match on the board', () => {
       muted: true,
     });
     games.debug.start('chill');
+    expect(games.debug.state().tape).toBeUndefined();
     expect(calls.welcome.includes(true)).toBe(false);
     expect(calls.welcome.at(-1)).toBe(false);
+    games.debug.finish('player');
+    expect(calls.results[0].consoleSync).toBeNull();
     games.dispose();
   });
 

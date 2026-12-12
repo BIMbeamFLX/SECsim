@@ -190,7 +190,7 @@ export const FLX = {
       angle: 'tyrol',
       when: 'now',
       moment: 'mesh-why-height',
-      line: 'That antenna is so low it gets signal from the sewer. Get it on a roof, you absolute Knödel.',
+      line: 'That antenna gets a signal from the sewer. Get it on a roof, you absolute dumpling.',
       reaction: { by: 'BitBlitBoi', text: 'Height first. Crude and correct. My least favourite combo.' },
     },
     {
@@ -280,8 +280,8 @@ export const FLX = {
       angle: 'tech',
       when: 'later',
       moment: 'show-token',
-      line: "There's no token. There's a Knödel. You can hold it, it's scarce, and it doesn't rug.",
-      reaction: { by: 'Franchovy', text: 'That is my Knödel. It just rugged.' },
+      line: "No token. There's a dumpling. You can hold it, it's scarce, and it doesn't rug.",
+      reaction: { by: 'Franchovy', text: 'That is my dumpling. It just rugged.' },
       note: 'waits for the investor\'s "what is the token?" choice; the W1 show has none yet',
     },
     // Lock-in steps: he talks over the win, which is the wrong moment for a lecture.

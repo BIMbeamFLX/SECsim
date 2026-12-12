@@ -1,53 +1,105 @@
-# The contributor adventure
+# Contributing to SEC Simulator
 
-**The game is what your agent makes of it.**
+A useful change starts with a route someone else can repeat. For example, “Board the ship
+from the quay, turn around and walk back” gives a reviewer both a starting point and a way
+to check the fix.
 
-You have a free evening, one orange scooter and an agent who says the build should work. Somewhere in Funchal a player is stuck. Your first quest is to leave that person with a better story.
+Work on a topic branch in a dedicated checkout. Keep each pull request focused on one
+change. Write code comments, documentation and player-facing text in English.
 
-## 01 · Pack light
+## Set up a fresh checkout
 
-Make a branch in a dedicated checkout. Follow [Getting started](docs/DEVELOPMENT.md#getting-started) and get the fixture running. Take one screenshot or write down the first wrong thing you see. If the bug lives in Madeira, load the full island first.
-
-## 02 · Choose a class
-
-| Class | First quest | Evidence to bring back |
-| --- | --- | --- |
-| Writer | Find one confusing fictional hint. Replace it with something a tired player understands. | The old and new line, tested where it appears. |
-| World builder | Walk the last turn to the market. Find one place the ground breaks under a wheel. | Two views from the same camera and a repeatable route. |
-| Mechanic | Follow a step from the phone to the objective that owns it. | A test that fails before the repair and passes afterwards. |
-| Vibe coder | Pick any one of those problems. Give the agent a goal, limits and a way to prove it worked. | A small diff you can explain and a clean replay. |
-
-Choose a real problem first. These are example missions. The [story](docs/W1-SCREENPLAY.md) describes what actually ships.
-
-## 03 · Give the agent a quest
-
-```text
-I am playing the market route. I lose the next turn after collecting the coffee.
-Trace the goal from the screen to its source. Show me what triggers it.
-Propose one clearer hint in the fictional speaker's voice.
-Keep cost, timing, route, protected lines and save IDs unchanged.
-Make one edit, run the relevant test and show the result in context.
-Tell me which parts you could not verify.
-```
-
-If your agent reports “all green”, ask which route it played. If the answer is “the compiler”, give it a map.
-
-## 04 · Find the owner
-
-Use the [editor](docs/CDE.md) to compare the scene draft with its live strings. Follow the [writing guide](docs/WRITING.md) for a voice change and [world guide](docs/WORLD.md) for a physical one.
-
-For a code-only route, trace the gangway from `apps/web/src/world/layers/harbour.ts` to `harbour/boarding.ts`. The regression test takes a character from the quay to the stern and back.
+The browser client uses TypeScript, Three.js and Rapier. Install Node.js 24 with Corepack.
+Corepack reads the pnpm version pinned in [package.json](package.json). Run all commands
+from the repository root.
 
 ```sh
-corepack pnpm --filter @secsim/web exec vitest run ship-boarding
+corepack pnpm install --frozen-lockfile
+corepack pnpm --filter @secsim/web dev
 ```
 
-## 05 · Defeat the demo curse
+Append `?world=fixture&theme=local&intro=0` to the URL printed by Vite. The small world
+in Git works for checking movement, camera controls and the phone. You can run the web
+tests without the island asset pack.
 
-Replay the same approach. Turn around. Reload. Try the other reply. A bridge needs to work from both banks. A line needs to fit on a phone. Run [verification](docs/DEVELOPMENT.md#verification) and read the diff, including generated files.
+## Find the right file
 
-## 06 · Bring it home
+| Change | Start here | Check |
+| --- | --- | --- |
+| Phone or controls | [Menu](apps/web/src/ui/menu.ts) and [key hints](apps/web/src/ui/controls.ts) | Open the phone, choose an app, return home and reopen it. Try a narrow viewport. |
+| Dialogue or a choice | [Week 1 objectives](apps/web/src/objectives/week1/) and [writing guide](docs/WRITING.md) | Play both replies, reload and check the later conversation. |
+| Scene draft | [Screenplay](docs/W1-SCREENPLAY.md) and [editor guide](docs/CDE.md) | Check the draft against the live dialogue. Editing the draft alone leaves the game unchanged. |
+| World geometry | [World layers](apps/web/src/world/layers/) and [asset guide](docs/WORLD.md) | Approach from both directions. Check the visible surface and the collision surface. |
 
-Use a focused Conventional Commit with a Co-Authored-By trailer for collaborators. Open a draft pull request. Say where to stand, which button to press, what changed and what you verified. Include a screenshot for a visible change. Name any missing assets or checks. Leave the merge to a maintainer.
+When changing a route, preserve saved objective IDs and existing decisions unless the change
+includes a tested migration. Keep original source assets intact. Leave generated terrain,
+local media packs and build output out of Git.
 
-Your quest ends when another player can follow your steps and see the difference.
+## Verify the change
+
+Run the smallest relevant test first. For example, these two suites exercise the phone menu
+and the gangway between the quay and the ship.
+
+```sh
+corepack pnpm --filter @secsim/web exec vitest run tests/hud-menu.test.ts tests/ship-boarding.test.ts
+```
+
+The [continuous integration workflow](.github/workflows/ci.yml) checks the web client
+on a fresh checkout. These commands reproduce its type check, tests and build.
+
+```sh
+corepack pnpm -r typecheck
+corepack pnpm --filter @secsim/web test
+corepack pnpm --filter @secsim/web build
+```
+
+For the Python checks, use Python 3.12 or newer and uv. Use a separate virtual environment
+for each checkout.
+
+```sh
+uv sync --frozen
+uv run --frozen ruff check .
+uv run --frozen ruff format --check .
+uv run --frozen pytest -q
+```
+
+### Check the full island
+
+For a route, story or performance change, follow [the full island setup](docs/DEVELOPMENT.md#the-full-island).
+Use the approved assets, run the development server and open the printed URL with
+`?theme=local&intro=0`. Change `intro=0` to `intro=1` to test the opening.
+
+The [Week 1 route check](tools/qa_week1.py) uses installed Chrome in headless mode.
+In a second terminal, pass the development server’s origin without the query string.
+Replace the host and port below if yours differ.
+
+```sh
+uv run tools/qa_week1.py http://127.0.0.1:5183 --steps all
+```
+
+Review failures and any `STUB` entries. A stub bypasses a step. Play the affected sequence
+yourself and check a reload. If you only have the fixture, state which island checks you
+could not run.
+
+## Respect credits and permissions
+
+The [MIT licence](LICENSE) covers the code. Check the [asset guide](docs/WORLD.md) for
+media terms. Record each asset’s creator, source, licence and modifications. Keep attribution
+with the work and use real participants only within their approved scope. Changes to
+protected lines need renewed approval. Keep the playtest and source recordings private.
+
+## Submit a pull request
+
+Use a Conventional Commit such as
+`fix: keep the gangway walkable from the quay`. Credit collaborators with accurate
+`Co-Authored-By` trailers.
+
+Open a draft pull request against `main`. Link the relevant issue if there is one.
+Give the reviewer enough detail to repeat your checks.
+
+- what the player experienced and why the change helps,
+- how to reproduce it, with the starting location, input and expected result,
+- which commands and routes you checked, including missing assets or skipped checks,
+- a screenshot for a visible change, using only material cleared for the review.
+
+Request review and leave the merge to a maintainer.

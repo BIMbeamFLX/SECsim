@@ -665,7 +665,7 @@ def no_lockin_prompt(page: Page) -> str:
         raise AssertionError("no teleport to the annex wall")
     page.wait_for_timeout(1_500)
     text = prompt_text(page)
-    if any(name in text.lower() for name in ("lock-in", "demo day", "steal the table")):
+    if any(name in text.lower() for name in ("lock-in", "demo day", "proof of coffee")):
         raise AssertionError(f"prompt '{text}'")
     return f"prompt '{text}'"
 
@@ -763,45 +763,38 @@ def lockin_lines(page: Page) -> str:
     return "coffee, adapters, ticket"
 
 
-def table_workshop(page: Page) -> str:
-    """Use the actual gates, controls and tape handoff. The week pass plays the coffee route."""
+def coffee_to_grill(page: Page) -> str:
+    """Enter with E, let Sandwich brew and play the ordinary match before showing the coffee."""
     if not call(page, f"s.teleportTo({ANNEX_WALL[0]}, {ANNEX_WALL[1]})"):
         raise AssertionError("no teleport to the annex wall")
-    page.locator(".hud-prompt", has_text="Steal the Table").wait_for(timeout=STEP_MS)
+    page.locator(".hud-prompt", has_text="Proof of Coffee").wait_for(timeout=STEP_MS)
     page.keyboard.press("e")
-    page.locator('.stt-workshop[data-stage="build"]').wait_for(timeout=STEP_MS)
-    page.get_by_role("button", name="Optional escape room").click()
-    page.locator(".li-bottom").wait_for(timeout=STEP_MS)
-    page.keyboard.press("Escape")
-    page.locator(".stt-workshop").wait_for(timeout=STEP_MS)
-    page.keyboard.press("3")
-    page.keyboard.press("Space")
-    page.locator(".stt-go:enabled").wait_for(timeout=STEP_MS)
-    page.keyboard.press("e")
-    until(page, at("play-match") + " && s.w1.flags().includes('table-right')")
+    until(page, "s.lockin.state().room.brewed")
+    if call(page, "s.lockin.state().room.solved.key") != "sandwich":
+        raise AssertionError("Sandwich never took the mouse")
+    page.locator('.li-confirm [data-confirm="0"]').click(timeout=STEP_MS)
+    until(page, at("play-match"))
     if not call(page, "s.teleportTo(173.5, 731)"):
         raise AssertionError("no teleport to the courtyard table")
     page.locator(".hud-prompt", has_text="play table tennis").wait_for(timeout=STEP_MS)
     page.keyboard.press("e")
-    until(page, "s.pingpong.state().welcome.running && s.pingpong.state().tape === 'right'")
+    until(page, "s.pingpong.state().welcome.running && s.pingpong.state().tape === 'centre'")
     call(page, "s.pingpong.finish('player'); s.pingpong.close()")
     until(page, at("demo-w1"))
     call(page, f"s.teleportTo({ANNEX_WALL[0]}, {ANNEX_WALL[1]})")
     page.locator(".hud-prompt", has_text="start Demo Day").wait_for(timeout=STEP_MS)
     e_starts_show(page)
-    page.locator('.stt-workshop[data-tape="right"]').wait_for(timeout=STEP_MS)
-    page.keyboard.press("Space")
-    page.locator(".stt-go:enabled").wait_for(timeout=STEP_MS)
-    page.keyboard.press("e")
+    until(page, "s.lockin.state().show?.step === 'result' || (s.lockin.show(0), false)")
+    call(page, "s.lockin.show(1)")
     until(page, at("bbq-friday") + " && s.lockin.state().shows === 1")
-    return "escape room exit, right tape, one match, one show, barbecue"
+    return "Sandwich brewed, one match, one coffee show, barbecue"
 
 
 def e_starts_show(page: Page) -> str:
     """E at the annex wall starts the show on a fresh lock-in save."""
     page.keyboard.press("e")
-    page.locator('.stt-workshop[data-stage="show"]').wait_for(timeout=STEP_MS)
-    return "Steal the Table runs"
+    until(page, "s.lockin.state().mode === 'show'")
+    return "Proof of Coffee runs"
 
 
 def friday_prompt(page: Page) -> str:
@@ -836,7 +829,7 @@ EXTRA: dict[str, tuple[tuple[str, str, str | None, Callable[[Page], str]], ...]]
     "lock-in": (
         ("?flags= set at boot", "P1", None, flags_set),
         ("item lines: coffee fetched, stand-ins", "P5", "friday", lockin_lines),
-        ("workshop through barbecue with E", "P5", "friday", table_workshop),
+        ("coffee through barbecue with E", "P5", "friday", coffee_to_grill),
     ),
     "demo-w1": (("E at the wall starts the show", "P5", "friday", e_starts_show),),
     "bedside-notes": (

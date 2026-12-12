@@ -4,6 +4,7 @@
  * screen. Every word comes from script/lines.ts.
  */
 import './overlay.css';
+import { drawSovengLogo } from '../../world/soveng-logo';
 import { useStartGateArt } from './gate-art';
 import { lineText } from '../script/text';
 import type { Subtitle } from './timeline';
@@ -136,7 +137,14 @@ export function createOverlay(container: HTMLElement, handlers: OverlayHandlers)
   skip.addEventListener('click', () => handlers.onSkip());
 
   const gate = element('div', 'cin-gate', root);
-  element('div', 'cin-gate-title', gate, lineText('ui.gate.title'));
+  const mark = element('canvas', 'cin-gate-logo', gate);
+  mark.width = mark.height = 384;
+  const ink = mark.getContext('2d');
+  if (ink) drawSovengLogo(ink, 192, 192, 376, '#f6f5ed');
+  const title = element('div', 'cin-gate-title', gate);
+  title.setAttribute('aria-label', 'SECsim Alumni Beta');
+  title.append(lineText('ui.gate.title') + ' ');
+  element('span', 'cin-gate-edition', title, 'Alumni Beta');
   element('div', 'cin-gate-press', gate, lineText('ui.gate.press'));
   gate.addEventListener('pointerdown', () => handlers.onGate());
   void useStartGateArt(gate);

@@ -42,7 +42,7 @@ export const objectives: readonly ObjectiveDef[] = [
   },
   sleepStep('sleep-tue', 'tuesday', '19:30', 'notices-0600', {
     by: 'BRAINORB',
-    line: 'Bed is behind the door. E at the door. Six comes early.',
+    line: 'E at the door. Come see what the whisk is wearing. Six comes early.',
   }),
   {
     // A forged notice's seal checked in the dawn courtyard ends it, once the player is back out.
@@ -81,7 +81,7 @@ export const objectives: readonly ObjectiveDef[] = [
   },
   sleepStep('sleep-wed', 'wednesday', '19:30', 'bank-ticket', {
     by: 'BRAINORB',
-    line: 'Bed is behind the door. E at the door. The bank opens at half eight.',
+    line: 'E at the door. One quick poncha. The bank opens at half eight.',
   }),
   {
     // The FIAT LUX room ends it (week1/heist/bank.ts): the ticket in hand, back on the street,
@@ -104,7 +104,7 @@ export const objectives: readonly ObjectiveDef[] = [
   },
   sleepStep('sleep-thu', 'thursday', '19:30', 'lock-in', {
     by: 'BRAINORB',
-    line: 'Bed is behind the door. E at the door. Demo Day tomorrow.',
+    line: 'E at the door. We saved you a glass. Demo Day tomorrow.',
   }),
 ];
 
@@ -116,7 +116,7 @@ export const beats: readonly BeatDef[] = [
       {
         atS: 0.3,
         speaker: 'YOU',
-        text: 'Two cups. Two clocks. Even a sardine tin disagrees with my phone.',
+        text: 'That tin’s 21 seconds slow. Same as the bakery. They’ve never met.',
       },
       { atS: 5.4, action: 'day-cut' },
     ],
@@ -137,9 +137,10 @@ export const beats: readonly BeatDef[] = [
         atS: 4.7,
         exchange: {
           speaker: 'LGTM',
+          evidence: 'cat',
           text: 'I had the notice independently reviewed.',
           replies: [
-            { label: 'By whom?', speaker: 'LGTM', text: 'Me. In a private tab.' },
+            { label: 'By whom?', speaker: 'LGTM', text: 'Me. In a private tab. The cat abstained.' },
             {
               label: 'Can a signed receipt be wrong?',
               speaker: 'LGTM',
@@ -155,7 +156,7 @@ export const beats: readonly BeatDef[] = [
     id: 'crate',
     endS: 4.4,
     steps: [
-      { atS: 0.3, speaker: 'SHADRACH', text: 'One island. Twelve adapters. Still no USB-C.' },
+      { atS: 0.3, speaker: 'SHADRACH', text: 'Remember seat 4B? Always keep a spare copy.' },
       { atS: 4.2, action: 'day-cut' },
     ],
   },
@@ -167,7 +168,7 @@ export const beats: readonly BeatDef[] = [
       {
         atS: 0.3,
         speaker: '',
-        text: `Ticket ${BANK.number}. The bank stamped the slip. Who set my clock?`,
+        text: `Ticket ${BANK.number}. The till stamped the order. My phone called time.`,
       },
       { atS: 5.4, action: 'day-cut' },
     ],

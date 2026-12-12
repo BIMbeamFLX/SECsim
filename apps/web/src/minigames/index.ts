@@ -38,7 +38,6 @@ export interface MinigamesOptions {
   container: HTMLElement;
   /** Pose of the table tennis table, or null while the props layer has none. */
   tablePose(): TablePose | null;
-  tape?(): TapeSlot | undefined;
   /** Give a collectible; true if it is new. */
   award(id: string): boolean;
   /** Called when a match ends; won is true for a player win. */
@@ -281,7 +280,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     const pending = options.welcome?.() === true;
     v.setWelcome(false);
     match = createMatch({
-      tape: options.tape?.(),
+      tape: pending ? WELCOME.tape : undefined,
       difficulty: pending ? 'chill' : saved.difficulty,
       pointsToWin: pending ? WELCOME.pointsToWin : undefined,
       seed: 'pingpong:preview',
@@ -301,7 +300,6 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     matches += 1;
     welcoming = null;
     match = createMatch({
-      tape: options.tape?.(),
       difficulty,
       seed: `pingpong:${matches}`,
       firstServer: matches % 2 === 1 ? 'player' : 'pablo',
@@ -321,7 +319,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     const plan = welcomePlan(welcomeLosses);
     welcoming = plan;
     match = createMatch({
-      tape: options.tape?.(),
+      tape: WELCOME.tape,
       difficulty: 'chill',
       profile: plan.profile,
       pointsToWin: plan.pointsToWin,
@@ -416,6 +414,8 @@ export function createMinigames(options: MinigamesOptions): Minigames {
         sfx.play('paddle', 0.9 + event.speedMps / 30);
       } else if (event.type === 'bounce') {
         sfx.play('table');
+      } else if (event.type === 'tape') {
+        sfx.play('tape');
       } else if (event.type === 'point') {
         sfx.play(event.winner === 'player' ? 'point' : 'lost');
         rally = event.rally;
@@ -451,6 +451,7 @@ export function createMinigames(options: MinigamesOptions): Minigames {
       score: `${score.player} : ${score.pablo}`,
       longestRally,
       reward: fresh ? 'Meshtastic radio' : null,
+      consoleSync: won && plan ? WELCOME.consoleSync : null,
       note: plan ? welcomeNote(won, plan, welcomeLosses) : undefined,
     });
   }

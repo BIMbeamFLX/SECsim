@@ -18,10 +18,9 @@ brand font is named.
 
 When the files are added (INTRO.md section 6.5):
 
-0. **The subset must keep Latin-1.** Several names in the game carry diacritics — the Momo quote
-   in `src/cinematic/script/quotes.ts` has "genügt" — so a plain ASCII "Latin" subset would drop
-   `ü`, `ö`, `ä` and `ß` and render them as blanks. Keep at least U+00C0–U+00FF. Verify by loading
-   the woff2 and checking that `ü` has a nonzero glyph, not by trusting the subsetter's label.
+0. **Keep Latin-1 in the subset.** Names such as Zé, Fátima and Câmara de Lobos need
+   accented letters. Include at least U+00C0–U+00FF. Load the WOFF2 and verify that
+   `é`, `á` and `â` each have a nonzero glyph.
 1. Convert each `.ttf` to a Latin-subset `woff2` (about 150 KB together, assumption) and put them
    here as `bangers.woff2`, `comic-neue-400.woff2`, `comic-neue-700.woff2`,
    `special-elite.woff2`, `patrick-hand.woff2`.

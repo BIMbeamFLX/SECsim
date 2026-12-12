@@ -17,12 +17,12 @@ export const COURTYARD_GRILL = { x: 153.1, z: 728.6 } as const;
 
 export const objectives: readonly ObjectiveDef[] = [
   {
-    // Ends when the table is ready or the optional coffee room is solved.
+    // The first brew earns the node and opens the courtyard match.
     id: 'lock-in',
     verb: 'lockIn',
     // The quest's title: the logbook then says where and which key instead.
-    text: 'Steal the Table',
-    label: 'Workshop',
+    text: 'Proof of Coffee',
+    label: 'Annex',
     target: { kind: 'point', x: ANNEX_WALL.x, z: ANNEX_WALL.z },
     next: 'play-match',
     ringM: 2,
@@ -33,7 +33,7 @@ export const objectives: readonly ObjectiveDef[] = [
     resumeAtDoor: true,
     help: {
       by: 'LGTM',
-      line: 'E at the annex wall. Stick some tape on the table and serve once. I call that QA.',
+      line: 'E at the annex wall. Three lamps, one coffee.',
     },
   },
   {
@@ -140,85 +140,83 @@ export const objectives: readonly ObjectiveDef[] = [
 export const beats: readonly BeatDef[] = [
   {
     id: 'won',
-    endS: 14.5,
+    endS: 5.4,
     steps: [
-      { atS: 0, speaker: 'LGTM', text: 'Saved your first napp.' },
-      { atS: 2.9, look: 'sandwich', speaker: 'SANDWICH', text: 'napplet*' },
-      { atS: 4.7, speaker: 'YOU', text: 'What did you call them originally?' },
-      { atS: 7.3, speaker: 'SANDWICH', text: 'napps' },
+      { atS: 0, look: 'pablo' },
       {
-        atS: 9.2,
-        look: 'pablo',
+        atS: 0.2,
         speaker: 'PABLO',
         text: 'The stage is in the annex. E at the wall. Show what you built.',
       },
-      { atS: 14.4, look: 'free' },
+      { atS: 5.3, look: 'free' },
     ],
   },
   {
     id: 'friday-bbq',
-    endS: 13.8,
+    endS: 10,
+    chipHoldS: 9.9,
     steps: [
-      // Zé's words and the free skewer are PROPOSALs (barbecue.data.ts; spec, Open for Felix 7).
+      { atS: 0, look: 'pablo' },
       {
-        atS: 0.3,
-        look: 'ze',
-        speaker: 'ZÉ',
-        text: 'Demo Day rule. The first skewer is free. The poncha is not.',
+        atS: 0.1,
+        speaker: 'PABLO',
+        // needs Pablo's release
+        text: 'My console says six thirty. Your phone owes me 21 seconds.',
       },
-      { atS: 5, look: 'pablo' },
-      { atS: 5, speaker: 'PABLO', text: 'Week one shipped. Nobody lost a key. LGTM lost three.' },
       {
-        atS: 9.2,
+        atS: 4.1,
         look: 'ze',
         exchange: {
           speaker: 'SCARF · INCOMING CALL',
-          text: 'TAP TAP. The bank booked a quick sync over our coffee. Are you there?',
+          evidence: 'mugs',
+          text: 'TAP TAP. The bank booked a quick sync over our coffee.',
           recall: {
             flag: 'coffee-invite-bot',
-            text: 'TAP TAP. Your clanker invited the entire office. The boss brought a mug.',
+            text: 'TAP TAP. LGTM invited the entire office. Even the printer.',
           },
           replies: [
             {
-              label: 'Tap your cup once.',
-              speaker: 'SCARF',
-              text: 'There you are. I tapped at half past. How can I be late again?',
+              label: 'Tap back.',
+              speaker: 'YOU',
+              text: 'TAP. My phone’s in the coffee.',
             },
             {
-              label: 'Put the grill on speaker.',
+              label: 'Grill on speaker.',
               speaker: 'ZÉ',
-              text: 'Everyone on the call, you’re on mute. Good. Listen to that sizzle.',
+              text: 'SSSSSS. The boss is trying to mute a sausage.',
             },
           ],
         },
       },
       {
-        atS: 9.3,
+        atS: 4.2,
         exchange: {
-          speaker: 'LGTM · CLOCK CHECK',
+          // needs Pablo's release
+          speaker: 'PABLO’S HANDHELD · REPLAY',
           evidence: 'clocks',
-          text: 'One order. One bolo. I checked both. Which clock needs fixing?',
+          text: 'One order. One bolo. Sandwich has been guarding it in his sleep.',
           recall: {
             flag: 'bolo-retry',
-            text: 'Both vouchers cleared. Sandwich guarded your second bolo. Which clock is off?',
+            text: 'Both vouchers cleared. Sandwich has slept on my spare bolo since Monday.',
           },
           replies: [
             {
-              label: 'Roll my phone back 21 s.',
-              speaker: 'LGTM',
-              text: 'Airport Wi-Fi set it fast. Fixed. Scarf was on time. You owe a coffee.',
+              label: 'Open clock settings.',
+              speaker: 'CLOCK · AIRPORT_WELCOME_FREE_WIFI',
+              text: 'Airport Wi-Fi set my clock 21 seconds fast. Scarf was on time.',
             },
             {
               label: 'Bill the bank 21 s.',
-              speaker: 'LGTM',
-              text: 'Claim rejected. Airport Wi-Fi set your phone 21 s fast. I fixed it.',
+              speaker: 'CLOCK · AIRPORT_WELCOME_FREE_WIFI',
+              text: 'Claim denied. Last clock sync was Airport Wi-Fi. Your phone ran fast.',
             },
           ],
         },
       },
-      { atS: 9.4, speaker: 'YOU', text: 'Two cups. Ten minutes. This time we keep them.' },
-      { atS: 13.6, look: 'free' },
-      { atS: 13.7, action: 'friday-cut' },
+      { atS: 4.3, speaker: 'SCARF', text: 'Am I late?' },
+      { atS: 6.9, speaker: 'YOU', text: 'No. We’ve got ten minutes.' },
+      { atS: 9.8, look: 'free' },
+      { atS: 9.9, action: 'friday-cut' },
     ],
   },
   {

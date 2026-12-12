@@ -37,7 +37,7 @@ export const KEYS = {
 /** BitBlitBoi's card at the press: two words one letter apart, two prints. */
 export const PRESS_EXAMPLES = [
   { text: 'Hello', print: '0605' },
-  { text: 'Hallo', print: '3523' },
+  { text: 'Cello', print: '1500' },
 ] as const;
 
 /** The cohort's book; page n's text ends with the print of page n - 1 and a seal. */
@@ -166,7 +166,9 @@ export const T = {
     green: room("Your stamp. Your coins. The captain's order. Green."),
   },
   brainorbStamps: brainorb('Signed your slip for you. With my key. Faster. LGTM taught me.'),
-  brainorbTalk: brainorb('Twenty of us drink coffee here. Honest coins only. I am furious.'),
+  brainorbTalk: brainorb(
+    'My bots diagnosed each other with AI psychosis. I hired a third for a second opinion.',
+  ),
   recovery: [
     bank('Lost your key? Tell us your 24 words. We keep them safe.'),
     room('He pins them to the board. For safekeeping.'),
@@ -320,7 +322,7 @@ export const SHOW = {
   /** READY with the heist's crate adapters on the bench and the drawer still shut. */
   crate: franchovy('Adapter? From your crate. Wednesday-you hauled it for Friday-you. Noted.'),
   zoom: cohort('Can you zoom in?'),
-  timer: room("Timer's on. Six minutes. There is no pause button."),
+  timer: room("Six minutes. Five now. Great rehearsal. The timer worked then."),
   name: 'PROOF OF COFFEE',
   pitch: [
     {
@@ -408,7 +410,7 @@ export const SHOW = {
   thanks: cohort('Exactly.'),
   brewAsk: room('Row one holds out a cup.'),
   brew: [
-    room('PSSSHT. Coffee for row one.'),
+    room('The screen freezes. The payment clears. PSSSHT. Coffee for row one.'),
     bank('I pay with a coupon.'),
     room('Coupon refused. Not in the book.'),
   ],

@@ -30,7 +30,6 @@ import { createCollectibleShelf } from './collectibles/shelf';
 import { safeStorage } from './collectibles/store';
 import { CONFIG, type Quality } from './config';
 import { BENCH_SPOT, type BenchDebugApi, createBench } from './bench'; // bench hook
-import { tableSlot } from './table/model';
 import { createLockin, LOCKIN_PROMPT, type LockinDebugApi } from './lockin';
 import { availableEntrance, locateInteriorDoors, mountDoorPlaques } from './interiors/doors';
 import { createMesh, type MeshDebugApi } from './mesh'; // mesh hook
@@ -132,6 +131,8 @@ import { createVehicles, type ScooterDebugApi } from './vehicles';
 import { SCOOTER } from './vehicles/config';
 import { createWeek1, type Week1DebugApi } from './week1'; // calendar hook
 import { createW1Flags } from './week1/flags';
+import { createInbox } from './week1/inbox';
+import { installEvidenceArt } from './week1/evidenceArt';
 import { upgradeW1Save } from './week1/upgrade';
 import type { Layer, WorldContext } from './world/context';
 import { createFootprintIndex } from './world/footprints';
@@ -488,6 +489,8 @@ export async function createGame(
   upgradeW1Save(questStorage(), questStore);
   // calendar hook: what the player did on each day of week 1, for a later day to read.
   const w1Flags = createW1Flags(questStorage());
+  const inbox = createInbox(w1Flags, questStorage());
+  installEvidenceArt(hudContainer);
   // calendar hook: ?step=<id>. The log hears every main step before it, so the director resumes
   // there; if the resume lands earlier, the frame jumps there once the director has begun.
   let pendingStep = options.step && OBJECTIVES.some((def) => def.id === options.step)
@@ -612,6 +615,8 @@ export async function createGame(
   });
   const hud = createHud(hudContainer, hudData, `${options.appBaseUrl ?? assetBase}credits.json`, {
     missionProgress,
+    inbox,
+    messagesBlocked: () => !ready || story.scripted() || document.hidden,
     onOuting: cityVenues ? kind => {
       const p = OUTING_START[kind];
       if (vehicles.riding) vehicles.toggle();
@@ -876,7 +881,6 @@ export async function createGame(
   const minigames = createMinigames({
     muted: sessionMuted,
     container: hudContainer,
-    tape: () => tableSlot(w1Flags),
     tablePose: () => {
       const root = layerRoots.get('props')?.find((child) => child.userData.tableTennis);
       return asTablePose(root?.userData.tableTennis);
@@ -898,13 +902,8 @@ export async function createGame(
     // Pablo's farewell after Esc goes to the subtitles, the prompt line keeps the E hint.
     say: (speaker, text) => story.arrival.say(speaker, text),
   });
-  // The annex hosts the workshop and the optional coffee room.
+  // Brew in the annex, play Pablo in the courtyard, then show that same brew.
   const lockin = createLockin({
-    table: {
-      flags: w1Flags,
-      muted: () => sessionMuted || minigames.muted,
-      building: () => story.objective()?.id === 'lock-in',
-    },
     container: hudContainer,
     award: (id) => shelf.award(id),
     setTime: (hours) => game.setTime(hours),
@@ -1120,7 +1119,9 @@ export async function createGame(
   // flat hook: CATCH! at the door, the dinner table and the sleep card (src/flat).
   const flat = createFlat({
     dinnerPlaying: () => story.state().beat === 'dinner',
-    goToBed: () => { story.complete('sleep'); },
+    goToBed: step => { story.complete(step); },
+    cue: characterSounds.cue,
+    atBedDoor: () => story.usePrompt() !== null,
     container: hudContainer,
     door: story.door,
     objective: () => story.objective()?.id ?? null,
@@ -1197,7 +1198,9 @@ export async function createGame(
         if (entry) story.toast(entry.title, entry.note, 'newItem');
       },
       award: (id) => shelf.award(id),
-      enterInterior: (entrance) => hud.enterInterior(entrance),
+      enterInterior: (entrance) => entrance.ids.includes('friday-bedroom')
+        ? flat.beforeNotes(() => hud.enterInterior(entrance))
+        : hud.enterInterior(entrance),
       cargoAnchor: (x, z, maxM) => vehicles.cargoAnchor(x, z, maxM),
       flatDoor: () => {
         const door = story.door;
@@ -1244,6 +1247,7 @@ export async function createGame(
   // quest hook: during a beat the logbook shows the step that beat ends as done, as the chip.
   missionProgress.showLog(() => quests.shown());
   if (replaySession) story.onStart(replaySession.onStep);
+  const stopInbox = story.onStart(inbox.start);
   /** flow hook: progress made elsewhere (or before a reload) ends the matching quest step. */
   function syncStory(dt: number): void {
     storySyncS -= dt;
@@ -2170,6 +2174,7 @@ export async function createGame(
       input.dispose();
       arrival.dispose();
       navigation.dispose();
+      stopInbox();
       story.dispose();
       outings.finish();
       npcs.dispose();

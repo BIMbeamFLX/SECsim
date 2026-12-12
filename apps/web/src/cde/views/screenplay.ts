@@ -107,7 +107,6 @@ function scriptPane(scene: Scene, link: HTMLElement, writable: boolean): HTMLEle
 }
 
 const labels: Record<string, string> = {
-  'script:apps/web/src/table/workshop.data.ts': 'Steal the Table · workshop and demo',
   'script:apps/web/src/week1/heist/market-relay.data.ts': 'Market mesh · both deliveries',
   'obj:lock-in': 'Workshop · Proof of Coffee (optional)',
 };

@@ -1,4 +1,4 @@
-/** Authored room dressing from ARRIVAL-V3 and DREHBUCH-DETAIL. Coordinates are local metres. */
+/** Room dressing for the arrival and story scenes. Coordinates are local metres. */
 export type Prop =
   | 'dinner' | 'bed' | 'capsules' | 'notice' | 'guest' | 'reader' | 'pingpong'
   | 'bulb' | 'cards' | 'till' | 'pool' | 'phone' | 'ridge' | 'radio' | 'basket'

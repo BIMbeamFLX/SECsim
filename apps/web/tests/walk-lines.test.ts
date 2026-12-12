@@ -11,6 +11,7 @@ import {
   speakerName,
 } from '../src/walk/lines';
 import { RIDERS } from '../src/walk/riders';
+import { CUT_AT_M } from '../src/walk/route';
 import { createWalk, stepWalk } from '../src/walk/walk';
 import {
   BANTER_AT_M,
@@ -92,7 +93,7 @@ describe("the Walk's line queue", () => {
     const mps = RIDERS.maxSpeedMps - 2;
     const shownAt = new Map<string, number>();
     const dt = 1 / 30;
-    for (let alongM = 0; alongM < 981; alongM += mps * dt) {
+    for (let alongM = 0; alongM < CUT_AT_M; alongM += mps * dt) {
       queueLines(queue, stepWalk(walk, { alongM, offsetM: 0 }).lines);
       const line = nextLine(queue, dt, alongM);
       if (line) shownAt.set(line.text, alongM);
@@ -105,6 +106,14 @@ describe("the Walk's line queue", () => {
     for (const [i, atM] of BANTER_AT_M.entries()) {
       expect(shownAt.get(WALK_BANTER[i][0].text)).toBeGreaterThanOrEqual(atM - 1);
     }
+    // Even at speed the player hears the whole market clue before the tunnel cut.
+    const walks = WALK_BANTER[1][1].text;
+    const clue = WALK_BANTER[2][1].text;
+    expect(walks).toMatch(/compound walks/i);
+    expect(clue).toMatch(/sardine tin.*flowers/i);
+    const clueAtM = shownAt.get(clue) ?? Infinity;
+    expect(shownAt.get(walks)).toBeLessThan(clueAtM);
+    expect(clueAtM + lineSeconds(clue) * mps).toBeLessThan(CUT_AT_M);
   });
 
   it('drops what waits on clear, and names speakers as the beats do', () => {

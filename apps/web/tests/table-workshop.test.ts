@@ -4,8 +4,8 @@ import { createW1Flags } from '../src/week1/flags';
 import { endCardRows } from '../src/week1/friday/endcard';
 import { emptySave, parseLockinSave } from '../src/lockin';
 
-describe('Friday table handoff', () => {
-  it.each(SLOTS)('keeps the %s strip across reloads and the receipt until New Game', (slot) => {
+describe('Legacy table saves', () => {
+  it.each(SLOTS)('keeps a %s save without changing Friday’s coffee receipt', (slot) => {
     const data = new Map<string, string>();
     const storage = {
       getItem: (key: string) => data.get(key) ?? null,
@@ -18,7 +18,7 @@ describe('Friday table handoff', () => {
     const loaded = createW1Flags(storage);
     expect(loaded.list()).toEqual(['coffee-box', 'table-' + slot]);
     expect(tableSlot(loaded)).toBe(slot);
-    expect(endCardRows(null, loaded).at(-1)).toContain('Orange tape, ' + slot);
+    expect(endCardRows(null, loaded).at(-1)).toContain('Proof of Coffee');
     loaded.reset();
     expect(tableSlot(createW1Flags(storage))).toBeUndefined();
     expect(endCardRows(null, loaded).at(-1)).toContain('Proof of Coffee');

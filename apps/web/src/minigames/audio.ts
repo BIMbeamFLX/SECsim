@@ -5,7 +5,7 @@
 import { readStored, writeStored } from '../collectibles/store';
 
 /** Sounds the minigames play. */
-export type Sfx = 'paddle' | 'table' | 'point' | 'lost' | 'win' | 'lose' | 'click';
+export type Sfx = 'paddle' | 'table' | 'tape' | 'point' | 'lost' | 'win' | 'lose' | 'click';
 
 /** Sound effects with a mute switch. */
 export interface SfxPlayer {
@@ -48,12 +48,15 @@ export function createSfx(startMuted = readStored(SFX_MUTED_KEY) === '1'): SfxPl
   }
 
   /** Short sine with an exponential decay. */
-  function tone(ctx: AudioContext, freq: number, at: number, length: number, gain: number): void {
+  function tone(
+    ctx: AudioContext, freq: number, at: number, length: number, gain: number, endHz?: number,
+  ): void {
     if (!master) return;
     const osc = ctx.createOscillator();
     const env = ctx.createGain();
     osc.type = 'sine';
     osc.frequency.setValueAtTime(freq, at);
+    if (endHz) osc.frequency.exponentialRampToValueAtTime(endHz, at + length * 0.55);
     env.gain.setValueAtTime(gain, at);
     env.gain.exponentialRampToValueAtTime(0.0005, at + length);
     osc.connect(env).connect(master);
@@ -96,6 +99,10 @@ export function createSfx(startMuted = readStored(SFX_MUTED_KEY) === '1'): SfxPl
         case 'table':
           knock(ctx, 2600 * p, t, 0.6);
           tone(ctx, 980 * p, t, 0.04, 0.12);
+          break;
+        case 'tape':
+          // An elastic upward twang over the ordinary table tick.
+          tone(ctx, 235, t, 0.22, 0.3, 1175);
           break;
         case 'point':
           tone(ctx, 880, t, 0.18, 0.18);

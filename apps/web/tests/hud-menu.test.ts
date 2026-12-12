@@ -110,8 +110,12 @@ describe('debug readout', () => {
 describe('menu', () => {
   const closed: MenuState = { open: false, tab: 'controls' };
 
-  it('has Controls, Games, Settings and Credits', () => {
-    expect(MENU_TABS.map((tab) => tab.id)).toEqual(['map', 'missions', 'controls', 'games', 'settings', 'credits']);
+  it('keeps Map first with Messages beside it and Credits last', () => {
+    expect(MENU_TABS.map((tab) => tab.id)).toEqual([
+      'map', 'messages', 'missions', 'controls', 'games', 'settings', 'credits',
+    ]);
+    expect(MENU_TABS.find((tab) => tab.id === 'messages')?.label).toBe('Messages');
+    expect(isMenuTab('messages')).toBe(true);
     expect(isMenuTab('credits')).toBe(true);
     expect(isMenuTab('cheats')).toBe(false);
   });

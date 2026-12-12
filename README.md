@@ -1,52 +1,93 @@
 # SEC Simulator
 
-**Your bank just took 21 seconds of your life. You agreed by waiting.**
+**You saved ten minutes at work. The next meeting started ten minutes early.**
 
-An orange note lands on your desk. Across the Atlantic a scooter carries the same seal. In Funchal you have one week to make something worth taking home. A colleague opens your game at work, finds himself back at work and asks if he can just have the ping-pong table.
+SEC Simulator is a browser game set in Funchal, Madeira. Ride an orange scooter across town,
+move in with a group of programmers and try to keep one promise to an old colleague. On Friday,
+you and Scarf are going to have coffee for ten uninterrupted minutes.
 
-![An orange scooter on the Funchal waterfront](docs/img/readme/harbour.jpg)
+There’s a problem. The Time-Savings Bank has a photograph of your calendar, and every clock
+you check seems to be 21 seconds off.
 
-## Choose your route
+![An orange scooter on the waterfront beside Funchal harbour](docs/img/readme/harbour.jpg)
 
-| I want to… | Start here |
+## What’s included
+
+| If you have… | Start here |
 | --- | --- |
-| Play the private Week 1 build | [Controls and first steps](#play-week-1) |
-| Build a first change with my agent | [The contributor adventure](CONTRIBUTING.md) |
-| Follow the story | [Ten scenes from the bank to Demo Day](docs/W1-SCREENPLAY.md) · contains spoilers |
-| Write a character | [Dialogue and choices](docs/WRITING.md) |
-| See where a line plays or edit it | [Development editor](docs/CDE.md) |
-| Start the client or run tests | [Development](docs/DEVELOPMENT.md) |
-| Build a street or animate a character | [World and assets](docs/WORLD.md) |
-| Brief an agent | [Project rules](CLAUDE.md) |
+| A fresh checkout | [Run the small test world](#run-the-test-world). It includes sample terrain, roads and buildings for development. |
+| The approved island assets | [Run Funchal](#run-funchal) to play the story and check the full route. |
+| The private Windows playtest ZIP | [Play Week 1](#play-week-1). No source checkout is needed. |
+
+The full island data and licensed media are distributed separately. The Week 1 playtest
+remains private while clearance for the Sovereign Engineering name is pending.
+
+## Run the test world
+
+Use Node.js 24 with Corepack. Run these commands from the repository root.
+
+```sh
+corepack pnpm install --frozen-lockfile
+corepack pnpm --filter @secsim/web dev
+```
+
+Open the address Vite prints and append `?world=fixture&theme=local&intro=0`.
+The default is `http://localhost:5183/?world=fixture&theme=local&intro=0`.
+The query selects the bundled test world, uses local audio and skips the opening.
+You can check movement, the camera and the phone here. Week 1 locations need the full island.
+
+Run two quick tests in a second terminal.
+
+```sh
+corepack pnpm --filter @secsim/web exec vitest run tests/hud-menu.test.ts tests/ship-boarding.test.ts
+```
+
+See [Contributing](CONTRIBUTING.md) for the full checks, including the Python tools.
+
+## Run Funchal
+
+If you have the asset pack, place its contents under `apps/web/public/`. Check that
+`world/meta.json`, `world-airport/`, `assets/` and `models/` are present there.
+The pre-rendered opening and landing clips load from `films/` alongside the app.
+
+Use the same development command and open the printed address with `?theme=local&intro=1`.
+For a separate asset server or a terrain bake, see [the full island](docs/DEVELOPMENT.md#the-full-island).
+Generating terrain alone leaves out the separately licensed models, artwork and recordings.
 
 ## Play Week 1
 
-With the Windows playtest ZIP, extract the folder and open `Play-W1.cmd` with Node.js 24 installed. Keep the terminal open. The launcher prints the working address and tries another port if 5378 is busy. Use the same browser, host and port to resume a save. Press **Esc** to skip the intro.
+On Windows, extract the complete playtest ZIP, install Node.js 24 and run `Play-W1.cmd`.
+Keep its terminal open and use the address it prints. The launcher tries another port if
+5378 is busy. To resume a save, use the same browser profile, host and port.
 
-| Control | What it does |
+During the opening, **N** advances a chapter and **Esc** skips to the ride. In town, follow
+the current goal. The wallet and payments are simulated.
+
+| Control | In town |
 | --- | --- |
-| W A S D or arrows | Walk or ride. Hold Shift to sprint on foot. |
-| Drag and scroll | Turn and zoom the camera. |
-| E | Interact at a prompt, board a vehicle or advance a line. |
-| T | Talk to the nearest character. |
-| 1 / 2 | Pick a reply. The clock waits while you decide. |
-| Esc / M | Open the phone or map. |
+| **WASD** or **arrow keys** | Walk or ride. Hold **Shift** to sprint on foot. |
+| **Drag** and **scroll** | Turn and zoom the camera. |
+| **E** | Interact, get on or off a vehicle, or advance a line. |
+| **T** | Talk to a nearby character. |
+| **1** or **2** | Choose a reply. |
+| **Esc** / **M** | Open the phone / map. |
+| **J** or **Esc → Messages** | Read optional messages from Scarf and the flatmates. Replies stay in the game. |
 
-![The crew welcoming a new flatmate](docs/img/readme/housewarming.jpg)
+Go home each evening. Your flatmates have made another adjustment to the poncha mixer.
+Press **E** to stir, then advance through the conversation. **Look around** lets you explore
+the flat. On Friday, join Sandwich for Proof of Coffee, win one table tennis match against
+Pablo and take the stage. After the barbecue, head home for two bedside notes and the
+Week 1 receipt. The beta ends there.
 
-## Build your own
+![A cutaway view of the shared flat in Funchal’s Old Town](docs/img/readme/housewarming.jpg)
 
-A fresh checkout includes a small test world. Start with Node.js 24, Corepack, Python 3.12 and uv.
+## Explore the project
 
-```sh
-uv sync --frozen
-corepack pnpm install --frozen-lockfile
-corepack pnpm dev
-```
-
-Open the [test world](http://127.0.0.1:5183/?world=fixture&theme=local&intro=0) on the port Vite prints. The [full island](docs/DEVELOPMENT.md#the-full-island) also needs separately prepared world data and licensed assets.
-
-![The portable table with its strip of tape](docs/img/readme/steal-the-table.jpg)
+- [Contributing](CONTRIBUTING.md) covers setup, testing and pull requests.
+- [Development](docs/DEVELOPMENT.md) explains the client, terrain tools and route checks.
+- [World and assets](docs/WORLD.md) covers scenery, character models and media credits.
+- [The Week 1 screenplay](docs/W1-SCREENPLAY.md) contains puzzle answers and ending spoilers.
+- [Writing](docs/WRITING.md) and [the story editor](docs/CDE.md) cover dialogue and scene revisions.
 
 ## Credits
 
@@ -60,4 +101,4 @@ Open the [test world](http://127.0.0.1:5183/?world=fixture&theme=local&intro=0) 
 - **Music** by Zazawowow, including [WEBFIVEFOURTHREETWOONE](https://wavlake.com/track/3504d80b-b4bf-4196-923b-7ed8b60caec9),
   used with the artist's permission. The recordings require separate permission for reuse.
 - **Cast** includes the opt-in Street of SEC roster, 600.wtf avatars and fictional characters.
-  Use of the Sovereign Engineering name is still being cleared. The playtest stays private.
+  Participation is limited to each person’s approved role.

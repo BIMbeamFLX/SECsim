@@ -13,6 +13,42 @@
 .interior-encounter article button:first-of-type { display: block; }
 .interior-encounter [data-seal="valid"] { border-color: #ff9926; }
 .interior-encounter p:empty { display: none; }
+/* FIAT LUX. The label and handle move with the drawer front. */
+.bank-drawers {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px 3px;
+  max-width: 24rem; margin: .45rem auto; padding: 6px 6px 10px;
+  background: #1a2324; border: 2px solid #708481; border-radius: 4px;
+}
+.bank-drawers button {
+  position: relative; min-width: 0; min-height: 44px; margin: 0; padding: 4px 0;
+  border: 1px solid #91a7a2; border-radius: 2px; cursor: pointer;
+  background: linear-gradient(#708782, #415652); box-shadow: inset 0 -2px #263635;
+}
+.bank-drawers span {
+  display: block; width: fit-content; padding: 0 .38em; margin: auto; border: 2px inset #81908a;
+  background: #fff1cd; color: #261e17; font: bold 14px/1.05 ui-monospace, monospace;
+}
+.bank-drawers button::after {
+  content: ''; display: block; width: 52%; max-width: 2rem; height: 5px; margin: 4px auto 0;
+  background: linear-gradient(#f1ebd8, #768585); border-radius: 3px; box-shadow: 0 3px #182422;
+}
+.bank-drawers button:enabled:hover { filter: brightness(1.2); }
+.bank-drawers button:focus-visible { outline: 2px solid #ffb33c; outline-offset: 1px; }
+.bank-drawers button:disabled { cursor: default; }
+.bank-drawers [data-open] {
+  transform: translateY(4px); box-shadow: 0 -4px #111818, 0 3px 5px #0009;
+}
+.bank-drawers [data-open="empty"] span { background: #afbbb5; }
+.bank-drawers [data-open="slip"] { background: #ad6122; border-color: #ffb33c; }
+.bank-drawers + p { margin: .4rem 0; }
+.bank-slip {
+  padding: .4rem .6rem; background: #fff1cd; color: #332819;
+  font: bold .9rem/1.35 ui-monospace, monospace; border-block: 1px dashed #80644b;
+}
+.bank-slip + small { display: block; color: #b6e2da; }
+@media (prefers-reduced-motion: no-preference) {
+  .bank-drawers button { transition: transform .14s ease-out, box-shadow .14s ease-out; }
+}
 /* Painted papers of the week 1 rooms (papers.ts): words on the picture, buttons below it. */
 .interior-encounter article.is-painted { border-inline-start-color: transparent; }
 .interior-paper {

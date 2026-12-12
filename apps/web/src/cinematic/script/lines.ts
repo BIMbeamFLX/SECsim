@@ -413,29 +413,25 @@ export const LINES = [
     note: 's11 Annoyingly nice: text on a prop, read at a glance. Twelve joke words: visibly not '
           + 'a seed.' },
 
-  // s11b · gm
-  { key: 'cabin.s11b.gm', type: 'balloon', speaker: 'NEIGHBOUR',
-    text: 'gm!',
+  // s11b · Two copies of the same zine in seats 4A and 4B.
+  { key: 'cabin.s11b.gm', type: 'balloon', speaker: 'SHADRACH',
+    text: 'gm! I’m Shadrach.',
+    note: 's11b: a stranger in 4B introduces himself.' },
+  { key: 'cabin.s11b.think', type: 'balloon', speaker: 'PLAYER', mode: 'with-previous',
+    text: 'Same zine?',
+    note: 's11b: the player recognises the cover.' },
+  { key: 'cabin.s11b.state', type: 'balloon', speaker: 'SHADRACH',
+    text: 'I keep a spare copy.',
+    note: 's11b: on Wednesday he also has a copy of the shipping notice.' },
+  { key: 'cabin.s11b.metoo', type: 'balloon', speaker: 'SHADRACH',
+    text: 'Same seal on my copy.',
     note: 's11b gm: speech balloon.' },
-  { key: 'cabin.s11b.think', type: 'thought', speaker: 'PLAYER', mode: 'with-previous',
-    text: "It's 4 pm.",
-    note: 's11b gm: thought balloon.' },
-  { key: 'cabin.s11b.state', type: 'balloon', speaker: 'NEIGHBOUR',
-    text: 'gm is a state of mind.',
-    note: 's11b gm: speech balloon.' },
-  { key: 'cabin.s11b.metoo', type: 'balloon', speaker: 'NEIGHBOUR',
-    text: 'Unknown npub? Me too.',
-    note: 's11b gm: speech balloon.' },
-  { key: 'cabin.s11b.shirt', type: 'sign', speaker: null, mode: 'glance',
-    text: 'This T-shirt is export-restricted',
-    note: 's11b gm: text on a prop, read at a glance. Nod to the 1990s export fights over '
-          + 'encryption, without naming them; side gag.' },
 
   // s11c · Permission
   { key: 'cabin.s11c.delay', type: 'pa', speaker: 'PILOT',
     text: "Small delay. We're waiting for permission to leave.",
     note: 's11c Permission: announcement balloon, jagged, tail to the speaker grille.' },
-  { key: 'cabin.s11c.story', type: 'balloon', speaker: 'NEIGHBOUR',
+  { key: 'cabin.s11c.story', type: 'balloon', speaker: 'SHADRACH',
     text: 'Permission? Ha. Story time.',
     note: 's11c Permission: speech balloon.' },
 
@@ -532,30 +528,25 @@ export const LINES = [
   { key: 'sky.s12.permission', type: 'pa', speaker: 'PILOT',
     text: 'Good news: we have permission.',
     note: 's12 Above the grey: announcement balloon, jagged, tail to the speaker grille.' },
-  { key: 'sky.s12.cute', type: 'balloon', speaker: 'NEIGHBOUR',
+  { key: 'sky.s12.cute', type: 'balloon', speaker: 'SHADRACH',
     text: 'Cute.',
     note: 's12 Above the grey: speech balloon.' },
 
-  // s13 · Thinner slices
-  { key: 'cabin.s13.tin', type: 'sign', speaker: null, mode: 'glance',
-    text: '21,000,000 · EVER',
-    note: 's13 Thinner slices: text on a prop, read at a glance.' },
-  { key: 'cabin.s13.pizza', type: 'balloon', speaker: 'NEIGHBOUR',
-    text: 'Printing money bakes no pizza. It just cuts your slice thinner.',
-    note: 's13 Thinner slices: speech balloon.' },
+  // s13 · The long cut returns to the zine before the seal lesson.
+  { key: 'cabin.s13.guide', type: 'balloon', speaker: 'SHADRACH',
+    text: 'You can copy every page of my guide.',
+    note: 's13: the zine travels freely.' },
   { key: 'cabin.s13.ask', type: 'balloon', speaker: 'PLAYER',
-    text: 'And Bitcoin?',
-    note: 's13 Thinner slices: speech balloon.' },
-  { key: 'cabin.s13.fixed', type: 'balloon', speaker: 'NEIGHBOUR',
-    text: 'Twenty-one million. Ever. The tin says so.',
-    note: "s13 Thinner slices: speech balloon. Writer's note: the cap is a rule every node "
-          + 'checks; the supply ends just below 21 million.' },
+    text: 'Even your seal?',
+    note: 's13: a question about the mark on the cover.' },
+  { key: 'cabin.s13.print', type: 'balloon', speaker: 'SHADRACH',
+    text: 'The print, sure. The stone stays with me.',
+    note: 's13: this distinction matters again on Wednesday.' },
 
   // s14a · Roll your own
-  { key: 'cabin.s14a.roll', type: 'balloon', speaker: 'NEIGHBOUR',
-    text: 'Not your keys, not your cookies. Roll your own.',
-    note: "s14a Roll your own: speech balloon. The only form of the 'not your keys' motto in the "
-          + 'intro (biscuit variant).' },
+  { key: 'cabin.s14a.roll', type: 'balloon', speaker: 'SHADRACH',
+    text: 'Your turn. Roll the die.',
+    note: 's14a: Shadrach gives the player the die.' },
   { key: 'cabin.s14a.stone', type: 'label', speaker: null,
     text: 'STONE: keep it. Never lend it.',
     note: "s14a Roll your own: handwritten label with a pointer line to the seal stone (Felix, "
@@ -628,7 +619,7 @@ export const LINES = [
   { key: 'mg4.result.cap', type: 'caption', speaker: null,
     text: 'Refused once. Faked once. Delivered anyway.',
     note: 'mg4r SEAL! (result): narrator box.' },
-  { key: 'mg4.result.say', type: 'balloon', speaker: 'NEIGHBOUR',
+  { key: 'mg4.result.say', type: 'balloon', speaker: 'SHADRACH',
     text: 'Seal held. The faker sulks.',
     note: "mg4r SEAL! (result): speech balloon. 'Same kind of key', never 'the same key' (key "
           + 'reuse would be an anti-pattern).' },
@@ -655,10 +646,10 @@ export const LINES = [
   { key: 'sky.s15.ask', type: 'balloon', speaker: 'PASSENGER',
     text: 'Is that a pirate ship?',
     note: 's15 A pirate ship?: speech balloon.' },
-  { key: 'sky.s15.normal', type: 'balloon', speaker: 'NEIGHBOUR',
+  { key: 'sky.s15.normal', type: 'balloon', speaker: 'SHADRACH',
     text: "It's Madeira. Probably normal.",
     note: 's15 A pirate ship?: speech balloon.' },
-  { key: 'sky.s15.ours', type: 'whisper', speaker: 'NEIGHBOUR',
+  { key: 'sky.s15.ours', type: 'whisper', speaker: 'SHADRACH',
     text: 'Ours.',
     note: 's15 A pirate ship?: whisper balloon, small and dashed.' },
 
@@ -690,7 +681,7 @@ export const LINES = [
     text: 'Do we clap?',
     note: 's19 The clap: speech balloon. Today the neighbour asks; the newcomer asking fits '
           + 'better (question 6).' },
-  { key: 'cabin.s19.sats', type: 'balloon', speaker: 'NEIGHBOUR',
+  { key: 'cabin.s19.sats', type: 'balloon', speaker: 'SHADRACH',
     text: 'Can I clap in sats?',
     note: 's19 The clap: speech balloon. From GAME-DESIGN.md §3.' },
   { key: 'cabin.s19.pilot', type: 'pa', speaker: 'PILOT',
@@ -698,13 +689,13 @@ export const LINES = [
     note: 's19 The clap: announcement balloon, jagged, tail to the speaker grille.' },
 
   // s19b · See you on deck
-  { key: 'cabin.s19b.agents', type: 'balloon', speaker: 'NEIGHBOUR',
+  { key: 'cabin.s19b.agents', type: 'balloon', speaker: 'SHADRACH',
     text: 'My AI agents saved me six hours.',
     note: 's19b See you on deck: speech balloon.' },
   { key: 'cabin.s19b.where', type: 'balloon', speaker: 'PLAYER',
     text: 'Where did they go?',
     note: 's19b See you on deck: speech balloon.' },
-  { key: 'cabin.s19b.deck', type: 'balloon', speaker: 'NEIGHBOUR',
+  { key: 'cabin.s19b.deck', type: 'balloon', speaker: 'SHADRACH',
     text: 'Six new meetings. See you on deck.',
     note: 's19b See you on deck: speech balloon.' },
   { key: 'cabin.s19b.think', type: 'thought', speaker: 'PLAYER', mode: 'with-previous',
@@ -925,7 +916,7 @@ export const LINES = [
 
   // ===== Overlay: start screen, buttons, holds ================================================
   { key: 'ui.gate.title', type: 'ui', speaker: null, mode: 'glance',
-    text: 'SEC SIMULATOR',
+    text: 'SECsim',
     note: 'Start screen title; the key press here unlocks the sound.' },
   { key: 'ui.gate.press', type: 'ui', speaker: null, mode: 'glance',
     text: 'Press any key to start',

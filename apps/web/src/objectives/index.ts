@@ -278,10 +278,10 @@ export function createStory(options: StoryOptions): Story {
     },
     ui: {
       ...view,
-      ask(by, text, replies, evidence) {
+      ask(by, text, replies, evidence, recalled) {
         options.onLine?.(by);
         options.npcs.gesture?.(by);
-        view.ask?.(by, text, replies, evidence);
+        view.ask?.(by, text, replies, evidence, recalled);
       },
       say(by, text, seconds) {
         options.onLine?.(by);

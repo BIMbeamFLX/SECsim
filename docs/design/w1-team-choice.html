@@ -52,9 +52,9 @@
   }
   function press() {
     show(wed, 'The spare test slip', 'Pablo steadies the press. The first slip is labelled. Stamp the spare and check what one changed letter does.',
-      'Hello   0605\nHallo   ____', [
-        ['Copy 0605 from the first slip', retry('The press stamps 3523. Hold the two slips together. The second letter changed.')],
-        ['Run “Hallo” through the press', () => ready('BitBlitBoi', 'Hello   0605\nHallo   3523', pressThursday)]
+      'Hello   0605\nCello   ____', [
+        ['Copy 0605 from the first slip', retry('The press stamps 1500. Hold the two slips together. The first letter changed.')],
+        ['Run “Cello” through the press', () => ready('BitBlitBoi', 'Hello   0605\nCello   1500', pressThursday)]
       ]);
   }
   function archive() {

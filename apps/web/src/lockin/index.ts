@@ -1,11 +1,6 @@
-/**
- * Friday at the annex. Steal the Table and the optional Proof of Coffee room share the same
- * reward, courtyard match and show counter. A brewed save still opens its coffee show.
- */
+/** Friday at the annex. The brew earns the node and sends you to the courtyard match. */
 import { readStored, writeStored } from '../collectibles/store';
-import { keepTable, TABLE_PROMPT, tableSlot } from '../table/model';
-import { mountWorkshop } from '../table/workshop';
-import type { W1Flags } from '../week1/flags';
+import { type Shot, takeover } from './sandwich';
 import { workshopPartner } from '../missions/bayOutings';
 import { COWORK } from '../world/layers/landmarks/sites';
 import {
@@ -46,8 +41,8 @@ import { type ConfirmModel, createLockinView, type LockinView, PANELS, type Pane
 /** Storage key of the lock-in. */
 export const LOCKIN_KEY = 'secsim.lockin.v1';
 /** Prompt at the annex wall. */
-export const LOCKIN_PROMPT = 'E · Lock-in: your demo';
-/** Collectible for either prototype. */
+export const LOCKIN_PROMPT = 'E · Proof of Coffee';
+/** Collectible for brewing. */
 export const LOCKIN_REWARD = 'bitcoin-node';
 /** Friday's show starts at this hour; the BBQ after it. */
 export const SHOW_HOURS = 14;
@@ -189,8 +184,6 @@ export interface LockinOptions {
    * The debug open() ignores it.
    */
   allowed?(): boolean;
-  /** Omitted for hosts running only the original room. */
-  table?: { flags: W1Flags; muted(): boolean; building(): boolean };
   /**
    * What the week 1 heist brought (spec 3.2, from the W1 flags): the market coffee in the cargo
    * box or by the nephew, the crate's adapters, ticket 9999. The first open says one line per
@@ -215,7 +208,7 @@ export interface LockinOptions {
 /** Snapshot for the debug API. */
 export interface LockinDebugState {
   open: boolean;
-  mode: 'closed' | 'title' | 'room' | 'show' | 'table';
+  mode: 'closed' | 'title' | 'room' | 'show';
   wall: Wall;
   room: RoomState;
   active: Puzzle | 'brew' | 'done';
@@ -314,7 +307,9 @@ export function createLockin(options: LockinOptions): Lockin {
   let log = [...save.log];
   let mode: LockinDebugState['mode'] = 'closed';
   let view: LockinView | null = null;
-  let unmountTable: (() => void) | undefined;
+  let shots: Shot[] | null = null;
+  let guestS = 0;
+  let manual = false;
   let wall: Wall = 'north';
   let selected: ItemId | null = null;
   let panel: PanelId | null = null;
@@ -399,6 +394,8 @@ export function createLockin(options: LockinOptions): Lockin {
       selected,
       panel,
       confirm: confirm?.model ?? null,
+      shot: shots?.[0],
+      arriving: guestS > 0 && shots === null,
       lines: visibleLines(),
       pinned: pinned(),
       toast,
@@ -445,6 +442,7 @@ export function createLockin(options: LockinOptions): Lockin {
     // Any progress the rules can read restarts the three quiet minutes before Shadrach's toast.
     if (lit(room) !== lit(before) || stateKey(room) !== stateKey(before)) calmS = 0;
     if (!before.brewed && room.brewed) {
+      guestS = 0;
       options.award(LOCKIN_REWARD);
       if (options.matchDue?.()) options.setTime(13);
       panel = null;
@@ -545,6 +543,20 @@ export function createLockin(options: LockinOptions): Lockin {
       else if (code === 'KeyE' || code === 'Enter') choose(result ? 1 : 0);
       return;
     }
+    if (code === 'KeyS' && (guestS > 0 || shots)) {
+      selfPlay();
+      return;
+    }
+    if (shots) {
+      if (code === 'Escape') close();
+      else if (code === 'Space') fastForward();
+      return;
+    }
+    if (confirm?.kind === 'friday' && (code === 'KeyE' || code === 'Enter')) {
+      const focused = (document.activeElement as HTMLElement | null)?.dataset?.confirm;
+      onConfirm(focused === '1' ? 1 : 0);
+      return;
+    }
     if (code === 'KeyA' || code === 'ArrowLeft') turn(-1);
     else if (code === 'KeyD' || code === 'ArrowRight') turn(1);
     else if (code === 'Escape') back();
@@ -597,11 +609,7 @@ export function createLockin(options: LockinOptions): Lockin {
     if (confirm) confirm = null;
     else if (panel) panel = null;
     else if (selected) selected = null;
-    else if (mode === 'room' && options.table?.building() && !room.brewed) {
-      close();
-      openAnnex();
-      return;
-    } else {
+    else {
       close();
       return;
     }
@@ -662,41 +670,36 @@ export function createLockin(options: LockinOptions): Lockin {
     dirty = true;
   }
 
-  function openAnnex(): void {
-    const table = options.table;
-    if (!table || room.brewed) {
-      open();
+  function selfPlay(): void {
+    manual = true;
+    guestS = 0;
+    shots = null;
+    dirty = true;
+  }
+
+  function nextShot(): void {
+    if (shots) shots.shift();
+    else {
+      panel = null;
+      selected = null;
+      reveal = false;
+      shots = takeover(room);
+    }
+    const shot = shots[0];
+    if (!shot) {
+      shots = null;
+      guestS = 0;
       return;
     }
-    if (document.pointerLockElement) document.exitPointerLock();
-    const build = table.building();
-    const live = options.demoDue?.() === true;
-    mode = 'table';
-    if (live) options.setTime(SHOW_HOURS);
-    unmountTable = mountWorkshop(options.container, {
-      stage: build ? 'build' : live ? 'show' : 'replay',
-      slot: tableSlot(table.flags) ?? 'left',
-      haul: options.heist?.(),
-      muted: table.muted(),
-      onClose: close,
-      onCoffee() {
-        close();
-        open(false);
-      },
-      onComplete(slot) {
-        if (build) {
-          keepTable(table.flags, slot);
-          options.award(LOCKIN_REWARD);
-          options.setTime(options.matchDue?.() ? 13 : SHOW_HOURS);
-        } else if (live) {
-          keepTable(table.flags, slot);
-          save.shows += 1;
-          leaveFirst = true;
-          options.setTime(BBQ_HOURS);
-        }
-        close();
-      },
-    });
+    wall = shot.wall;
+    guestS = shot.seconds;
+    for (const action of shot.actions) dispatch(action);
+    if (room.brewed) shots = null;
+    dirty = true;
+  }
+
+  function fastForward(): void {
+    while (shots) nextShot();
   }
 
   function open(title = true): boolean {
@@ -713,7 +716,8 @@ export function createLockin(options: LockinOptions): Lockin {
       onConfirm,
       onChoice: choose,
       onTitle: toRoom,
-      backToTable: !!options.table?.building() && !room.brewed,
+      onSelf: selfPlay,
+      onSkip: fastForward,
     });
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);
@@ -736,6 +740,8 @@ export function createLockin(options: LockinOptions): Lockin {
     else {
       mode = title ? 'title' : 'room';
       titleS = 2.6;
+      // Opening via the debug API deliberately leaves the player in charge.
+      guestS = title && !manual ? 4 : 0;
     }
     dirty = true;
     render();
@@ -746,8 +752,8 @@ export function createLockin(options: LockinOptions): Lockin {
     if (mode === 'closed') return;
     store();
     mode = 'closed';
-    unmountTable?.();
-    unmountTable = undefined;
+    guestS = 0;
+    shots = null;
     show = null;
     reveal = false;
     reopenS = REOPEN_S;
@@ -771,10 +777,14 @@ export function createLockin(options: LockinOptions): Lockin {
       if (!atWall) leaveFirst = false;
       near = atWall && !riding && reopenS === 0 && !leaveFirst && (options.allowed?.() ?? true);
       if (interact && near) {
-        openAnnex();
+        open();
         return true;
       }
       return false;
+    }
+    if (mode === 'room' && guestS > 0 && !confirm) {
+      guestS -= step;
+      if (guestS <= 0) nextShot();
     }
     if (mode === 'title') {
       titleS -= step;
@@ -795,7 +805,7 @@ export function createLockin(options: LockinOptions): Lockin {
         dirty = true;
       }
       // Waiting lines drip in under the room, one at a time; a card over it pauses them.
-      if (shown < lines.length && !confirm) {
+      if (shown < lines.length && !confirm && !shots) {
         dripS -= step;
         if (dripS <= 0) {
           shown += 1;
@@ -897,6 +907,7 @@ export function createLockin(options: LockinOptions): Lockin {
       save = emptySave();
       clockS = 0;
       clockZero = false;
+      manual = false;
       nudged.clear();
       writeStored(LOCKIN_KEY, JSON.stringify(save));
     },
@@ -906,7 +917,7 @@ export function createLockin(options: LockinOptions): Lockin {
     update,
     prompt: () => {
       if (mode !== 'closed' || !near) return null;
-      return options.table && !room.brewed ? TABLE_PROMPT : LOCKIN_PROMPT;
+      return LOCKIN_PROMPT;
     },
     get active(): boolean {
       return mode !== 'closed';

@@ -43,6 +43,7 @@ export type MenuAction =
 
 export const MENU_TABS: readonly { id: PhoneAppId; label: string }[] = [
   { id: 'map', label: 'Map' },
+  { id: 'messages', label: 'Messages' },
   { id: 'missions', label: 'Logbook' },
   { id: 'controls', label: 'Controls' },
   { id: 'games', label: 'Games' },
@@ -134,6 +135,7 @@ export interface MenuOptions {
   /** True if the world has the place with this location number (a Demo Day's venue). */
   hasVenue(nr: number): boolean;
   map: { page: HTMLElement; refresh(): void };
+  messages?: { page: HTMLElement; show(): void; unread(): number };
   /** Address of credits.json. */
   creditsUrl: string;
   /** The complete attribution line of the map data. */
@@ -591,15 +593,19 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
     home: tabs,
     avatar: portrait.page,
     map: options.map.page,
+    messages: options.messages?.page ?? el('div', 'menu-page', 'No messages yet.'),
     missions: missions.page,
     controls: controlsPage(),
     games: games.page,
     settings: settings.page,
     credits: creditsPage,
   };
+  const badge = el('span', 'phone-app-badge');
+  badge.setAttribute('role', 'img');
   MENU_TABS.forEach(({ id, label }) => {
     const node = button(label, 'menu-tab');
     node.insertAdjacentHTML('afterbegin', phoneAppIcon(id));
+    if (id === 'messages') node.append(badge);
     node.dataset.tab = id;
     // Touch browsers may defer :active until the synthetic click, after the app opens.
     node.addEventListener('pointerdown', (event) => {
@@ -654,6 +660,12 @@ export function createMenu(container: HTMLElement, options: MenuOptions): Menu {
     for (const { id } of MENU_TABS) {
       pages[id].hidden = id !== state.tab;
     }
+    // Opening a conversation can mark messages read. Refresh the count after show().
+    if (state.open && state.tab === 'messages') options.messages?.show();
+    const unread = options.messages?.unread() ?? 0;
+    badge.hidden = unread <= 0;
+    badge.textContent = unread > 0 ? String(unread) : '';
+    badge.setAttribute('aria-label', `${unread} unread`);
     if (!state.open) return;
     if (state.tab === 'missions') missions.arrive();
     if (state.tab === 'map') options.map.refresh();

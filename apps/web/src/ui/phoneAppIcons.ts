@@ -1,9 +1,15 @@
-/** The six app marks on the in-game phone. Each is drawn on the same 40-unit grid. */
+/** The app marks on the in-game phone. Each is drawn on the same 40-unit grid. */
 const DRAWINGS = {
   // Mapsky's folded chart, with a single route terminating at its marked destination.
   map: `<path class="app-wash" d="m4 10 10-4 12 5 10-4v23l-10 4-12-5-10 4Z"/>
     <path d="m4 10 10-4 12 5 10-4v23l-10 4-12-5-10 4ZM14 7v7m12 11v8"/>
     <path class="app-detail app-trace" pathLength="1" d="m9 24 6-6 5 3 8-8"/><circle class="app-dot" cx="29" cy="12" r="2.4"/> `,
+  // A second speech bubble peeks out behind the three typing dots.
+  messages: `<path d="M33 14q3 1 3 5v8l1 8-7-4H18q-4 0-5-3"/>
+    <path class="app-wash" d="M10 6h15q6 0 6 6v7q0 6-6 6H14l-9 6 1-8q-2-1-2-4v-7q0-6 6-6Z"/>
+    <g class="app-dot"><circle cx="11" cy="15.5" r="1.9"/>
+      <circle class="app-typing" cx="17.5" cy="15.5" r="1.9"/>
+      <circle cx="24" cy="15.5" r="1.9"/></g>`,
   // A week planner with a turned bottom corner and one completed objective.
   missions: `<path class="app-wash" d="M8 7h24v20l-8 8H8Z"/>
     <path d="M8 7h24v20l-8 8H8ZM24 35v-8h8M14 4v6m11-6v6"/>

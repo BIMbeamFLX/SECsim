@@ -16,6 +16,8 @@ Open [the fixture](http://127.0.0.1:5183/?world=fixture&theme=local&intro=0). If
 
 ## The full island
 
+The optional Week 1 media pack adds 13 WebP illustrations in `apps/web/src/week1/art/` and five H.264 films in `apps/web/public/films/`. Install these before starting Vite or building. The illustrations supply the receipts, Scarf portrait and closing image. Without the pack, HTML clues and live camera shots keep the route playable. Add `&film=0` to use the live camera with the pack installed. Keep these generated files outside Git.
+
 For an approved local asset pack, check that `apps/web/public/` contains `world/meta.json`, `world-airport/`, `assets/` and `models/`. A new Git worktree leaves out generated files. To use a separate asset server, set `VITE_ASSET_BASE` to the URL containing those directories before starting Vite or building. The fixture and `credits.json` always load from the app.
 
 To generate the terrain yourself, run these in order. The first bake downloads elevation and OpenStreetMap data and caches inputs under `.cache/`.

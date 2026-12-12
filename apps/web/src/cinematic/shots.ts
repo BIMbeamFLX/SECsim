@@ -739,21 +739,19 @@ const CHAPTER_3: readonly ShotSpec[] = [
     durationS: 6.5,
     scene: 'cabin',
     stage: 'studio',
-    place: 'Seat 4B: gm',
+    place: 'Seat 4B: Shadrach has the same zine',
     camera: CABIN_TRACK,
     saturation: 0.2,
-    // The alumnus' orange hoodie is the only colour at the gate, like the phone on Floor 4.
     keepOrange: true,
     palette: 'gate',
     // One picture: the player looks up from the seat pocket and seat 4B is taken.
     panels: FULL,
-    textAt: 1,
+    textAt: 0.25,
     text: [
       'cabin.s11b.gm',
-      // The thought goes when the answer comes, so the answer has its place.
+      // Leave a beat between the question and Shadrach's answer.
       { key: 'cabin.s11b.think', until: 2.75 },
       'cabin.s11b.state',
-      { key: 'cabin.s11b.shirt', at: 1, anchor: 'NEIGHBOUR_CHEST' },
     ],
   },
   {
@@ -815,7 +813,7 @@ const CHAPTER_3: readonly ShotSpec[] = [
   zinePage('z6', ['zine.z6.text', 'zine.z6.stamp', { key: 'zine.z6.margin', prop: true }], 'match'),
 ];
 
-/** Chapter 4 · SEAT 4A: above the grey, thinner slices, SEAL! (act 2). */
+/** Chapter 4 · SEAT 4A: above the grey, the spare copy, SEAL! (act 2). */
 const CHAPTER_4: readonly ShotSpec[] = [
   {
     id: 's12',
@@ -856,16 +854,15 @@ const CHAPTER_4: readonly ShotSpec[] = [
     durationS: 11,
     scene: 'cabin',
     stage: 'studio',
-    place: 'Cabin, two-shot: thinner slices',
+    place: 'Cabin, two-shot: what can you copy?',
     camera: CABIN_TRACK,
     saturation: 0.7,
     palette: 'flight',
     panels: FULL,
     text: [
-      { key: 'cabin.s13.tin', prop: true },
-      'cabin.s13.pizza',
+      'cabin.s13.guide',
       'cabin.s13.ask',
-      'cabin.s13.fixed',
+      'cabin.s13.print',
     ],
     out: 'grow',
   },
@@ -1429,3 +1426,44 @@ export const INTRO_SHOTS: readonly ShotSpec[] = [
     ...CHAPTER_7,
   ].map(real),
 ];
+
+/** The longer edit keeps the printed pages and the full conversation about the zine. */
+const LONG_ONLY = new Set([
+  's09b', 's11p', 's11c', 'z1', 'z2', 'z3', 'z4', 'z5', 'z6', 's13', 's25b',
+]);
+
+/** Cut at the end of an action. Remaining dialogue still gets its full reading time. */
+function trim(shot: ShotSpec, durationS: number, ...omit: string[]): ShotSpec {
+  const text = shot.text?.filter((cue) => {
+    if (typeof cue === 'string') return !omit.includes(cue);
+    return 'pause' in cue || !omit.includes(cue.key);
+  });
+  return { ...shot, durationS, text };
+}
+
+/** The playable cut. The cover still hides the runway warm-up and carries the score fade. */
+export const INTRO_CUT: readonly ShotSpec[] = INTRO_SHOTS.filter(
+  (shot) => !LONG_ONLY.has(shot.id),
+).map((shot) => {
+  switch (shot.id) {
+    // Let the heads popping up, the mute switch and the buzzing phone speak for themselves.
+    case 's03': return trim(shot, 3.6, 'office.s03.cap');
+    case 's05b': return trim(shot, 4.9, 'office.s05b.cap');
+    case 'mg1r': return { ...shot, durationS: 4.5, textAt: 1 };
+    case 's07': return trim(shot, 2, 'office.s07.it');
+    // From the suitcase straight to the flotation warning, then the greeting from seat 4B.
+    case 's11': return trim(shot, 4.2, 'cabin.s11.pilot.1');
+    case 's11b': return trim(shot, 5);
+    case 's12': return trim(shot, 2.5, 'sky.s12.permission', 'sky.s12.cute');
+    case 's14a': return trim(shot, 5, 'cabin.s14a.roll');
+    case 'mg4r': return trim(shot, 6.3, 'mg4.result.say');
+    // The cabin applauds an empty hat. Hold until the hands come down.
+    case 's19': return trim(shot, 5, 'cabin.s19.ask', 'cabin.s19.sats', 'cabin.s19.pilot');
+    case 's19b': return trim(shot, 8, 'cabin.s19b.think');
+    // One quiet shot for the airport clock clue, then let the scooter carry the ride.
+    case 's22': return trim(shot, 8.5, 'arrival.s22.guide');
+    case 's25a': return trim(shot, 3.5, 'arrival.s25a.alone');
+    case 's25c': return trim(shot, 5, 'arrival.s25c.tunnel');
+    default: return shot;
+  }
+});

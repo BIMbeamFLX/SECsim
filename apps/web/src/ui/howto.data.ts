@@ -126,7 +126,7 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
       // needs Pablo's release
       { keys: ['1', '2', '3'], text: 'Rematches go to 7. Pick how hard Pablo plays (chill, cohort, Demo Day).' },
     ],
-    idea: 'Aim with the edge of your paddle. On a taped table, the orange strip kicks the ball sideways.',
+    idea: 'Catch the ball on the edge of your paddle to send it wide.',
     diagram: { you: 'you', pablo: 'Pablo' },
     controls: [
       { keys: ['A', 'D'], label: 'Move the paddle (arrow keys and mouse work too)' },
@@ -139,16 +139,16 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
   },
   lockin: {
     title: 'Lock-in: Proof of Coffee',
-    where: 'Friday workshop · Optional escape room',
+    where: 'Friday · Cowork annex',
     icon: HOWTO_ICONS.lockin,
-    goal: 'Light three lamps and brew coffee for Demo Day. Back returns to the table until you brew.',
+    goal: 'Light three lamps. Brew one coffee. Get it to Demo Day.',
     steps: [
       { keys: ['A', 'D'], text: 'Turn to another wall. Click anything that looks suspicious.' },
       { keys: ['1–6'], text: 'Pick an item from your bag, then click where it goes, or click a second item to combine them.' },
-      { keys: ['H'], text: 'Stuck? H for a hint. Or let BitBlitBoi just do it. No shame, only shared credit.' },
+      { keys: ['H'], text: 'Stuck? Press H for a hint.' },
     ],
     idea: 'A lamp checks a fingerprint. Same text in, same print out: lamp on. One letter changed: a stranger, lamp off.',
-    diagram: { a: 'Hello', b: 'Hallo', lamp: 'lamps' },
+    diagram: { a: 'Hello', b: 'Cello', lamp: 'lamps' },
     controls: [
       { keys: ['A', 'D'], label: 'Turn to the next wall (arrow keys too)' },
       { keys: ['Click'], label: 'Look closer, use, press' },

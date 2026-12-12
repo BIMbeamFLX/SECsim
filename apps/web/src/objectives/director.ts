@@ -42,7 +42,7 @@ export type ToastKind = 'newItem' | 'taxiUnlocked';
 export interface StoryUi {
   /** A headless director without a choice surface continues on the neutral path. */
   ask?(speaker: string, text: string, replies: Exchange['replies'],
-    evidence?: Exchange['evidence']): void;
+    evidence?: Exchange['evidence'], recalled?: boolean): void;
   dismiss?(): void;
   say(speaker: string, text: string, seconds: number): void;
   /** A toast; without a kind it shows the plain spark. */
@@ -415,11 +415,12 @@ export function createStoryDirector(
       if (step.exchange && ports.ui.ask) {
         question = step.exchange;
         const { speaker, text, recall, replies } = question;
-        const prompt = recall && ports.memory?.has(recall.flag) ? recall.text : text;
+        const recalled = recall && ports.memory?.has(recall.flag);
+        const prompt = recalled ? recall.text : text;
         // Resuming uses the same half-open interval as skip. Even a long frame cannot
         // lose a later action or repeat the question.
         beatT = step.atS + 1e-6;
-        ports.ui.ask(speaker, prompt, replies, question.evidence);
+        ports.ui.ask(speaker, prompt, replies, question.evidence, recalled);
         return;
       }
       if (step.speaker !== undefined && step.text !== undefined) say(step.speaker, step.text);

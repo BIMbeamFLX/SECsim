@@ -245,7 +245,7 @@ describe('?comic=0 keeps every lesson (jury T-M3)', () => {
     }
   });
 
-  it('keeps the lines the jury missed: gm with its thought, the stone and the seal labels', () => {
+  it('shows the seat 4B exchange and both seal labels without comic lettering', () => {
     const at = (id: string, key: string) => {
       const item = shot(id);
       const cue = item.cues.find((entry) => entry.key === key);
@@ -253,7 +253,11 @@ describe('?comic=0 keeps every lesson (jury T-M3)', () => {
     };
     const gm = subtitleAt(timeline, at('s11b', 'cabin.s11b.gm'), false);
     expect(gm?.text).toContain('gm!');
-    expect(gm?.text).toContain("It's 4 pm.");
+    expect(gm?.parts?.map((row) => row.speaker)).toEqual(['SHADRACH', 'PLAYER']);
+    expect(gm?.text).toContain('Same zine?');
+    const answer = subtitleAt(timeline, at('s11b', 'cabin.s11b.state'), false);
+    expect(answer?.speaker).toBe('SHADRACH');
+    expect(answer?.text).toContain('spare copy');
     const stone = subtitleAt(timeline, at('s14a', 'cabin.s14a.stone'), false);
     expect(stone?.text).toContain('STONE: keep it. Never lend it.');
     expect(stone?.text).toContain('PRINT: show it to anyone.');

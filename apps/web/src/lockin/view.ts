@@ -19,7 +19,7 @@ import {
   type Wall,
   WALL_ORDER,
 } from './engine';
-import { KEYS, type Line, NOTES, PAGES, T, WALLS } from './rooms/w1';
+import { KEYS, type Line, NOTES, PAGES, PRESS_EXAMPLES, T, WALLS } from './rooms/w1';
 import {
   ITEM_ART,
   type ItemGlyph,
@@ -29,6 +29,7 @@ import {
   useLockinPictures,
 } from './pictures';
 import type { ShowResult } from './show';
+import { sandwichMask, type Shot } from './sandwich';
 
 /** Close-ups that open as a comic panel. */
 export type PanelId = 'board' | 'checker' | 'drawer' | 'glass' | 'book' | 'keywall' | 'machine';
@@ -64,6 +65,8 @@ export interface ShowModel {
 
 /** Everything the view draws. */
 export interface ViewModel {
+  shot?: Shot;
+  arriving?: boolean;
   mode: 'title' | 'room' | 'show';
   wall: Wall;
   room: RoomState;
@@ -91,7 +94,8 @@ export interface LockinViewHandlers {
   onConfirm(index: number): void;
   onChoice(index: number): void;
   onTitle(): void;
-  backToTable?: boolean;
+  onSelf(): void;
+  onSkip(): void;
 }
 
 /** The overlay. */
@@ -179,7 +183,7 @@ function iconButton(name: IconName, attrs: string, extra = ''): string {
 /** Elements a click on the overlay acts on. */
 const CLICKABLE =
   '[data-act],[data-hot],[data-item],[data-help],[data-turn],[data-confirm],[data-choice],' +
-  '[data-title]';
+  '[data-title],[data-self],[data-skip]';
 const LIVE = 'role="status" aria-live="polite"';
 const BANK_CARD = '"Bank Rules: unlimited coins, ask us."';
 const REAL_CARD = '"Real rules: at most 3 new coins a page."';
@@ -261,7 +265,7 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
     return LAMPS.map((lamp) => {
       const by = s.solved[lamp];
       const mark = by ? '&#10003;' : '&#9675;';
-      const who = by === 'bitblitboi' ? 'with BitBlitBoi' : by;
+      const who = by === 'bitblitboi' ? 'with BitBlitBoi' : by === 'sandwich' ? 'Sandwich' : by;
       const credit = by && by !== 'self' ? ` · ${who}` : '';
       const text = `${mark} ${lamp.toUpperCase()}${esc(credit)}`;
       return `<span class="li-lamp" data-lit="${by ? 1 : 0}">${text}</span>`;
@@ -435,8 +439,9 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
         }).join('');
         body =
           '<h3>The cohort\'s book</h3><p class="li-dim">' +
-          'BitBlitBoi\'s card at the press: Hello &#8594; ' +
-          `${esc(iconNames('0605'))}. Hallo &#8594; ${esc(iconNames('3523'))}.</p>` +
+          "BitBlitBoi's card at the press: " +
+          PRESS_EXAMPLES.map(({ text, print }) =>
+            `${esc(text)} &#8594; ${esc(iconNames(print))}.`).join(' ') + '</p>' +
           `<div class="li-pages">${pages}</div>` +
           (s.clanker === 'ledger' ? dim(T.clankerBook.text) : '');
         break;
@@ -471,14 +476,26 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
     const index = WALL_ORDER.indexOf(m.wall);
     const label = WALLS[m.wall].map(([, name]) => name).join(' · ');
     const helpDisabled = (on: boolean): string => (on ? '' : 'disabled');
-    return (
+    const solo = button('S · I’ll do it myself', 'data-self="1"');
+    const scene =
       `<div class="li-top"><span class="li-clock">${esc(T.clock)} ` +
       `<span class="li-clock-text">${esc(m.clock)}</span></span>` +
       `<span class="li-lamps">${lampsBar(m.room)}</span>` +
       `<span class="li-wallname">${m.wall.toUpperCase()} WALL</span></div>` +
       `<div class="li-stage" data-colour="${colour(m, m.wall) ? 1 : 0}" ` +
       `data-reveal="${m.reveal ? 1 : 0}" data-selected="${m.selected ? 1 : 0}" ` +
-      `title="${esc(label)}">${wallSvg(m.wall, wallModel(m))}</div>` +
+      `title="${esc(label)}">${wallSvg(m.wall, wallModel(m))}`;
+    if (m.shot) {
+      const { speaker, text, sound } = m.shot;
+      return scene +
+        `<div class="li-guest" data-sound="${esc(sound)}">${sandwichMask(sound)}` +
+        `<strong>SANDWICH</strong></div><i class="li-impact">${esc(sound)}</i></div>` +
+        `<div class="li-bottom li-guest-line"><div ${LIVE}>${bubble({ speaker, text })}</div>` +
+        `<div class="li-help">${solo}${button('Space · Skip', 'data-skip="1"')}</div></div>` +
+        '<div class="li-keys">Esc · Exit and keep progress</div>';
+    }
+    return (
+      scene + '</div>' +
       iconButton('left', 'data-turn="-1" aria-label="Turn left"', 'li-turn li-left') +
       iconButton('right', 'data-turn="1" aria-label="Turn right"', 'li-turn li-right') +
       `<div class="li-lines" data-room="1" ${LIVE}>${roomLines(m)}</div>` +
@@ -487,11 +504,10 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       button('? Hint', 'data-help="hint"') +
       button('Bit, do it', `data-help="bitblitboi" ${helpDisabled(m.help.bitblitboi)}`) +
       button('Clanker it', `data-help="clanker" ${helpDisabled(m.help.clanker)}`) +
-      button(
-        handlers.backToTable && !m.selected && !m.room.brewed ? 'Back to table' : 'Back',
-        'data-help="back"',
-      ) +
+      button('Back', 'data-help="back"') +
       '</div></div>' +
+      (m.arriving && !m.confirm && !m.panel
+        ? `<div class="li-knock">Knock knock… ${solo}</div>` : '') +
       '<div class="li-keys">A/D turn · click or Tab+E examine · 1-6 item · H hint · ' +
       'hold Space ' +
       `hotspots · Esc back · wall ${index + 1}/4</div>` +
@@ -597,7 +613,10 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
     const el = target.closest<HTMLElement>(CLICKABLE);
     if (!el || (el instanceof HTMLButtonElement && el.disabled)) return;
     const d = el.dataset;
-    if (d.act) handlers.onAct(JSON.parse(d.act) as Action);
+    if (d.self) handlers.onSelf();
+    else if (d.skip) handlers.onSkip();
+    else if (last?.shot) return;
+    else if (d.act) handlers.onAct(JSON.parse(d.act) as Action);
     else if (d.hot) handlers.onHot(d.hot as HotspotId);
     else if (d.item) handlers.onItem(d.item as ItemId);
     else if (d.help) handlers.onHelp(d.help as 'hint' | 'bitblitboi' | 'clanker' | 'back');

@@ -8,10 +8,8 @@
  */
 import {
   BoxGeometry,
-  CanvasTexture,
   Color,
   BufferGeometry,
-  CylinderGeometry,
   DirectionalLight,
   HalfFloatType,
   HemisphereLight,
@@ -22,7 +20,6 @@ import {
   PMREMGenerator,
   Scene,
   type SkinnedMesh,
-  SRGBColorSpace,
   type Texture,
   Vector3,
   WebGLRenderTarget,
@@ -36,13 +33,11 @@ import {
 import { adaptSeekSet } from '../engine/adapters';
 import { cuesAt } from '../engine/timeline';
 import type { Anchor, CinematicContext as EngineContext, SceneFactory } from '../engine/types';
-import { lineText } from '../script/text';
 import { createZinePage, ZINE_PAGES, type ZinePage, type ZinePageId } from '../zine/pages';
 import { withArt2d } from '../../art2d';
 import { BUILDER_FILE } from '../../assets';
 import { simplifyGeometry, triangleCount } from '../../render/simplify';
 import { buildCabin, type CabinParts } from './cabin/build';
-import { paperHatMaterial, wearPaperHat } from './cabin/hat';
 import {
   bowlerOnSeat,
   CABIN_CAMERA,
@@ -73,7 +68,7 @@ import {
   WINDOW_VIEW,
   zineOnLap,
 } from './cabin/layout';
-import { CAST, castLod2File } from '../../npc/cast';
+import { NPCS } from '../../npc/data';
 import {
   buildPassengers,
   CABIN_FIGURE_COUNT,
@@ -120,28 +115,16 @@ export interface CabinSet extends CinematicSet {
   setStory(shotId: string, t: number, declined?: number): void;
   /** Camera of a v2 panel ('shot.panel'), posed, or null for the v1 camera. */
   panelCamera(shotId: string, panelId: string, aspect: number): PerspectiveCamera | null;
-  /** Head or prop for lettering: NEIGHBOUR, NEIGHBOUR_CHEST, PLAYER, GRILLE, BROCHURE. */
+  /** Head or prop for lettering: SHADRACH, PLAYER, GRILLE, BROCHURE. */
   anchor(id: string): Anchor | null;
 }
 
-/**
- * The neighbour (round 20): his own cast figure with a face, an invented returning alumnus in an
- * open orange jacket and glasses (`cast/passengers/pax_neighbour.glb`, MakeHuman CC0). Until
- * then he was the player's figure tinted orange: a second hooded void. No likeness.
- */
-const NEIGHBOUR = CAST.pax_neighbour;
-/**
- * Shots that see the seated neighbour only from metres away: there he is his light build
- * (castLod2File, about 3.4k triangles instead of 12k), which keeps the clap under 60k on medium.
- */
-const NEIGHBOUR_FAR_SHOTS: ReadonlySet<string> = new Set(['s19']);
-
-/**
- * In the same shots the player sits four rows back, a few dozen pixels tall: on medium and low
- * his meshes swap to a quarter of their triangles (index only, same skin and atlas), which pays
- * for the faces of the front rows.
- */
-const PLAYER_FAR = { ratio: 0.25, error: 0.02, minTriangles: 1500 } as const;
+/** 4B is the same Shadrach the Builder meets again at the harbour. */
+const SHADRACH = NPCS.find((npc) => npc.id === 'shadrach')!;
+// Keep the mane clear of the bins and the aisle view of the window seat.
+const CABIN_HEIGHT_M = (SHADRACH.heightM ?? FIGURE_HEIGHT_M) * 0.86;
+const FAR_SHOTS: ReadonlySet<string> = new Set(['s19']);
+const SEATED_LOD = { ratio: 0.15, error: 0.02, minTriangles: 1500 } as const;
 
 /** Room the bounds of a seated figure keep for the head turn and the breathing, metres. */
 const FIGURE_BOUNDS_MARGIN_M = 0.15;
@@ -161,34 +144,6 @@ function fitBounds(figure: Figure): void {
     if (mesh.boundingSphere) mesh.boundingSphere.radius += FIGURE_BOUNDS_MARGIN_M / scale;
     mesh.frustumCulled = true;
   });
-}
-
-/** The neighbour's orange biscuit tin with its label (lines.ts): the cap gag of s13. */
-function biscuitTin(): Mesh {
-  const canvas = typeof document === 'undefined' ? null : document.createElement('canvas');
-  let map: Texture | null = null;
-  if (canvas) {
-    canvas.width = 512;
-    canvas.height = 96;
-    const g = canvas.getContext('2d');
-    if (g) {
-      g.fillStyle = '#f7931a';
-      g.fillRect(0, 0, 512, 96);
-      g.fillStyle = '#141414';
-      g.font = '700 40px system-ui, sans-serif';
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillText(lineText('cabin.s13.tin'), 256, 50, 480);
-      map = new CanvasTexture(canvas);
-      map.colorSpace = SRGBColorSpace;
-    }
-  }
-  const mesh = new Mesh(
-    new CylinderGeometry(0.06, 0.06, 0.075, 28),
-    new MeshStandardMaterial({ color: map ? 0xffffff : 0xf7931a, map, roughness: 0.4 }),
-  );
-  mesh.name = 'cabin-biscuit-tin';
-  return mesh;
 }
 
 /**
@@ -234,11 +189,9 @@ export function createCabinSet(): CabinSet {
   let ctx: CinematicContext | null = null;
   let player: Figure | null = null;
   let neighbour: Figure | null = null;
-  /** The neighbour's light build for the far shots; null when it did not load. */
-  let neighbourFar: Figure | null = null;
-  /** The player's meshes with their far level (medium and low only). */
-  const playerFar: { mesh: Mesh; full: BufferGeometry; simple: BufferGeometry }[] = [];
-  let playerFarShown = false;
+  /** Simplified seated meshes for the wide shot of the applause. */
+  const seatedFar: { mesh: Mesh; full: BufferGeometry; simple: BufferGeometry }[] = [];
+  let seatedFarShown = false;
   /** Medium and low: the clap leaves out the player (see poseStory). */
   let lowCost = false;
   let env: WebGLRenderTarget | null = null;
@@ -254,17 +207,8 @@ export function createCabinSet(): CabinSet {
   let shadowKey = '';
   let leftBehind: Mesh | null = null;
   let lapZine: Mesh | null = null;
-  let tin: Mesh | null = null;
-  /** The paper hats, one fitted to each build of the neighbour (cabin/hat.ts). */
-  const hats: Mesh[] = [];
-  let hatMaterial: MeshStandardMaterial | null = null;
+  let spareZine: Mesh | null = null;
   let standing: Figure | null = null;
-  /** Fit a paper hat to a posed build of the neighbour and put it on his head. */
-  const wearHat = (figure: Figure): void => {
-    hatMaterial ??= paperHatMaterial();
-    const hat = wearPaperHat(figure, hatMaterial);
-    if (hat) hats.push(hat);
-  };
   const panelCameras = new Map<string, PerspectiveCamera>();
   let clock = 0;
   // Cool sky above the seats, a warmer diffuse bounce under the bins.
@@ -348,7 +292,7 @@ export function createCabinSet(): CabinSet {
     sun.shadow.needsUpdate = true;
   }
 
-  /** Grey passenger, what he leaves behind, the zine on the lap, the tin (v2 shots). */
+  /** Grey passenger, what he leaves behind, the zine on the lap (v2 shots). */
   function poseStory(): void {
     const id = story.shot;
     const fade = id ? greyPassenger(id, story.declined) : null;
@@ -359,14 +303,16 @@ export function createCabinSet(): CabinSet {
     }
     if (leftBehind) leftBehind.visible = bowlerOnSeat(id);
     if (lapZine) lapZine.visible = zineOnLap(id);
-    if (tin) tin.visible = id.length > 0 && !zineOnLap(id);
+    if (spareZine) spareZine.visible = zineOnLap(id) && id !== 's11';
   }
 
   function poseProps(lean: number): void {
     if (!parts) return;
     const { cups } = parts;
     parts.cupBase.forEach((c, i) => {
-      cups.setMatrixAt(i, placeMatrix({ ...c, roll: lean }, m));
+      // Pivot the base on its rim so the tilted cups stay on the trays.
+      const y = c.y + 0.027 * Math.abs(Math.sin(lean));
+      cups.setMatrixAt(i, placeMatrix({ ...c, y, roll: lean }, m));
     });
     cups.instanceMatrix.needsUpdate = true;
   }
@@ -398,23 +344,23 @@ export function createCabinSet(): CabinSet {
       const zinePaper = new MeshStandardMaterial({ color: 0xf7931a, roughness: 0.7 });
       const zine = new Mesh(new BoxGeometry(0.15, 0.008, 0.21), Array(6).fill(zinePaper));
       lapZine = zine;
+      const spare = zine.clone();
+      spareZine = spare;
       // The office's painted zine (ORDERS-b4.md: also the lap zine) on the cover face, with the
       // title and ring the printer prop shows; the plain orange box stays until it loads.
       void withArt2d(OFFICE_PRINT_ART.zine, (_url, image) => {
         const cover = toTexture(zineCover(256, 360, image));
         const faces = [...(zine.material as MeshStandardMaterial[])];
         faces[2] = new MeshStandardMaterial({ map: cover, roughness: 0.7 });
-        zine.material = faces;
+        zine.material = spare.material = faces;
       });
       lapZine.name = 'cabin-lap-zine';
       lapZine.position.set(parts.playerSeat.x + 0.06, 0.66, parts.playerSeat.z - 0.3);
       lapZine.rotation.set(-0.5, 0.25, 0);
-      parts.root.add(lapZine);
-      tin = biscuitTin();
-      tin.position.set(parts.trayBase.x + 0.13, parts.trayBase.y + 0.0375,
-        parts.trayBase.z - 0.02);
-      tin.visible = false;
-      parts.root.add(tin);
+      spare.name = 'shadrach-spare-zine';
+      spare.position.set(parts.neighbourSeat.x - 0.04, 0.73, parts.neighbourSeat.z - 0.39);
+      spare.rotation.y = -0.15;
+      parts.root.add(lapZine, spare);
       const pmrem = new PMREMGenerator(context.renderer);
       const room = new RoomEnvironment();
       env = pmrem.fromScene(room, 0.04);
@@ -442,17 +388,13 @@ export function createCabinSet(): CabinSet {
         sun.shadow.normalBias = 0.02;
       }
       scene.add(hemi, sun, sun.target);
-      // The neighbour keeps his knees close together: spread, the inner one showed on the
-      // player's side of the armrest in the tray close-ups (s16, s14a).
-      const sit = (hands: 'lap' | 'tray', kneeSpread?: number) =>
-        (model: Parameters<typeof buildSitPose>[0]) => buildSitPose(model, { hands, kneeSpread });
-      const [p, n, up, nFar, crowd, faced] = await Promise.allSettled([
-        loadFigure(context.baseUrl, BUILDER_FILE, FIGURE_HEIGHT_M, sit('lap')),
-        loadFigure(context.baseUrl, NEIGHBOUR.file, NEIGHBOUR.heightM, sit('tray', -0.12),
-          undefined, 0.4),
-        loadFigure(context.baseUrl, NEIGHBOUR.file, NEIGHBOUR.heightM, 'stand', undefined, 0.8),
-        loadFigure(context.baseUrl, castLod2File('pax_neighbour'), NEIGHBOUR.heightM,
-          sit('tray', -0.12), undefined, 0.4),
+      // Hands on laps leave the two coffee cups clear during the crosswind.
+      const sit = (kneeSpread?: number) => (model: Parameters<typeof buildSitPose>[0]) =>
+        buildSitPose(model, { hands: 'lap', kneeSpread });
+      const [p, n, up, crowd, faced] = await Promise.allSettled([
+        loadFigure(context.baseUrl, BUILDER_FILE, FIGURE_HEIGHT_M, sit()),
+        loadFigure(context.baseUrl, SHADRACH.model, CABIN_HEIGHT_M, sit(-0.12), undefined, 0.4),
+        loadFigure(context.baseUrl, SHADRACH.model, CABIN_HEIGHT_M, 'stand', undefined, 0.8),
         loadPassengerSources(context.baseUrl, CABIN_FIGURE_COUNT[context.quality]),
         loadFaceSources(context.baseUrl, faceLevels(context.quality)),
       ]);
@@ -471,38 +413,29 @@ export function createCabinSet(): CabinSet {
         f.object.position.set(seat.x, seat.y - f.hipHeightM + SEAT_HIP_LIFT_M, seat.z + 0.03);
         f.object.rotation.y = Math.PI;
         parts?.root.add(f.object);
-      };
-      if (p.status === 'fulfilled') {
-        player = p.value;
-        seatFigure(player, parts.playerSeat);
-        fitBounds(player);
+        fitBounds(f);
         if (context.quality !== 'high') {
-          player.object.traverse((node) => {
+          f.object.traverse((node) => {
             const mesh = node as Mesh;
             if (!mesh.isMesh || Array.isArray(mesh.material)) return;
-            if (triangleCount(mesh.geometry) < PLAYER_FAR.minTriangles) return;
+            if (triangleCount(mesh.geometry) < SEATED_LOD.minTriangles) return;
             const full = mesh.geometry;
-            void simplifyGeometry(full, PLAYER_FAR).then(
+            void simplifyGeometry(full, SEATED_LOD).then(
               (simple) => {
-                if (simple) playerFar.push({ mesh, full, simple });
+                if (simple) seatedFar.push({ mesh, full, simple });
               },
               () => undefined,
             );
           });
         }
+      };
+      if (p.status === 'fulfilled') {
+        player = p.value;
+        seatFigure(player, parts.playerSeat);
       }
       if (n.status === 'fulfilled') {
         neighbour = n.value;
         seatFigure(neighbour, parts.neighbourSeat);
-        fitBounds(neighbour);
-        wearHat(neighbour);
-      }
-      if (nFar.status === 'fulfilled') {
-        neighbourFar = nFar.value;
-        seatFigure(neighbourFar, parts.neighbourSeat);
-        fitBounds(neighbourFar);
-        wearHat(neighbourFar);
-        neighbourFar.object.visible = false;
       }
       if (up.status === 'fulfilled') {
         // s19b: he stands in the aisle beside row 4, facing the player at the window.
@@ -510,7 +443,6 @@ export function createCabinSet(): CabinSet {
         standing.update(0);
         standing.object.position.set(-0.14, 0, ROW_Z[4] - 0.04);
         standing.object.rotation.y = -Math.PI / 2;
-        wearHat(standing);
         standing.object.visible = false;
         parts.root.add(standing.object);
       }
@@ -542,7 +474,7 @@ export function createCabinSet(): CabinSet {
         // In the clap the player sits four rows back behind the seat backs, a few pixels of
         // him at most: on medium and low he is not drawn there, which pays for the faces.
         player.object.visible = playerVisible(shot) && !POV_SHOTS.has(story.shot) &&
-          !(lowCost && NEIGHBOUR_FAR_SHOTS.has(story.shot));
+          !(lowCost && FAR_SHOTS.has(story.shot));
         // In the v2 shots of chapter 4 the player is awake and talks to the neighbour.
         const awake = { yaw: -0.35, roll: 0, pitch: 0.12 };
         const h = story.shot.length > 0 ? awake : playerHead(shot);
@@ -556,21 +488,13 @@ export function createCabinSet(): CabinSet {
         const h = v2 && story.shot.startsWith('s11') ? { yaw: 0.3, roll: 0, pitch: 0.05 }
           : neighbourHead(shot, t);
         neighbour.setHeadTurn(h.yaw, h.roll, h.pitch);
-        if (neighbourFar) {
-          const far = NEIGHBOUR_FAR_SHOTS.has(story.shot) && neighbour.object.visible;
-          neighbourFar.object.visible = far;
-          neighbourFar.setHeadTurn(h.yaw, h.roll, h.pitch);
-          if (far) neighbour.object.visible = false;
-        }
       }
       if (standing) standing.object.visible = story.shot === 's19b';
-      // The hat is a gag of the v2 shots; it rides on whichever build is on screen.
-      for (const hat of hats) hat.visible = story.shot.length > 0;
-      playerFarShown = NEIGHBOUR_FAR_SHOTS.has(story.shot);
-      for (const d of playerFar) d.mesh.geometry = playerFarShown ? d.simple : d.full;
+      seatedFarShown = FAR_SHOTS.has(story.shot);
+      for (const d of seatedFar) d.mesh.geometry = seatedFarShown ? d.simple : d.full;
       refreshShadow(
-        [player?.object.visible, neighbour?.object.visible, neighbourFar?.object.visible,
-          standing?.object.visible, playerFarShown,
+        [player?.object.visible, neighbour?.object.visible,
+          standing?.object.visible, seatedFarShown,
           Math.round(parts.heroShade.scale.y * 10)].join('|'),
       );
     },
@@ -583,7 +507,6 @@ export function createCabinSet(): CabinSet {
       people?.setTime(clock);
       player?.update(dt);
       neighbour?.update(dt);
-      if (neighbourFar?.object.visible) neighbourFar.update(dt);
       if (standing?.object.visible) standing.update(dt);
       drawOutside();
     },
@@ -636,9 +559,8 @@ export function createCabinSet(): CabinSet {
         p.y += 0.06;
         return { position: p, radiusM: 0.13, face: true };
       };
-      const seatedNeighbour = neighbourFar?.object.visible ? neighbourFar : neighbour;
-      if (id === 'NEIGHBOUR') {
-        return head(standing?.object.visible ? standing : seatedNeighbour);
+      if (id === 'NEIGHBOUR' || id === 'SHADRACH') {
+        return head(standing?.object.visible ? standing : neighbour);
       }
       if (id === 'PLAYER') {
         // Seen through the player's eyes (s19b): the voice comes from below the panel.
@@ -648,12 +570,6 @@ export function createCabinSet(): CabinSet {
         return head(player);
       }
       if (id === 'GRILLE') return { position: new Vector3(...SPEAKER_GRILLE), radiusM: 0.05 };
-      if (id === 'NEIGHBOUR_CHEST') {
-        const at = head(seatedNeighbour);
-        if (!at) return null;
-        const chest = at.position.clone().add(new Vector3(0.02, -0.42, -0.12));
-        return { position: chest, radiusM: 0.05 };
-      }
       if (id === 'BROCHURE') {
         const x = SEAT_X[GREY_SEAT.col];
         const z = ROW_Z[GREY_SEAT.row] - 0.32;
@@ -663,15 +579,13 @@ export function createCabinSet(): CabinSet {
     },
 
     dispose(): void {
-      for (const d of playerFar) {
+      for (const d of seatedFar) {
         d.mesh.geometry = d.full;
         d.simple.dispose();
       }
-      playerFar.length = 0;
+      seatedFar.length = 0;
       player?.dispose();
       neighbour?.dispose();
-      neighbourFar?.dispose();
-      neighbourFar = null;
       standing?.dispose();
       grey?.dispose();
       player = null;
@@ -682,12 +596,7 @@ export function createCabinSet(): CabinSet {
       people = null;
       leftBehind = null;
       lapZine = null;
-      tin = null;
-      for (const hat of hats) hat.geometry.dispose();
-      hats.length = 0;
-      hatMaterial?.map?.dispose();
-      hatMaterial?.dispose();
-      hatMaterial = null;
+      spareZine = null;
       // Uniform textures are not freed by disposeTree: a fixed view stays with its owner.
       if (parts) disposeTree(parts.root, [...plates.values()]);
       plates.clear();
@@ -709,13 +618,12 @@ export function createCabinSet(): CabinSet {
 /** Faces each v2 panel keeps free of balloons. */
 const CABIN_FACES: Readonly<Record<string, readonly string[]>> = {
   's11.main': ['PLAYER'],
-  's11b.left': ['PLAYER'],
-  's11b.right': ['PLAYER', 'NEIGHBOUR'],
-  's11c.main': ['PLAYER', 'NEIGHBOUR'],
-  's13.main': ['PLAYER', 'NEIGHBOUR'],
-  'mg4r.cabin': ['PLAYER', 'NEIGHBOUR'],
-  's19.main': ['PLAYER', 'NEIGHBOUR'],
-  's19b.top': ['NEIGHBOUR'],
+  's11b.main': ['PLAYER', 'SHADRACH'],
+  's11c.main': ['PLAYER', 'SHADRACH'],
+  's13.main': ['PLAYER', 'SHADRACH'],
+  'mg4r.cabin': ['PLAYER', 'SHADRACH'],
+  's19.main': ['PLAYER', 'SHADRACH'],
+  's19b.top': ['SHADRACH'],
 };
 
 /** True for a zine page id. */

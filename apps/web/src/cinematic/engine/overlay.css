@@ -443,26 +443,45 @@
    caption box clear of the light desks; the picture covers the screen without stretching. */
 .cin-gate.has-art {
   background:
-    radial-gradient(ellipse at 50% 48%, rgb(10 10 10 / 58%) 0%, rgb(10 10 10 / 34%) 46%,
-      rgb(10 10 10 / 46%) 100%),
+    radial-gradient(ellipse at 50% 46%, #080808ed, #10101088 68%, #070707de),
     var(--gate-art) center / cover no-repeat,
     #0d0d0d;
 }
 
+.cin-reel {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #070707;
+  object-fit: contain;
+  pointer-events: none;
+}
+.cin-gate-logo {
+  width: min(17vw, 19vh);
+  height: auto;
+  filter: drop-shadow(0 2px 12px #000);
+}
 .cin-gate-title {
   color: #fff;
-  font: 400 clamp(44px, 8.5vw, 112px) / 1 var(--cin-font-sfx, fantasy);
-  letter-spacing: 0.06em;
-  -webkit-text-stroke: 0.06em #141414;
-  paint-order: stroke fill;
-  text-shadow: 0.07em 0.08em 0 #f7931a;
-  transform: rotate(-4deg);
+  font: 700 min(16vw, 14vh) / 0.96 'Chakra Petch', var(--ui-font, sans-serif);
+  letter-spacing: -0.055em;
+  text-align: center;
+  text-shadow: 0 4px 15px #000;
+}
+.cin-gate-edition {
+  display: block;
+  margin: 0.75em 0 1.4em;
+  padding-left: 0.48em;
+  letter-spacing: 0.48em;
+  text-transform: uppercase;
+  font: 600 clamp(13px, 2.5vh, 24px) / 1.1 var(--ui-font, sans-serif);
 }
 
 .cin-gate-press {
   padding: 0.4em 0.9em;
   border: 2px solid #141414;
-  background: #f7e9a8;
+  background: #e6e4dc;
   color: #141414;
   font: 700 clamp(14px, 1.6vw, 20px) / 1.2 var(--cin-font-balloon, cursive);
   box-shadow: 3px 3px 0 rgb(0 0 0 / 85%);

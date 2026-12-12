@@ -8,13 +8,13 @@ import type { Line } from './commentary';
 import { type AiProfile, RULES } from './logic';
 
 /**
- * Pablo in the welcome match: between Chill and Cohort. Simulated to 3, win by 2 (400 matches
- * each): a novice on keys wins about 38 %, an average player on keys 67 %, on the mouse 82 %.
+ * Pablo in the taped welcome match. Simulated to 3, win by 2 (400 matches each):
+ * a novice on keys wins about 40 %, an average player on keys 73 %, on the mouse 88 %.
  */
 export const WELCOME_AI: AiProfile = {
   maxSpeedMps: 2.0,
   reactionS: 0.25,
-  errorM: 0.17,
+  errorM: 0.15,
   aimSpread: 0.45,
   outChance: 0.11,
 };
@@ -31,6 +31,10 @@ export const COFFEE_AI: AiProfile = {
 /** Tunables of the welcome match. */
 export const WELCOME = {
   pointsToWin: 3,
+  /** The first serve catches this strip. Later shots depend on the player's aim. */
+  tape: 'centre',
+  /** Saved Tuesday relay sync on the handheld Pablo lends after the win. */
+  consoleSync: '08:32:00',
   /** Losses after which Pablo plays the coffee hand. */
   coffeeAfter: 2,
   /** Losses after which LGTM takes over. */
@@ -96,7 +100,7 @@ export function lobbyRule(welcomePending: boolean): string {
 /** Note on the result card of a welcome match. */
 export function welcomeNote(won: boolean, plan: WelcomePlan, lossesAfter: number): string {
   if (won && plan.lgtm) return 'LGTM won it. Your thumb got the credit.';
-  if (won) return 'Radio won. Demo Day at 14:00. E at the annex wall.';
+  if (won) return 'Demo Day at 14:00. E at the annex wall.';
   if (lossesAfter >= WELCOME.lgtmAfter) return 'BrainOrb: "LGTM can do this." Space lets it try.';
   // His released words alone: the card's button under the note says "Space · Rematch".
   if (lossesAfter >= WELCOME.coffeeAfter) return 'Pablo switches to his coffee hand.';

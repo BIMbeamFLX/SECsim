@@ -6,7 +6,6 @@ import { applyChange, isLoreFile, loreStrings, textHash } from '../scripts/cde';
 import { LINES } from '../src/cinematic/script/lines';
 import { OBJECTIVES } from '../src/objectives/data';
 import { SCRIPT, STAGES, reviseScene, scenes } from '../src/cde/screenplay';
-import { WORKSHOP } from '../src/table/workshop.data';
 import { RELAY } from '../src/week1/heist/market-relay.data';
 
 const read = (path: string) => readFileSync(new URL('../../../' + path, import.meta.url), 'utf8');
@@ -28,13 +27,12 @@ describe('Week 1 screenplay', () => {
     }
   });
 
-  it('indexes the workshop and both deliveries from the same literals the game uses', () => {
-    for (const [id, lines] of [['06', RELAY], ['09', WORKSHOP]] as const) {
-      const file = STAGES[id].refs[0].slice('script:'.length);
-      expect(isLoreFile(file)).toBe(true);
-      const indexed = loreStrings(read(file)).map(s => s.text);
-      for (const line of Object.values(lines)) expect(indexed).toContain(line);
-    }
+  it('indexes both deliveries and follows the coffee room through the match to the stage', () => {
+    const file = STAGES['06'].refs[0].slice('script:'.length);
+    expect(isLoreFile(file)).toBe(true);
+    const indexed = loreStrings(read(file)).map(s => s.text);
+    for (const line of Object.values(RELAY)) expect(indexed).toContain(line);
+    expect(STAGES['09'].refs).toEqual(['obj:lock-in', 'obj:play-match', 'obj:demo-w1']);
   });
 
   it('writes one scene through the document gate, preserving adjacent scenes and Windows endings', () => {

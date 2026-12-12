@@ -303,6 +303,25 @@ describe("the kick-off's places", () => {
     expect(start.z > 735.6 && start.z < 737.6).toBe(true);
   });
 
+  it('offers a second voucher and shows the fast phone without delaying the talk', () => {
+    const annex = BEATS.find((beat) => beat.id === 'annex');
+    if (!annex) throw new Error('Missing annex beat');
+    const [order, locked, open] = annex.steps;
+    if (!order.exchange) throw new Error('Missing bakery choice');
+    expect(order.exchange.evidence).toBe('bakery');
+    const [retry, trust] = order.exchange.replies;
+    expect(retry.label).toMatch(/cancel.*retry/i);
+    expect(retry.text).toMatch(/paid anyway.*two bolos/i);
+    expect(retry.remember).toBe('bolo-retry');
+    expect(trust.remember).toBeUndefined();
+    expect(locked.speaker).toMatch(/phone.*09:00:00/i);
+    expect(locked.text).toMatch(/annex.*08:59:39.*locked/i);
+    expect(open.text).toMatch(/annex open/i);
+    expect(locked.atS).toBeLessThan(open.atS);
+    expect(open.atS).toBeLessThan(annex.endS);
+    expect(annex.endS).toBe(5.2);
+  });
+
   it("is called the annex wherever the game names its place, as Friday's stage is", () => {
     // Staged in the courtyard at the annex's courtyard wall (the hall for talks, x 147), as
     // Friday's stage is ("The stage is in the annex. E at the wall."): one name, the annex, on

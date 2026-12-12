@@ -1,4 +1,6 @@
 /** Screen side of the story: subtitles with the speaker's name and short item toasts. */
+import { art2dUrl, cssUrl } from '../art2d';
+import { showClues } from '../week1/evidence';
 import { icon } from '../ui/icons';
 import { TOAST_ICONS } from '../ui/iconSlots';
 import { hudSlot } from '../ui/slots';
@@ -63,26 +65,14 @@ export function createStoryView(
   let toastS = 0;
 
   return {
-    ask(name, text, replies, evidence): void {
+    ask(name, text, replies, evidence, recalled): void {
       slip.hidden = !evidence;
       slip.replaceChildren();
-      if (evidence) {
-        slip.dataset.proof = evidence;
-        const rows = evidence === 'bakery' ? [
-          ['VOUCHER 01', 'TILL', 'PHONE'],
-          ['Mon · Order', '08:59:39', '09:00:00'],
-          ['Expires', '09:00:00', 'EXPIRED'],
-        ] : [
-          ['SAME EVENT', 'WITNESS', 'PHONE'],
-          ['Mon · Till', '08:59:39', '09:00:00'],
-          ['Tue · Tin', '08:32:00', '08:32:21'],
-          ['Fri · Mug tap', '18:30:00', '18:30:21'],
-        ];
-        for (const value of rows.flat()) {
-          const cell = document.createElement('span');
-          cell.textContent = value;
-          slip.append(cell);
-        }
+      slip.dataset.proof = evidence ?? '';
+      if (evidence === 'mugs') {
+        slip.style.setProperty('--cup', cssUrl(art2dUrl('lockin-icons-cup')));
+      } else if (evidence) {
+        showClues(slip, evidence, !!recalled);
       }
       speaker.textContent = name;
       line.textContent = text;

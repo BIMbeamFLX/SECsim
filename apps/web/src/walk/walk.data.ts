@@ -100,7 +100,7 @@ export const TURN_CALLS: readonly { readonly atM: number; readonly text: string 
 /**
  * Where the banter plays, metres along: between the calls and the gags, so that at the kick's
  * top speed an exchange ends before the next call (walk/lines.ts lets a call go first anyway).
- * The last one ("Where does this end?") plays after the last call, before the tunnel.
+ * The hint for Tuesday plays after the last call, before the tunnel.
  */
 export const BANTER_AT_M: readonly number[] = [60, 320, 910];
 
@@ -112,12 +112,12 @@ export const WALK_BANTER: readonly (readonly WalkLine[])[] = [
     { who: 'bitblitboi', text: 'I trace everything. Ask my toaster.' },
   ],
   [
-    { who: 'bitblitboi', text: 'Why does the rabbit know the way?' },
-    { who: 'shadrach', text: 'Nobody gave it a map. It made its own.' },
+    { who: 'bitblitboi', text: 'How many stops did Juros plan?' },
+    { who: 'shadrach', text: 'Compound walks. Every stop adds a stop.' },
   ],
   [
-    { who: 'you', text: 'Where does this end?' },
-    { who: 'shadrach', text: 'Fish, fire, and a question you will ask all week.' },
+    { who: 'you', text: 'Next stop, the market?' },
+    { who: 'shadrach', text: 'Tuesday. Sardine tin under the flowers.' },
   ],
 ];
 

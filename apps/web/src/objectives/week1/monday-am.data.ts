@@ -68,26 +68,31 @@ export const beats: readonly BeatDef[] = [
         exchange: {
           evidence: 'bakery',
           speaker: 'DONA LURDES · SÉ BAKERY',
-          text: 'One bolo do caco. Your voucher says “expired”. My till says “paid”.',
+          text: 'One bolo do caco. Coffee machine says PAID. It never lies. The milk, sometimes.',
           replies: [
             {
-              label: 'Retry with my spare voucher.',
+              label: 'Cancel. Retry with voucher 02.',
               speaker: 'DONA LURDES',
-              text: 'Two orders. One mouth. I’ll keep the second slip for Friday.',
+              text: 'You cancelled. It paid anyway. Two bolos. One mouth.',
               remember: 'bolo-retry',
             },
             {
               label: 'Keep the slip. Trust the till.',
               speaker: 'DONA LURDES',
-              text: 'The coffee machine has never lied. The milk, sometimes.',
+              text: 'One bolo. If your phone complains, show it the receipt.',
             },
           ],
         },
       },
       {
         atS: 0.3,
+        speaker: 'PHONE · 09:00:00',
+        text: 'ANNEX 08:59:39 · LOCKED',
+      },
+      {
+        atS: 2.6,
         speaker: 'JIN',
-        text: 'Kick-off in the annex. LGTM saved you a seat. And four others.',
+        text: 'Annex open! Kick-off!',
       },
     ],
   },
@@ -100,17 +105,18 @@ export const beats: readonly BeatDef[] = [
         atS: 0.2,
         exchange: {
           speaker: 'SCARF · OFFICE CHAT',
-          text: 'I called on time. Why did you mark me late? Ten minutes for coffee on Friday?',
+          evidence: 'guide',
+          text: 'Your phone says I’m late. Coffee Friday? Ten minutes.',
           replies: [
             {
               label: 'Friday. Two taps on your mug.',
               speaker: 'SCARF',
-              text: 'One tap back. I take your mug to meetings. They still think you work here.',
+              text: 'One tap back. Your mug still goes to meetings.',
             },
             {
               label: 'LGTM, book us a call.',
               speaker: 'LGTM',
-              text: 'Private call booked. I’ve asked the entire office to respect your privacy.',
+              text: 'Private call booked. Everyone’s been notified.',
               remember: 'coffee-invite-bot',
             },
           ],

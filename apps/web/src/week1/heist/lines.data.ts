@@ -56,7 +56,7 @@ export const DAWN = {
   /** BrainOrb's words at the annex door while he waits there (T talks to him). */
   brainorb: [
     'Six sharp. Table tennis. Mandatory. The notice says so. It has a picture of Gigi.',
-    'LGTM reviewed the notice. LGTM approves everything. It is in the name.',
+    'LGTM signed it as “send links now”. That was the instruction.',
   ],
 } as const;
 
@@ -86,8 +86,8 @@ export const CRATE = {
   /** SHADRACH, on the decoy. */
   decoyLine: "06? That's BrainOrb's notice. Whose seal did you trust?",
   /** SHADRACH, for a bica; then he reads the code out. */
-  bica: 'I keep a copy of every notice. A bica and I read it out.',
-  bicaCode: 'Twenty-one. My copy, seal checked twice. The bica checks out too.',
+  bica: 'Seat 4B. Same lion, different paper. A bica for my spare copy?',
+  bicaCode: 'Twenty-one. I checked the seal twice. I’ll check the coffee twice too.',
   /** LGTM's brute force: the security lesson of the day. */
   lgtm: "Tested all 100 codes. It’s 21. My security audit recommends a third digit.",
   /** The caption as the lid comes up. */
@@ -118,11 +118,12 @@ export const BANK = {
   /** The bank, with Monday's photograph (flag "photo", section 3.5). */
   photo: 'Monday’s photo matches. Your Friday coffee break has been reassigned to a quick sync.',
   ticket: `Ticket ${TICKET_NUMBER}`,
-  ticketWords: 'Estimated wait: one halving. Your place is safe with us.',
+  ticketWords: 'Estimated wait: one halving. LGTM ran John McAfee’s antivirus. It quarantined the bank.',
   scan: 'Enter the matrix · scan drawers',
   empty: 'Drawers 01–20 empty. LGTM has declared the entire cabinet empty.',
   deeper: 'Check the next ten',
-  slip: 'Drawer 27 · Sé Bakery · Till stamp 08:59:39. The bank never set the phone clock.',
+  slip: 'Drawer 27 · Sé Bakery · Voucher 01 · Till stamp 08:59:39.',
+  signal: 'Atlantic branch 06 · Depth 60 m. Bank offline. One peer still answering.',
   display: 'Display',
   /** The display once the counter has gone to lunch. */
   closed: `Closed for lunch. Your number: ${TICKET_NUMBER}.`,

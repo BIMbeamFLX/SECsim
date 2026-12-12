@@ -19,7 +19,7 @@ const fits = (p, others) =>
 
 // The design's fixed prints are reserved first, so free ones never crowd them out.
 const FIXED = ['2626', '2261', '3372', '1466', '5333'];
-const chosen = ['0605', '3523', ...FIXED];
+const chosen = [print('Hello'), print('Cello'), ...FIXED];
 const keyText = (who, salt) => `Key of ${who}. Salt: ${salt}`;
 const pageText = (n, body, prev, seal) => `Page ${n}\n${body}\nPage before: ${prev}\nSeal: ${seal}`;
 

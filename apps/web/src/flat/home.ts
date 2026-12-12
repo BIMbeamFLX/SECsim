@@ -9,12 +9,16 @@ import { canWalkHome, createHouse } from './house';
 import { readStored } from '../collectibles/store';
 import { stations } from './home.data';
 import { homePath } from './path';
+import { DAY_NAME, type Day } from '../calendar/days';
+import { LINE_AT, PONCHA } from './evening';
+import { createPoncha } from './poncha';
 import './home.css';
 
 /** Shared by the Sunday story and return visits from the Old Town doorway. */
 export function openHome(
   host: HTMLElement, leave: () => void, party = false,
   planter?: (host: HTMLElement, refresh: () => void) => void,
+  night?: { day: Day; cue: (sound: string) => void },
 ) {
   const renderer = new WebGLRenderer({alpha: true, antialias: true, powerPreference: 'low-power'});
   const root = document.createElement('section');
@@ -48,6 +52,10 @@ export function openHome(
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
   scene.add(house.object, player, sun, lamp, new HemisphereLight(0xfff1dd, 0xc39078, 1.8));
   const pos = player.position;
+  const drink = night && createPoncha(scene, night.day);
+  const hits = drink?.hits ?? [];
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let mixing = false, focus = 0, seconds = -1, hit = 0, caption = -1;
   pos.set(0, 0, 3.3);
   player.rotation.y = Math.PI;
   let closed = false, frame = 0, zoom = false;
@@ -62,6 +70,12 @@ export function openHome(
     }, draw);
   });
   function aim() {
+    if (mixing) {
+      camera.position.set(-4 * (1 - focus), 11, 16);
+      camera.lookAt(0, .99 + focus * .21, 0);
+      camera.updateMatrixWorld();
+      return;
+    }
     const x = zoom ? pos.x : 0, z = zoom ? pos.z : 0;
     camera.position.set(x + 3, 16.95, z + 14);
     camera.lookAt(x, .95, z);
@@ -69,9 +83,15 @@ export function openHome(
   }
   function resize() {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
-    const half = zoom ? Math.max(2.65, 3 * h / w) : Math.max(5.15, 7.1 * h / w);
+    const half = mixing ? Math.max(1.52 - .6 * focus, (2.1 - 1.28 * focus) * h / w)
+      : zoom ? Math.max(2.65, 3 * h / w) : Math.max(5.15, 7.1 * h / w);
     camera.top = half; camera.bottom = -half; camera.right = half * w / h; camera.left = -camera.right;
-    camera.updateProjectionMatrix(); aim(); renderer.setSize(w, h, false); draw();
+    camera.updateProjectionMatrix(); aim();
+    if (renderer.domElement.width !== Math.floor(w * renderer.getPixelRatio()) ||
+        renderer.domElement.height !== Math.floor(h * renderer.getPixelRatio())) {
+      renderer.setSize(w, h, false);
+    }
+    draw();
   }
   const observer = new ResizeObserver(resize);
   observer.observe(canvas); resize();
@@ -88,10 +108,11 @@ export function openHome(
     last = i;
     const lines = stations[i].lines;
     line.textContent = lines[turn++ % lines.length];
-    next.textContent = party && i === 2 ? 'Sleep' : 'Next line';
+    next.textContent = party && i === 2 ? finish : 'Next line';
   }
   function use() {
     if (intro) return;
+    if (mixing) { advance(); return; }
     const near = stations.findIndex(s => Math.hypot(pos.x - s.x, pos.z - s.z) < 1.25);
     if (near < 0) { line.textContent = 'Choose a room below or walk up to the table.'; return; }
     if (party && near === 2 && last === 2) { leave(); return; }
@@ -105,10 +126,66 @@ export function openHome(
   }
   for (const [i, s] of stations.entries()) controls.append(button(s.name, () => go(s.x, s.z, i)));
   controls.append(next);
-  const exit = button(party ? 'Go to bed' : 'Leave flat', leave);
+  const finish = night?.day === 'friday' ? 'Read the messages' : 'Go to bed';
+  const exit = button(party ? finish : 'Leave flat', leave);
   controls.append(exit);
+  const action = button('E · Stir poncha', use);
+  const round = document.createElement('nav');
+  const skip = button(finish, leave);
+  round.hidden = true;
+  round.append(skip, action);
+  bar.append(round);
+  function advance() {
+    if (caption === LINE_AT.length - 1) { leave(); return; }
+    if (seconds < 0) night?.cue('WHISK');
+    seconds = LINE_AT[caption + 1];
+    play(0);
+  }
+  function play(dt: number) {
+    if (!night || !drink || seconds < 0) return;
+    const animate = seconds <= 5.25;
+    seconds += dt;
+    while (hit < hits.length && seconds >= hits[hit]) {
+      night.cue('GLASS');
+      hit++;
+    }
+    if (caption + 1 < LINE_AT.length && seconds >= LINE_AT[caption + 1]) {
+      caption++;
+      line.textContent = PONCHA[night.day][caption + 1];
+      const ended = caption === LINE_AT.length - 1;
+      action.textContent = ended ? 'E · ' + finish : 'E · Next';
+      skip.hidden = ended;
+    }
+    if (animate || !dt) {
+      const t = Math.max(0, Math.min(1, seconds / .86, (5.2 - seconds) / .95));
+      focus = reduced ? 0 : t * t * (3 - 2 * t);
+      drink.step(reduced ? 6 : seconds);
+      resize();
+    }
+  }
   function ready() {
     intro = false;
+    if (night) {
+      mixing = true;
+      pos.set(1.37, 0, .82);
+      player.rotation.y = -2.1;
+      header.firstChild!.textContent = 'OLD TOWN   /   ' + DAY_NAME[night.day] + ' night';
+      lens.hidden = true;
+      const roam = button('Look around', () => {
+        mixing = false;
+        round.hidden = true;
+        controls.hidden = lens.hidden = false;
+        roam.remove();
+        line.textContent = 'Walk with WASD or tap a room. Stay as long as you like.';
+        resize();
+      });
+      header.append(roam);
+      controls.hidden = true;
+      round.hidden = false;
+      line.textContent = PONCHA[night.day][0];
+      resize();
+      return;
+    }
     controls.hidden = false;
     line.textContent = party ? 'FRANCHOVY   ·   Welcome home. Have a seat, or check out the laptops.' :
       'Walk with WASD or tap the floor. Pick a room to look around.';
@@ -129,6 +206,7 @@ export function openHome(
   }
   const ray = new Raycaster(), ground = new Plane(new Vector3(0, 1, 0), 0);
   canvas.onclick = e => {
+    if (mixing || intro) return;
     const b = canvas.getBoundingClientRect();
     ray.setFromCamera(new Vector2((e.clientX - b.left) * 2 / b.width - 1,
       1 - (e.clientY - b.top) * 2 / b.height), camera);
@@ -136,12 +214,13 @@ export function openHome(
     if (at) go(at.x, at.z);
   };
   function key(e: KeyboardEvent) {
-    if (e.ctrlKey || e.metaKey || e.altKey || e.code === 'Tab' || e.code === 'Space' ||
+    if (e.ctrlKey || e.metaKey || e.altKey || e.code === 'Tab' ||
+        (e.code === 'Space' && (!mixing || e.target instanceof HTMLButtonElement)) ||
         (e.code === 'Enter' && e.target instanceof HTMLButtonElement)) return;
     if (e.type === 'keyup') { keys.delete(e.code); return; }
     e.stopImmediatePropagation(); e.preventDefault();
     if (e.repeat) return;
-    if (e.code === 'Escape' && !intro) leave();
+    if ((e.code === 'Escape' || e.code === 'Space') && !intro) leave();
     else if (e.code === 'KeyE' || e.code === 'Enter') use();
     else keys.add(e.code);
   }
@@ -152,7 +231,10 @@ export function openHome(
   let then = performance.now(), moving = false;
   function tick(now: number) {
     frame = requestAnimationFrame(tick);
-    const dt = Math.min(.05, (now - then) / 1000); then = now;
+    const elapsed = (now - then) / 1000;
+    then = now;
+    if (mixing) { if (!document.hidden) play(Math.min(elapsed, .25)); return; }
+    const dt = Math.min(.05, elapsed);
     const down = (a: string, b: string) => Number(keys.has(a) || keys.has(b));
     let dx = down('KeyD','ArrowRight') - down('KeyA','ArrowLeft');
     let dz = down('KeyS','ArrowDown') - down('KeyW','ArrowUp');
@@ -186,7 +268,7 @@ export function openHome(
       window.removeEventListener('keydown', key, true);
       window.removeEventListener('keyup', key, true);
       window.removeEventListener('blur', blur);
-      avatar.dispose(); release.forEach(fn => fn()); house.dispose();
+      avatar.dispose(); release.forEach(fn => fn()); drink?.dispose(); house.dispose();
       sun.dispose(); lamp.dispose(); renderer.dispose(); renderer.forceContextLoss(); root.remove();
     },
   };

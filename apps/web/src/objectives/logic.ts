@@ -87,7 +87,7 @@ export interface Reply {
 }
 
 export interface Exchange {
-  evidence?: 'bakery' | 'clocks';
+  evidence?: 'bakery' | 'clocks' | 'mugs' | 'calendar' | 'guide' | 'cat';
   speaker: string;
   text: string;
   recall?: { flag: W1Flag; text: string };

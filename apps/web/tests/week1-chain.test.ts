@@ -331,7 +331,16 @@ describe('the words of week 1', () => {
     }
   });
 
-  it('introduces LGTM before the first reply and pays off the two cups on Friday', () => {
+  it('cuts straight from Pablo to the stage and answers the mugs after the clock check', () => {
+    const won = BEATS.find((beat) => beat.id === 'won')!;
+    expect(won.steps.filter((step) => step.speaker).map((step) => step.speaker)).toEqual(['PABLO']);
+    const grill = BEATS.find((beat) => beat.id === 'friday-bbq')!;
+    expect(grill.steps.flatMap((step) => step.exchange?.evidence ?? [])).toEqual(['mugs', 'clocks']);
+    expect(grill.steps.filter((step) => step.text).slice(-2).map((step) => step.speaker))
+      .toEqual(['SCARF', 'YOU']);
+  });
+
+  it('introduces LGTM before the first reply and pays off the mug taps on Friday', () => {
     const dialogue = (id: string) => BEATS.find((beat) => beat.id === id)?.steps
       .filter((step) => step.text)
       .map((step) => [step.speaker, step.text]);
@@ -340,7 +349,29 @@ describe('the words of week 1', () => {
       ['BRAINORB', expect.stringMatching(/key/i)],
       ['LGTM', expect.stringMatching(/photo/i)],
     ]);
-    expect(dialogue('coffee')).toContainEqual(['YOU', expect.stringMatching(/two cups/i)]);
-    expect(dialogue('friday-bbq')).toContainEqual(['YOU', expect.stringMatching(/two cups.*ten minutes/i)]);
+    const exchanges = (id: string) => BEATS.find((beat) => beat.id === id)!.steps
+      .flatMap((step) => step.exchange ?? []);
+    expect(exchanges('pablo')[0]).toMatchObject({
+      speaker: 'SCARF · OFFICE CHAT',
+      text: expect.stringContaining('Coffee Friday? Ten minutes.'),
+      replies: [
+        { label: 'Friday. Two taps on your mug.', text: expect.stringContaining('One tap back.') },
+        { remember: 'coffee-invite-bot' },
+      ],
+    });
+    expect(dialogue('coffee')).toContainEqual([
+      'YOU', expect.stringContaining('That tin’s 21 seconds slow. Same as the bakery.'),
+    ]);
+    expect(exchanges('friday-bbq')).toMatchObject([
+      {
+        evidence: 'mugs', speaker: 'SCARF · INCOMING CALL',
+        text: expect.stringMatching(/^TAP TAP\./), recall: { flag: 'coffee-invite-bot' },
+      },
+      { evidence: 'clocks' },
+    ]);
+    expect(dialogue('friday-bbq')?.slice(-2)).toEqual([
+      ['SCARF', 'Am I late?'],
+      ['YOU', 'No. We’ve got ten minutes.'],
+    ]);
   });
 });

@@ -59,8 +59,6 @@ export interface CabinParts {
   strips: MeshBasicMaterial;
   cups: InstancedMesh;
   cupBase: Place[];
-  /** The neighbour's tray top, where his biscuit tin stands. */
-  trayBase: { x: number; y: number; z: number };
   playerSeat: { x: number; y: number; z: number };
   neighbourSeat: { x: number; y: number; z: number };
   /** The painted atlas, or null without a DOM. */
@@ -172,7 +170,7 @@ function glazing(
 function props(
   root: Group,
   quality: CabinQuality,
-): Pick<CabinParts, 'cups' | 'cupBase' | 'trayBase'> & {
+): Pick<CabinParts, 'cups' | 'cupBase'> & {
   triangles: number;
 } {
   const rng = createRng('intro:cabin:colours');
@@ -184,7 +182,8 @@ function props(
     const at = cupRecess(SEAT_X[p.col], ROW_Z[p.row]);
     cupBase.push({ x: at.x, y: top, z: at.z, yaw: rng.range(0, Math.PI * 2) });
   }
-  const pz = ROW_Z[PLAYER_ROW] - SEAT.trayAheadM;
+  const shadrach = cupRecess(SEAT_X[1], ROW_Z[PLAYER_ROW]);
+  cupBase.push({ x: shadrach.x, y: top, z: shadrach.z });
   const own = cupRecess(SEAT_X[0], ROW_Z[PLAYER_ROW]);
   cupBase.push({ x: own.x, y: top, z: own.z });
   const cup = new Mesher();
@@ -237,7 +236,6 @@ function props(
   return {
     cups,
     cupBase,
-    trayBase: { x: SEAT_X[1] - 0.04, y: top, z: pz + 0.02 },
     triangles: cup.triangleCount * cupBase.length,
   };
 }
@@ -276,7 +274,6 @@ export function buildCabin(view: Texture, quality: CabinQuality = 'medium'): Cab
     strips,
     cups: p.cups,
     cupBase: p.cupBase,
-    trayBase: p.trayBase,
     playerSeat: { x: SEAT_X[0], y: SEAT.panY + 0.03, z: rz + 0.04 },
     neighbourSeat: { x: SEAT_X[1], y: SEAT.panY + 0.03, z: rz + 0.04 },
     atlas,

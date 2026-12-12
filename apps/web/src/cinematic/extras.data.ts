@@ -1,9 +1,7 @@
 /**
- * Grey extras of the intro (Felix, 2026-11-29: "alle Leute einfach grau machen im Intro außer
- * die was reden"). After the office every human figure that does not speak in its scene is drawn
- * in one matte neutral grey: the people who still live on the Time-Savings Bank's clock. Who
- * keeps colour comes from the speakers of script/lines.ts through SPEAKER_FIGURES and the scene
- * of the shots that cue their lines; values here only.
+ * After the office, only people with lines in the current scene keep their colour.
+ * Matte grey marks those still living on the Time-Savings Bank's clock.
+ * SPEAKER_FIGURES maps speakers in script/lines.ts to the figures in each shot.
  */
 export const EXTRAS = {
   /**
@@ -43,7 +41,7 @@ export const EXTRAS = {
 export const SPEAKER_FIGURES: Readonly<Record<string, readonly string[]>> = {
   PLAYER: ['builder'],
   YOU: ['builder'],
-  NEIGHBOUR: ['pax_neighbour'],
+  SHADRACH: ['shadrach'],
   /** The tour guide of s22: the last of the cruise group by the bus (arrival.ts TOURISTS). */
   GUIDE: ['cruise-guide'],
   /** The manager of s05 (office.ts). */

@@ -1314,16 +1314,56 @@ describe('the ticket at FIAT LUX', () => {
 });
 
 describe('the FIAT LUX room’s encounter', () => {
+  it('opens drawers by hand and finds the stamped slip after an empty envelope', () => {
+    vi.useFakeTimers();
+    const events = hear('ticket-taken', 'bank-left');
+    const room = openRoom('fiat-bank', 0);
+    room.button(BANK.take).click();
+    expect(room.has('21')).toBe(false);
+    room.button(BANK.scan).click();
+    const drawerLabels = room.host.all().filter((node) => node.tag === 'button')
+      .map((node) => node.attrs.get('aria-label')).filter(Boolean);
+    expect(drawerLabels).toEqual(Array.from({ length: 10 }, (_, i) => `Drawer ${21 + i}`));
+    room.button('21').click();
+    expect(room.message()).toContain('empty envelope');
+    expect(room.message()).toContain('Air mail');
+    expect(room.host.textContent).not.toContain(BANK.signal);
+    room.show(1);
+    vi.advanceTimersByTime(BANK.tickS * 1000);
+    room.show(0);
+    expect(room.button('21').dataset.open).toBe('empty');
+    room.button('30').click();
+    expect(room.message()).toContain('Drawer 30');
+    room.button('27').click();
+    expect(room.message()).toBe(BANK.slip);
+    expect(room.button('27').dataset.open).toBe('slip');
+    room.button('24').click();
+    room.button(BANK.deeper).click();
+    expect(room.message()).toBe(BANK.slip);
+    expect(room.host.textContent.split(BANK.signal)).toHaveLength(2);
+    expect(room.screen()).toBe(servingLine(2));
+    expect(room.has(BANK.keep)).toBe(true);
+    vi.advanceTimersByTime((BANK.waitS - BANK.tickS) * 1000);
+    expect(room.screen()).toBe(BANK.closed);
+    expect(events).toEqual([['ticket-taken', { photo: false }], ['bank-left', { waited: true }]]);
+    vi.advanceTimersByTime(LUNCH_MS);
+    expect(room.left()).toBe(1);
+  });
+
   it('lets the player find the slip past twenty gaps without restarting the queue', () => {
     vi.useFakeTimers();
     const events = hear('ticket-taken', 'bank-left');
     const room = openRoom('fiat-bank', 0);
     room.button(BANK.take).click();
+    const ticket = room.cards()[0]!;
+    expect(ticket.textContent).toContain('John McAfee');
+    expect(ticket.textContent).not.toContain(BANK.signal);
     room.button(BANK.scan).click();
     expect(room.message()).toBe(BANK.empty);
     vi.advanceTimersByTime(BANK.tickS * 1000);
     room.button(BANK.deeper).click();
     expect(room.message()).toBe(BANK.slip);
+    expect(ticket.textContent).toContain(BANK.signal);
     expect(room.screen()).toBe(servingLine(2));
     room.button(BANK.keep).click();
     expect(events).toHaveLength(2);

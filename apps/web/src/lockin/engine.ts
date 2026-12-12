@@ -24,7 +24,7 @@ export type Puzzle = 'boxes' | 'key' | 'ledger' | 'coins';
 /** The three lamps on the coffee machine. */
 export type Lamp = 'key' | 'ledger' | 'coins';
 /** Who solved a puzzle; anything but "self" is shared credit or a shortcut. */
-export type Solver = 'self' | 'bitblitboi' | 'clanker' | 'bank';
+export type Solver = 'self' | 'sandwich' | 'bitblitboi' | 'clanker' | 'bank';
 /** The four walls; one fixed camera each. */
 export type Wall = keyof typeof WALLS;
 /** A note on the cork board. */
@@ -39,7 +39,7 @@ export type Against = 'printed' | 'captain';
 /** Everything that can happen in the room. */
 export type Action =
   | { type: 'examine'; target: HotspotId }
-  | { type: 'use'; item: ItemId; target: HotspotId }
+  | { type: 'use'; item: ItemId; target: HotspotId; by?: 'sandwich' }
   | { type: 'combine'; a: ItemId; b: ItemId }
   | { type: 'detach' }
   | { type: 'dial'; lock: 'drawer' | 'glass' | 'checker'; code: string }
@@ -223,7 +223,9 @@ const receiptKey = (r: Receipt | null): string => (r ? `${r.against[0]}${flag(r.
  * Pages pressed count only for page 3 there: no rule reads another page's press.
  */
 export function stateKey(s: RoomState, full = false): string {
-  const solved = PUZZLES.map((p) => s.solved[p]?.[0] ?? '-').join('');
+  const solved = PUZZLES.map((p) =>
+    s.solved[p] === 'sandwich' ? 'S' : (s.solved[p]?.[0] ?? '-'),
+  ).join('');
   const helped = PUZZLES.map((p) => flag(s.bitHelped[p]));
   if (full) {
     return [
@@ -725,6 +727,11 @@ export function reduce(state: RoomState, action: Action): Step {
     case 'use':
       s.focus = puzzleOf(action.target) ?? s.focus;
       use(s, action.item, action.target, lines);
+      if (action.by === 'sandwich') {
+        for (const p of PUZZLES) {
+          if (!state.solved[p] && s.solved[p]) s.solved[p] = 'sandwich';
+        }
+      }
       break;
     case 'combine':
       combine(s, action.a, action.b, lines);

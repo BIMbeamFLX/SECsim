@@ -14,7 +14,6 @@
 import { demoEndsAfterWeek1 } from '../../../buildFlags';
 import { DAYS } from '../../../calendar/days';
 import { readStored } from '../../../collectibles/store';
-import { tableSlot } from '../../../table/model';
 import { timesWord } from '../../../flat/logic';
 import type { HeistHaul } from '../../../lockin/rooms/w1.heist';
 import {
@@ -92,7 +91,6 @@ export function weekTally(state: WalletState | null): WeekTally {
 export function endCardRows(wallet: WalletState | null, flags: FlagReader): string[] {
   const week = weekTally(wallet);
   const haul = haulOf(flags);
-  const slot = tableSlot(flags);
   const { items, sealParts } = END_CARD;
   const notice = flags.has('notice')
     ? [sealParts.notice]
@@ -114,7 +112,7 @@ export function endCardRows(wallet: WalletState | null, flags: FlagReader): stri
     }),
     seals.length > 0 ? fillLine(END_CARD.seals, { seals: seals.join(', ') }) : END_CARD.noSeals,
     ...(flags.has('photo') ? [photo] : []),
-    slot ? fillLine(END_CARD.table, { slot }) : END_CARD.demo,
+    END_CARD.demo,
   ];
 }
 

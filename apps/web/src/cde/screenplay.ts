@@ -59,9 +59,9 @@ export const STAGES: Record<string, Stage> = {
   },
   '09': {
     day: 'Friday · Demo',
-    refs: ['script:apps/web/src/table/workshop.data.ts', 'obj:lock-in', 'obj:play-match', 'obj:demo-w1'],
+    refs: ['obj:lock-in', 'obj:play-match', 'obj:demo-w1'],
     extra: ['lockin/rooms/w1.words.ts'],
-    review: 'Steal the Table is the main route. Proof of Coffee is optional. Both lead to the match before the demo.',
+    review: 'Brew in the annex. Win the courtyard match. Does the show use the same coffee machine?',
   },
   '10': {
     day: 'Friday · Evening',

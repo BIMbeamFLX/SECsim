@@ -91,9 +91,18 @@
   margin-top: 12px;
   padding: 9px 6px;
   background: #fff4d5;
+  border-block: 2px dashed #a49980;
   color: #181a16;
   font: 700 14px/1.4 ui-monospace, monospace;
   white-space: pre-wrap;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .market-relay output:not([hidden]) { animation: tin-print .32s ease-out; }
+}
+@keyframes tin-print {
+  from { clip-path: inset(0 0 100%); }
+  to { clip-path: inset(0); }
 }
 
 .market-relay p {

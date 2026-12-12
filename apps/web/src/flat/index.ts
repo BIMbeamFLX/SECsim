@@ -12,6 +12,7 @@ import { createFlatCatch } from './catch';
 import { dayCardLines } from './logic';
 import { createSleepCard, morningAfter } from './sleep';
 import { openHome } from './home';
+import { NIGHTS } from './evening';
 
 /** Seconds of calm after the catch objective starts before the fob flies. */
 const CATCH_DELAY_S = 0.4;
@@ -19,7 +20,9 @@ const CATCH_DELAY_S = 0.4;
 /** What the flat needs from the game. */
 export interface FlatOptions {
   dinnerPlaying(): boolean;
-  goToBed(): void;
+  goToBed(step: string): void;
+  cue(speaker: string): void;
+  atBedDoor(): boolean;
   container: HTMLElement;
   /** The flat's door on its wall, or null when no wall was found. */
   door: WallSpot | null;
@@ -55,6 +58,8 @@ export interface Flat {
   /** One frame; true while CATCH! or the sleep card holds the input. */
   update(dt: number, interact: boolean): boolean;
   readonly active: boolean;
+  /** Visit the table on the way to the two bedside messages. */
+  beforeNotes(read: () => boolean): boolean;
   indoorLine(by: string, text: string): boolean;
   /** A beat action of the story ("sleep", "wake"). */
   act(action: string): void;
@@ -66,7 +71,32 @@ export interface Flat {
 export function createFlat(options: FlatOptions): Flat {
   let home: ReturnType<typeof openHome> | undefined;
   let talking = false;
-  function closeHome() { home?.dispose(); home = undefined; }
+  let visiting = '';
+  let readTonight = false;
+  function closeHome() {
+    home?.dispose();
+    home = undefined;
+    visiting = '';
+    talking = false;
+  }
+  function visit(step: string, finish: () => void, dinner = false): boolean {
+    const day = NIGHTS.get(step);
+    if (!day || home) return false;
+    try {
+      home = openHome(options.container, () => {
+        closeHome();
+        if (options.objective() === step) finish();
+      }, true, undefined, { day, cue: options.cue });
+      visiting = step;
+      talking = dinner;
+      if (!dinner) home.ready();
+      return true;
+    } catch (error) {
+      closeHome();
+      console.warn('Could not open the flat', error);
+      return false;
+    }
+  }
   let pressQueued = false;
   const game = createFlatCatch({
     container: options.container,
@@ -94,16 +124,25 @@ export function createFlat(options: FlatOptions): Flat {
   }
 
   return {
+    beforeNotes(read) {
+      if (readTonight || options.objective() !== 'bedside-notes') return read();
+      return visit('bedside-notes', () => { readTonight = read(); }) || read();
+    },
     update(dt: number, interact: boolean): boolean {
+      const step = options.objective();
+      if (step !== 'bedside-notes') readTonight = false;
       if (home) {
         if (options.dinnerPlaying()) return true;
-        if (options.objective() === 'sleep') {
+        if (step === visiting) {
           if (talking) home.ready();
           talking = false;
           return true;
         }
         closeHome();
       }
+      if (interact && step && step !== 'bedside-notes' && NIGHTS.has(step)
+          && options.atBedDoor() && !options.blocked()
+          && visit(step, () => options.goToBed(step))) return true;
       sleep.update(dt);
       const press = interact || pressQueued;
       pressQueued = false;
@@ -126,15 +165,7 @@ export function createFlat(options: FlatOptions): Flat {
     },
     act(action: string): void {
       if (action === 'housewarming' && !home) {
-        talking = true;
-        try {
-          home = openHome(options.container, () => {
-            closeHome();
-            options.goToBed();
-          }, true);
-        } catch (error) {
-          console.warn('Could not open the flat', error);
-        }
+        visit('sleep', () => options.goToBed('sleep'), true);
       }
       if (action === 'sleep') {
         night = options.day();

@@ -28,11 +28,11 @@ export function sleepStep(
   return {
     id,
     verb: 'sleep',
-    text: BED.text,
+    text: day === 'sunday' ? BED.text : 'Poncha with the flatmates · E at the door',
     label: BED.label,
     target: { kind: 'door', frontM: BED.frontM },
     useM: BED.useM,
-    usePrompt: BED.usePrompt,
+    usePrompt: day === 'sunday' ? BED.usePrompt : 'E · Join the flatmates',
     beat: 'sleep',
     next,
     ringM: 1,

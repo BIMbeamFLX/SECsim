@@ -38,6 +38,8 @@ export interface ResultInfo {
   longestRally: number;
   /** Name of the item won, if the win gave a new one. */
   reward: string | null;
+  /** The handheld's saved sync time, only for a W1 win. */
+  consoleSync: string | null;
   /** One line under the score, e.g. the welcome match's next step. */
   note?: string;
 }
@@ -323,6 +325,21 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
     ctx.beginPath();
     ctx.ellipse(p.x, p.y, r, r * 0.43, 0, 0, Math.PI * 2);
     ctx.stroke();
+
+    // Pop away from the kick so the ball and Pablo's return stay readable.
+    ctx.save();
+    ctx.translate(p.x - dir * p.scale * 0.46, p.y - p.scale * (0.07 + 0.14 * t));
+    ctx.rotate(-dir * 0.13);
+    ctx.globalAlpha = Math.min(1, (1 - t) * 4);
+    ctx.font = `italic 900 ${p.scale * 0.16}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.lineWidth = p.scale * 0.034;
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = '#392312';
+    ctx.fillStyle = '#ffdf78';
+    ctx.strokeText('BOING!', 0, 0);
+    ctx.fillText('BOING!', 0, 0);
+    ctx.restore();
   }
 
   function drawNet(): void {
@@ -501,8 +518,18 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
       element('p', 'pp-text', card).textContent =
         `${result.score} · longest rally ${result.longestRally}`;
       if (result.reward) {
-        element('p', 'pp-reward', card).textContent =
-          `New in your tech stack: ${result.reward}. Find it bottom left.`;
+        element('p', 'pp-reward', card).textContent = result.consoleSync
+          ? `${result.reward} added to your tech stack.`
+          : `New in your tech stack: ${result.reward}. Find it bottom left.`;
+      }
+      if (result.consoleSync) {
+        const loan = element('figure', 'pp-loan', card);
+        const lcd = element('div', 'pp-handheld', loan);
+        element('span', '', lcd).textContent = 'TUE · TIN SYNC';
+        element('strong', '', lcd).textContent = result.consoleSync;
+        element('figcaption', '', loan).textContent =
+          // needs Pablo's release
+          'Pablo lends you his old handheld. Fátima synced it to the sardine tin.';
       }
       if (result.note) element('p', 'pp-small', card).textContent = result.note;
       const row = element('div', 'pp-row', card);

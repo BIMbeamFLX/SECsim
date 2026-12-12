@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isTextureName } from '../src/render/texgen';
+import { FRAGMENT_SPLAT } from '../src/world/layers/terrain/shader.glsl';
 import {
   TERRAIN_LAYERS,
   layerTint,
@@ -16,6 +17,17 @@ import {
 const rgba = (pixels: number[][]): Uint8Array => Uint8Array.from(pixels.flat());
 
 describe('terrain layers', () => {
+  it('keeps poios in the bay and replaces their repeating risers on the airport coast', () => {
+    const coast = FRAGMENT_SPLAT.replace(
+      /#ifdef SEC_AIRPORT_COAST([\s\S]*?)(?:#else[\s\S]*?)?#endif/g, '$1',
+    );
+    expect(FRAGMENT_SPLAT).toContain('fract(secPh)');
+    expect(coast).not.toContain('secPh');
+    expect(coast).toContain('secBrush');
+    expect(coast.indexOf('secSpec *= 0.035')).toBeGreaterThan(coast.indexOf('secWet'));
+    expect(coast).toContain('secRough = max(secRough, 0.92)');
+  });
+
   it('fall back to generated sets and keep the rock layers adjacent', () => {
     const ids = TERRAIN_LAYERS.map((spec) => spec.id);
     expect(new Set(ids).size).toBe(ids.length);

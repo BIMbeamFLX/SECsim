@@ -23,4 +23,4 @@ Use real participants only by opt-in and within the approved scope. No invented 
 
 ## Decisions to preserve
 
-The office clock lasts 21 seconds. Keep the first interactive challenge behind the loading check. Friday goes from Steal the Table to the courtyard match, the demo and the grill. The escape room remains optional. Match the prescribed test route to 81,496 sats. Different purchases change that balance. The private beta ends at the Week 1 receipt.
+The office clock lasts 21 seconds. Keep the first interactive challenge behind the loading check. Friday opens with the skippable escape room. Sandwich can solve it. A single courtyard match leads to the demo and the grill. The flatmates meet over poncha every night. The phone inbox is optional. Match the prescribed test route to 81,496 sats. Different purchases change that balance. The private beta ends at the Week 1 receipt.

@@ -513,9 +513,11 @@ describe('interactive exchanges', () => {
     expect(first.story.objective()?.id).toBe('to-lido');
     const last = visit('bbq-friday', first.memory);
     last.story.update(60, at, false);
+    expect(last.story.upcoming()?.id).toBe('bbq-friday');
     expect(last.prompts[0]).toMatch(index ? /entire office/ : /quick sync/);
     expect(last.story.reply(index)).toBe(true);
     run(last.story, 8, at);
+    expect(last.story.upcoming()?.id).toBe('bbq-friday');
     expect(last.prompts[1]).toMatch(/One order/);
     expect(last.story.reply(index)).toBe(true);
     expect(last.said.at(-1)).toContain('Airport Wi-Fi');

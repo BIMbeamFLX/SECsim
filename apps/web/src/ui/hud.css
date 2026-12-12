@@ -142,6 +142,39 @@
   border-block: 2px dashed #847963;
   text-wrap: nowrap;
 }
+.story-evidence[data-proof=mugs]:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  background: none;
+  border: 0;
+  margin: 0 auto;
+  padding: 0;
+}
+.story-evidence[data-proof=mugs]::before,
+.story-evidence[data-proof=mugs]::after {
+  content: "";
+  width: clamp(32px, 6vh, 68px);
+  aspect-ratio: 1;
+  background: #fff3d6;
+  mask: var(--cup) center / contain no-repeat;
+}
+.story-evidence[data-proof=mugs]::after { background: var(--ui-orange); }
+@media (prefers-reduced-motion: no-preference) {
+  .story-evidence[data-proof=mugs]::before { animation: mug-knock .56s ease-in-out; }
+  .story-evidence[data-proof=mugs]::after { animation: mug-tumble .78s .16s ease-out both; }
+}
+@keyframes mug-knock {
+  0% { transform: translateX(-90%) rotate(-22deg); }
+  32%, 65% { transform: translateX(13%) rotate(18deg); }
+  48%, 100% { transform: translateX(-12%); }
+}
+@keyframes mug-tumble {
+  0%, 26% { transform: translateX(6%); }
+  13% { transform: translateX(18%) rotate(12deg); }
+  59% { transform: translate(75%, -38%) rotate(85deg); }
+  84% { transform: translateX(130%) rotate(115deg); }
+  100% { transform: translateX(138%) rotate(90deg); }
+}
 .story-evidence span:nth-child(-n+3) { border-bottom: 1px solid currentColor; }
 .story-evidence span:nth-child(3n) { color: #992910; text-align: right; }
 .story-evidence[data-proof=clocks] {
@@ -508,3 +541,23 @@
     max-width: calc(100vw - 2 * var(--ui-edge) - 2 * var(--ui-touch) - 2 * var(--ui-gap));
   }
 }
+
+/* A single optional preview below the phone, out of the controls and the goal chip. */
+.hud-top-right > .hud-menu-button { position: relative; }
+.hud-unread {
+  position: absolute; right: -5px; top: -6px;
+  padding: 2px 5px; min-width: 1.45em; box-sizing: border-box;
+  border-radius: 1em; background: var(--ui-orange); color: var(--ui-ink);
+  font: 800 12px/1.2 var(--ui-font);
+}
+.hud-message {
+  top: calc(var(--ui-edge) + var(--ui-touch) + var(--ui-gap));
+  right: var(--ui-edge); width: min(320px, 85vw);
+  text-align: left; pointer-events: auto; cursor: pointer;
+  font-family: var(--ui-font); font-size: var(--ui-fs-s);
+}
+.hud-message strong { display: block; color: var(--ui-orange); margin-bottom: 2px; }
+.hud-message span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; }
+.hud-message:hover, .hud-message:focus-visible { border-color: var(--ui-orange); }
+.hud-unread[hidden], .hud-message[hidden] { display: none; }

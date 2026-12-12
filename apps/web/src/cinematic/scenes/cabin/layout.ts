@@ -229,17 +229,16 @@ export const POV_SHOTS: ReadonlySet<string> = new Set([
   's16',
   's19b',
 ]);
-/** Two-shot over the aisle at the player and the neighbour, closer than v1's shot 13. */
+/** Looking back from the front row keeps 4A clear of Shadrach’s mane in 4B. */
 const TWO_SHOT: CameraKey = {
-  pos: [0.28, 1.38, rz - 0.6],
-  target: [-1.18, 1.0, rz - 0.04],
-  fov: 44,
+  pos: [-0.98, 1.31, rz - 0.54],
+  target: [-1.12, 1.07, rz + 0.055],
+  fov: 65,
 };
-/** s11b: seat 4B is taken when the player looks up from the seat pocket. */
 const GATE_TWO_SHOT: CameraKey = {
-  pos: [0.3, 1.36, rz - 0.62],
-  target: [-1.16, 1.0, rz - 0.02],
-  fov: 46,
+  pos: [-1.14, 1.4, rz - 0.54],
+  target: [-1.16, 1.03, rz + 0.03],
+  fov: 67,
 };
 
 /**
@@ -250,7 +249,7 @@ export const CABIN_PANEL_CAMERA: Readonly<Record<string, CameraKey>> = {
   // Chapter 3 at the gate: high over row 1, down past 2C to the player at the window.
   's11.main': { pos: [-0.75, 1.78, -2.42], target: [-0.95, 0.98, -0.62], fov: 58 },
   's11b.main': GATE_TWO_SHOT,
-  's11c.main': { pos: [0.12, 1.3, rz - 0.5], target: [-1.15, 1.02, rz - 0.02], fov: 40 },
+  's11c.main': TWO_SHOT,
   ...Object.fromEntries(
     ['z0', 'z1', 'z2', 'z3', 'z4', 'z5', 'z6'].map((id) => [`${id}.bg`, TWO_SHOT]),
   ),
@@ -265,7 +264,7 @@ export const CABIN_PANEL_CAMERA: Readonly<Record<string, CameraKey>> = {
   's16.main': { pos: [-1.3, 1.2, rz + 0.06], target: [-1.24, 0.74, -0.52], fov: 60 },
   's19.main': { pos: [0.1, 1.72, -3.95], target: [-0.1, 0.95, 4.0], fov: 54 },
   's19.seat': { pos: [-0.18, 1.15, -2.22], target: [-0.5, 0.5, -1.74], fov: 34 },
-  's19b.top': { pos: [-1.3, 1.18, rz + 0.04], target: [-0.15, 1.5, rz - 0.05], fov: 50 },
+  's19b.top': { pos: [-1.3, 1.18, rz + 0.04], target: [-0.15, 1.36, rz - 0.05], fov: 50 },
 };
 
 /** Roll of a panel camera, radians: the crosswind tilts s16 (none if reduced). */

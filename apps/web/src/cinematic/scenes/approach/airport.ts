@@ -301,6 +301,8 @@ export function buildAirportPatch(
     Math.min(settings.anisotropy, options.renderer.capabilities.getMaxAnisotropy()),
   );
   owned.push(terrain);
+  // At the low approach camera, repeated 2.8 m terrace risers read as contour lines.
+  terrain.material.defines = { ...terrain.material.defines, SEC_AIRPORT_COAST: 1 };
   const shiftMaps = shiftTerrainMaps(terrain.material, grid, data);
   const strides = lodStrides(settings.terrainStride);
   for (const rect of terrainTileRects(grid, TILE_CELLS)) {

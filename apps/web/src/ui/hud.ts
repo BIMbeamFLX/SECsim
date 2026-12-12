@@ -1,4 +1,6 @@
 import { createPhoneMap } from './phone-map';
+import { createMessages } from './messages';
+import type { createInbox } from '../week1/inbox';
 import type { InteriorEntrance } from '../interiors/doors';
 import type { MissionProgress } from '../missions/progress';
 import './hud.css';
@@ -94,6 +96,8 @@ export interface Hud {
 export interface HudOptions {
   /** The weeks over the game's one quest log; there is no second instance. */
   missionProgress: MissionProgress;
+  inbox?: ReturnType<typeof createInbox>;
+  messagesBlocked?: () => boolean;
   onOuting?: MenuOptions['onOuting'];
   /** Called on the clock key (N): move the time of day on by one hour. */
   onSkipHour?: () => void;
@@ -293,6 +297,16 @@ export function createHud(
   menuButton.title = `SicherPhone (${UI_KEYS.menuLabel})`;
   menuButton.setAttribute('aria-label', 'Open phone');
   menuButton.append(icon(MENU_BUTTON_ICON, { size: 'l' }));
+  const unread = el('span', 'hud-unread', menuButton);
+  const preview = el('button', 'hud-panel hud-message', container);
+  preview.type = 'button';
+  preview.setAttribute('aria-live', 'polite');
+  unread.hidden = preview.hidden = true;
+  const sender = el('strong', '', preview);
+  const excerpt = el('span', '', preview);
+  const inbox = options.inbox;
+  const messages = inbox && createMessages(inbox);
+  let previewUntil = 0;
   const hints = el('div', 'hud-panel hud-hints', topRight);
 
   const prompt = el('div', 'hud-panel hud-prompt', bottom);
@@ -311,6 +325,8 @@ export function createHud(
   let mapPosition = { x: 0, z: 0 };
   const menu = createMenu(container, {
     progress: options.missionProgress,
+    messages,
+    onToggle: () => { preview.hidden = true; },
     onOuting: options.onOuting,
     hasVenue: nr => data.locations.some(place => place.nr === nr),
     map: createPhoneMap(data, () => mapPosition),
@@ -329,6 +345,32 @@ export function createHud(
       },
     },
   });
+  function canRead(): boolean {
+    return !!inbox && !menu.state.open && !blocked() && !options.messagesBlocked?.();
+  }
+  function readMessages(): void {
+    if (canRead()) menu.dispatch({ type: 'show', tab: 'messages' });
+  }
+  preview.addEventListener('click', readMessages);
+  function updateMail(now: number): void {
+    if (!inbox) return;
+    const count = inbox.unread();
+    unread.hidden = !count;
+    updateText(unread, String(count));
+    const incoming = inbox.preview();
+    if (!incoming || !canRead() || now < quietUntil) {
+      preview.hidden = true;
+      previewUntil = 0;
+      return;
+    }
+    if (!previewUntil || excerpt.textContent !== incoming.text) {
+      sender.textContent = incoming.from + '   ·   J to read';
+      excerpt.textContent = incoming.text;
+      previewUntil = now + 4700;
+    }
+    preview.hidden = now >= previewUntil;
+    if (preview.hidden) inbox.dismiss();
+  }
   menuButton.addEventListener('click', () => {
     if (!blocked()) menu.dispatch({ type: 'toggle' });
     menuButton.blur();
@@ -373,6 +415,9 @@ export function createHud(
     if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code === UI_KEYS.menu) {
       if (menu.state.open || !blocked()) menu.dispatch({ type: 'toggle' });
+    } else if (event.code === UI_KEYS.messages) {
+      if (menu.state.open && menu.state.tab === 'messages') menu.dispatch({ type: 'close' });
+      else readMessages();
     } else if (event.code === UI_KEYS.map) {
       if (!menu.state.open && blocked()) return;
       event.preventDefault();
@@ -400,6 +445,7 @@ export function createHud(
       const now = performance.now();
       if (now - lastUpdate < UPDATE_INTERVAL_MS) return;
       lastUpdate = now;
+      updateMail(now);
 
       const riding = typeof state.vehicleKmh === 'number';
       // The hints start their time when the HUD first shows (after the intro), and get a

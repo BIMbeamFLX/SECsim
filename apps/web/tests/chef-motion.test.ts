@@ -1,5 +1,9 @@
-import { Bone, Group, Quaternion, Ray, Scene, Vector3, type Object3D } from 'three';
+import {
+  Bone, BufferGeometry, Float32BufferAttribute, Group, Mesh, MeshStandardMaterial,
+  Quaternion, Ray, Scene, Vector3, type Object3D,
+} from 'three';
 import { describe, expect, it } from 'vitest';
+import { chefProps } from '../src/npc/chefProps';
 import { chefStation, greetChef, poseChef, restoreChef } from '../src/npc/chef';
 
 function joint(parent: Object3D, name: string, x: number, y: number, z: number): Bone {
@@ -37,6 +41,21 @@ function cook(drum: boolean) {
 }
 
 describe('Zé at the coals', () => {
+  it('limits the sage colour to the polo, leaving the other three atlas tiles alone', () => {
+    const actor = new Mesh(new BufferGeometry(), new MeshStandardMaterial());
+    actor.material.name = 'atlas:pax_dad';
+    const uv = [0.25, 0.75, 0.75, 0.75, 0.25, 0.25, 0.75, 0.25];
+    actor.geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2));
+    const props = chefProps(actor, actor, actor, actor);
+    const colors = actor.geometry.getAttribute('color');
+    expect(actor.material.vertexColors).toBe(true);
+    expect(colors.getX(0)).toBeCloseTo(16.26);
+    expect(Array.from(colors.array).slice(3)).toEqual(Array(9).fill(1));
+    props.dispose();
+    actor.geometry.dispose();
+    actor.material.dispose();
+  });
+
   it.each([false, true])('holds the skewer throughout the turn (drum %s)', (drum) => {
     const { actor, guest, back, scene, station } = cook(drum);
     const skewer = actor.getObjectByName('chef-skewer')!;

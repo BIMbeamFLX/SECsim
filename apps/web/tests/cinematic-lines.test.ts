@@ -161,7 +161,15 @@ describe('quote slots (script/quotes.ts)', () => {
       expect(quote).not.toBeNull();
       if (!quote) continue;
       expect(sentenceCount(quote.en), slot.id).toBeLessThanOrEqual(2);
-      expect(sentenceCount(quote.original), slot.id).toBeLessThanOrEqual(2);
+      if (quote.ownTranslation) {
+        expect(quote.credit, slot.id).toContain('own translation');
+        expect(quote.originalLanguage, slot.id).toBe('de');
+        expect(quote.originalSha256, slot.id).toMatch(/^[0-9a-f]{64}$/);
+        expect(quote.originalSentences, slot.id).toBe(sentenceCount(quote.en));
+      } else {
+        expect(quote.originalLanguage, slot.id).toBe('en');
+        expect(quote.original, slot.id).toBe(quote.en);
+      }
       for (const field of [
         quote.author,
         quote.work,
@@ -176,7 +184,6 @@ describe('quote slots (script/quotes.ts)', () => {
       }
       expect(quote.checkedOn, slot.id).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(quote.sourceUrl, slot.id).toMatch(/^https:\/\//);
-      if (quote.ownTranslation) expect(quote.credit, slot.id).toContain('own translation');
     }
   });
 

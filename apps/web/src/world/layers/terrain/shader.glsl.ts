@@ -216,6 +216,12 @@ float secQuay = secWC * smoothstep(14.0, 8.0, secH) * smoothstep(0.30, 0.14, sec
 secWC -= secQuay;
 secPaved += secQuay;
 
+#ifdef SEC_AIRPORT_COAST
+// Low grazing views across the headland. Let the hillside follow the surveyed relief.
+const float secTerr = 0.0;
+const float secRiser = 0.0;
+float secCrop = secBlob;
+#else
 // Terraces (poios): bands along the contour lines, treads flat, risers dry stone walls.
 float secPh = secP.y / 2.8 + (secMid - 0.5) * 1.6;
 float secPhW = max(fwidth(secPh), 0.02);
@@ -228,6 +234,7 @@ float secRiser = smoothstep(0.80, 0.80 + secPhW, secFr)
   * (1.0 - smoothstep(1.0 - secPhW, 1.0, secFr));
 vec2 secCell = floor((secXZ + secWarp * 30.0) / 38.0);
 float secCrop = secHash12(secCell + vec2(floor(secPh) * 13.0 * step(0.12, secTan), 0.0));
+#endif
 float secGreenCrop = step(0.3, secCrop);
 vec3 secCropTint = mix(vec3(1.12, 1.06, 0.80), vec3(0.72, 0.90, 0.85), fract(secCrop * 7.3));
 
@@ -475,6 +482,13 @@ vec3 secTread = normalize(mix(secN, vec3(0.0, 1.0, 0.0), 0.8));
 vec3 secWall = normalize(vec3(secN.x, 0.7 * length(secN.xz) + 0.02, secN.z));
 vec3 secNt = normalize(mix(secN, mix(secTread, secWall, secRiser), secTerr));
 float secCanopy = secWF * (1.0 - secSteep) * smoothstep(140.0, 450.0, secDist);
+#ifdef SEC_AIRPORT_COAST
+// Clumps of low coastal scrub between the dry plots, leaving cliffs and paving clear.
+float secBrush = (secWC + secWA + secWG + secGarden) * secKeep * (1.0 - secPavedW)
+  * smoothstep(3.0, 13.0, secH) * smoothstep(0.05, 0.24, secTan)
+  * smoothstep(0.31, 0.65, 0.55 * secMid + 0.45 * secBlob);
+secCanopy = max(secCanopy, 0.85 * secBrush);
+#endif
 #if SEC_TERRAIN_Q > 0
 {
   vec2 bp = secXZ * 0.12;
@@ -569,5 +583,10 @@ if (secBeach > 0.002) {
   secAlb=mix(secAlb,vec3(0.97,1.0,1.025)*charcoal*mix(0.52,1.0,dry),secBeach);
   secRough=mix(secRough,mix(0.35,0.86,dry),secBeach);
 }
+#ifdef SEC_AIRPORT_COAST
+// Suppress grazing glare on the airport terrain only. Water and runway are separate materials.
+secRough = max(secRough, 0.92);
+secSpec *= 0.035;
+#endif
 diffuseColor.rgb = secAlb;
 `;

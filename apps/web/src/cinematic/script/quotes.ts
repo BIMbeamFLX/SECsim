@@ -19,16 +19,19 @@ export type QuoteSlotId =
   | 'quote.manifesto.motto'
   | 'quote.manifesto.opening';
 
-/** Where a filled quote comes from; every field is required once a slot is filled. */
-export interface QuoteSource {
-  /** The wording shown in the game (English). */
+/** Compare the cited wording as UTF-8 without quotes or a trailing newline. */
+type SourceText =
+  | { readonly ownTranslation: false; readonly originalLanguage: 'en'; readonly original: string }
+  | {
+    readonly ownTranslation: true;
+    readonly originalLanguage: 'de';
+    readonly originalSha256: string;
+    readonly originalSentences: 1 | 2;
+  };
+
+/** The displayed English wording and its source record. */
+export type QuoteSource = SourceText & {
   readonly en: string;
-  /** The original wording as printed in the cited source. */
-  readonly original: string;
-  /** Language of the original, e.g. 'de'. */
-  readonly originalLanguage: string;
-  /** True if `en` is our own translation of `original`. */
-  readonly ownTranslation: boolean;
   readonly author: string;
   readonly work: string;
   readonly year: number;
@@ -41,7 +44,7 @@ export interface QuoteSource {
   readonly checkedOn: string;
   /** The small source line shown under the quote. */
   readonly credit: string;
-}
+};
 
 /** One slot: filled with a checked quote, or still waiting for its wording. */
 export interface QuoteSlot {
@@ -68,11 +71,12 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
     id: 'quote.momo.q1',
     status: 'filled',
     where: 's26, big caption over the bay',
-    copyFrom: 'Part II "Die grauen Herren", ch. 6, Thienemann 1973, p. 57, de.wikiquote',
+    copyFrom: 'Part II, The Grey Gentlemen, ch. 6, Thienemann 1973, p. 57, de.wikiquote',
     fallback: 'Your time is yours.',
     quote: {
       en: 'For time is life. And life dwells in the heart.',
-      original: 'Denn Zeit ist Leben. Und das Leben wohnt im Herzen.',
+      originalSha256: '8d75934040a1f7dad5cc8b74e9de7c3726e9741973e1684d27d5608def03d326',
+      originalSentences: 2,
       originalLanguage: 'de',
       ownTranslation: true,
       author: 'Michael Ende',
@@ -87,8 +91,8 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
       credit: 'Michael Ende, Momo (1973) · own translation',
     },
     note:
-      'Answers the riddle of c00. Seinsche (mythos-magazin.de) cites the same two sentences ' +
-      'after "aber"; recheck the first word against a printed copy.',
+      'Answers the riddle of c00. Seinsche (mythos-magazin.de) uses a different opening ' +
+      'conjunction. Recheck the first word against a printed copy.',
   },
   'quote.momo.q2': {
     id: 'quote.momo.q2',
@@ -100,12 +104,13 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
     fallback: null,
     quote: null,
     note:
-      'Open: our riddle or this quote, Felix decides (DESIGN-QUESTIONS Q23). Checked candidate: ' +
-      '"Es gibt ein großes und doch ganz alltägliches Geheimnis." (Part II, ch. 6, first ' +
-      'sentence; Thienemann, Stuttgart 1973, ISBN 3-522-11940-1, p. 57, as for q1; ' +
-      'de.wikiquote dates its entry to the 1986 printing). Own translation: "There is a great ' +
-      'and yet quite ordinary secret." Credit: "Michael Ende, Momo (1973) · own translation". ' +
-      'The sentence agrees word for word in de.wikiquote, the Thienemann teaching material ' +
+      'The opening riddle remains in place. The candidate is the first sentence of Part II, ' +
+      'ch. 6, Thienemann, Stuttgart 1973, ISBN 3-522-11940-1, p. 57, as for q1. The source ' +
+      'entry at de.wikiquote cites the 1986 printing. SHA-256 of the German sentence in UTF-8 ' +
+      'is b25007650e7d0d7ceb8e85bd1692d571b2b91467b4a1884f7899fc317ef70394. ' +
+      'Our translation is "There is a great and yet quite ordinary secret." The credit reads ' +
+      '"Michael Ende, Momo (1973) · own translation". ' +
+      'The German original agrees across de.wikiquote, the Thienemann teaching material ' +
       '(thienemann.de, p. 15), the Thienemann press kit (presseportal.de, p. 6) and the Bern ' +
       'theatre and filmernst school packs (checked 2026-12-10). Filled, it keeps the card at ' +
       '7 s, and the riddle gives way: s13 "Twenty-one million. Ever." loses its setup.',
@@ -118,7 +123,8 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
     fallback: null,
     quote: {
       en: 'Saved time is double time!',
-      original: 'Gesparte Zeit ist doppelt Zeit!',
+      originalSha256: '71606d3eb53bfcc3542973943faada126e1548922f9f1ee83360f5ee68e088fc',
+      originalSentences: 1,
       originalLanguage: 'de',
       ownTranslation: true,
       author: 'Michael Ende',
@@ -147,7 +153,8 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
     fallback: null,
     quote: {
       en: 'Your yes is enough for us. It cannot be taken back.',
-      original: 'Uns genügt ihre Zusage. Sie ist unwiderruflich.',
+      originalSha256: '2d810f165582d3d0a1915cdd472298643d949e094a33fc2c3967cd3acfde0a4e',
+      originalSentences: 2,
       originalLanguage: 'de',
       ownTranslation: true,
       author: 'Michael Ende',
@@ -162,10 +169,10 @@ export const QUOTES: Readonly<Record<QuoteSlotId, QuoteSlot>> = {
       credit: 'Michael Ende, Momo (1973) · own translation',
     },
     note:
-      'The Grey Gentlemen never speak (INTRO rule 1.13): the quote is a narrator box on their ' +
-      'ledger, the ledger is their voice. "Zusage" is the yes to an invitation, which DECLINE! ' +
-      'teaches to withhold. Wikiquote prints "ihre"; the formal "Ihre" is likely, recheck in ' +
-      'print. Agent 384/b is where Branch 384 and the hat bands come from.',
+      'The Grey Gentlemen never speak. The narrator quotes the ledger. The word for consent ' +
+      'means accepting an invitation, which DECLINE! teaches players to refuse. Wikiquote uses ' +
+      'a lowercase possessive. Recheck the formal capitalisation in print. Agent 384/b is ' +
+      'the source of Branch 384 and the hat bands.',
   },
   'quote.momo.q5': {
     id: 'quote.momo.q5',

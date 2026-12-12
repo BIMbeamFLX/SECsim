@@ -224,9 +224,8 @@ export const W1_NPCS: readonly NpcDef[] = [
     // barbecue finds him; Monday's moves him to Câmara de Lobos.
     id: 'ze',
     name: 'Zé Espetada',
-    model: CAST.waiter.file,
+    model: CAST.pax_dad.file,
     heightM: 1.72,
-    tint: { body: [0.88, 0.97, 0.88] },
     x: COURTYARD_GRILL.x - 0.9,
     z: COURTYARD_GRILL.z - 1,
     // Across the grill to where Friday's barbecue starts (+2.4, +2.6 from it).

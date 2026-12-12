@@ -22,6 +22,7 @@ export interface ControlGroup {
 export const UI_KEYS = {
   menu: 'Escape',
   map: 'KeyM',
+  messages: 'KeyJ',
   menuLabel: 'Esc',
   credits: 'KeyC',
   creditsLabel: 'C',
@@ -100,6 +101,7 @@ export function controlGroups(): ControlGroup[] {
       hints: [
         { keys: [UI_KEYS.menuLabel], label: 'Take out or put away the phone' },
         { keys: ['M'], label: 'Open or close the map in the world' },
+        { keys: ['J'], label: 'Read messages while exploring' },
         { keys: [UI_KEYS.hintsLabel], label: 'Show or hide the key hints' },
         { keys: [UI_KEYS.creditsLabel], label: 'Credits and data sources' },
         { keys: [UI_KEYS.skipHourLabel], label: 'Hyperfocus: skip one hour' },

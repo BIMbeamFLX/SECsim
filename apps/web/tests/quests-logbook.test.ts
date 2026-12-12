@@ -48,7 +48,7 @@ describe('this week', () => {
       'later:Coffee for the demo',
       'later:The crate on the mole',
       'later:Take a number',
-      'later:Steal the Table',
+      'later:Proof of Coffee',
       'later:Beat Pablo once',
       'later:Demo Day',
       'later:Friday night',
@@ -99,7 +99,7 @@ describe('this week', () => {
       status: 'now',
       text: 'Table tennis beacon · E there',
     });
-    expect(model(logOf('lock-in')).chain[0].text).toBe('Workshop beacon · E there');
+    expect(model(logOf('lock-in')).chain[0].text).toBe('Annex beacon · E there');
     // The rabbit's ride is named like its quest too.
     expect(model(logOf('follow-rabbit')).chain[0]).toMatchObject({
       title: 'Follow the white rabbit',
@@ -347,7 +347,7 @@ describe('words at the venue', () => {
   });
 
   it('says the Demo Day words at the annex once the lock-in is solved', () => {
-    const lockin = 'E · Lock-in: your demo';
+    const lockin = 'E · Proof of Coffee';
     const solved = migrate('demo-w1', 0);
     const before = migrate('lock-in', 0);
     if (!solved || !before) throw new Error('no log');

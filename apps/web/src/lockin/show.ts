@@ -84,7 +84,9 @@ const ORDER: readonly ShowStepId[] = [
   'brew',
   'result',
 ];
-const BEAT_ZAPS: Record<Solver, number> = { self: 21, bitblitboi: 13, clanker: 5, bank: 0 };
+const BEAT_ZAPS: Record<Solver, number> = {
+  self: 21, sandwich: 13, bitblitboi: 13, clanker: 5, bank: 0,
+};
 
 /** The icon names in the order a seed shows them; "w1" keeps the room's order. */
 export function showIcons(seed: string): string[] {

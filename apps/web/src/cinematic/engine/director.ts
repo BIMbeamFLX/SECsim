@@ -15,6 +15,7 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { createReels } from './reels';
 import { MUSIC_FADES } from '../../audio/theme.data';
 import type { ThemePlayer } from '../../audio/theme';
 import { CONFIG, type Quality } from '../../config';
@@ -210,6 +211,8 @@ export interface IntroOptions {
   storage: StorageLike | null;
   /** Show the "Press any key" screen that unlocks audio; default true. */
   gate?: boolean;
+  /** Opt into locally rendered shots when the media pack is present. */
+  reels?: boolean;
   /** Start muted. */
   muted?: boolean;
   reducedMotion?: boolean;
@@ -248,6 +251,7 @@ interface SetEntry {
 /** What was on the studio canvas last, so a hold can keep it and a cut can animate it. */
 interface Presented {
   shot: TimedShot;
+  film?: boolean;
   studio: boolean;
   comic: boolean;
 }
@@ -286,6 +290,7 @@ export function createIntro(options: IntroOptions): Intro {
 
   let host: WorldHost | null = null;
   let overlay: Overlay | null = null;
+  let reels: ReturnType<typeof createReels> | undefined;
   let page: Page | null = null;
   let lettering: Lettering | null = null;
   let minigames: MinigameHost | null = null;
@@ -372,6 +377,8 @@ export function createIntro(options: IntroOptions): Intro {
 
   const core = createCore(timeline, {
     isReady(shot: TimedShot): boolean {
+      // A chapter jump can start the film while the airport and shaders are still loading.
+      if (reels?.ready(shot.id)) return true;
       const world = setsReady('world') && warmFrame >= warmViews.length * WARM_FRAMES;
       if (!gamesReadyFor(shot, gamesLoaded)) return false;
       // The game rebuilds for its tier: world shots hold (on holdArt or black) until it is built
@@ -405,6 +412,7 @@ export function createIntro(options: IntroOptions): Intro {
         if (shot.holdArt && host) tierPaintFrames = TIER_PAINT_FRAMES;
         else takeTier();
       }
+      if (shot.chapter >= 2) reels?.warmFlight();
       if (shot.ambience) ambience?.setBed(shot.ambience);
       ambience?.setMusic(
         placeholderMusic(theme?.available === true, musicAt(timeline, shot.index)),
@@ -1413,7 +1421,10 @@ export function createIntro(options: IntroOptions): Intro {
     const entry = sets.get(shot.scene);
     const holding = core.phase === 'holding';
     const gate = core.phase === 'gate';
-    const ready = entry?.status === 'ready';
+    const playing = !holding && !gate && !core.handedOver && !core.skipped;
+    const film = playing && reels?.show(shot.id, localS, muted, seeked);
+    if (!playing) reels?.stop();
+    const ready = film || entry?.status === 'ready';
     // A play shot waiting for quiet loading shows its own page, frozen, without input.
     const playHold =
       holding && ready && shot.kind === 'play' && entry?.stage === 'studio' && !core.handedOver;
@@ -1437,7 +1448,7 @@ export function createIntro(options: IntroOptions): Intro {
     if (!core.handedOver && !frozen) {
       for (const item of sets.values()) item.root.visible = item === entry && ready;
     }
-    if (entry && ready && running) {
+    if (entry && ready && running && !film) {
       try {
         entry.scene.update(timeS, seeked ? 0 : dt);
       } catch {
@@ -1452,7 +1463,19 @@ export function createIntro(options: IntroOptions): Intro {
     let solved = false;
     let lift = 0;
     if (lettering) lettering.root.style.opacity = '';
-    if (frozen) {
+    if (film) {
+      // The film covers the canvas. Spend those frames preparing the playable island.
+      if (!presented?.film || presented.shot !== shot) {
+        hidePage();
+        if (shot.id !== 'c00' && !tierTaken) host?.prepareTier?.();
+      }
+      studioOnScreen = true;
+      comicPage = shot.id === 'c00';
+      overlay.setStudioVisible(false);
+      control.render = false;
+      control.camera = null;
+      presented = { shot, studio: true, comic: comicPage, film: true };
+    } else if (frozen) {
       studioOnScreen = true;
       comicPage = presented?.comic === true;
       // Under a frozen studio page draw only the warm-up views of the world.
@@ -1530,7 +1553,7 @@ export function createIntro(options: IntroOptions): Intro {
     overlay.setLetterbox(comicPage || domOnlyShown ? 0 : letterboxAt(timeline, timeS));
     overlay.setSubtitleLift(lift);
     const subtitle =
-      holding || gate
+      holding || gate || (film && shot.id === 'c00')
         ? null
         : subtitleAt(timeline, timeS, comicOn, variantOf(shot), gameKeys(shot));
     subtitleOn = subtitle !== null;
@@ -1571,8 +1594,12 @@ export function createIntro(options: IntroOptions): Intro {
     const raw = (now - last) / 1000;
     const dt = Math.min(Math.max(raw, 0), MAX_DT_S);
     // Start the clock on its first visible frame. The gate and renderer setup are free.
-    const paused = core.shot.realTime && (document.hidden || presented?.shot !== core.shot);
-    const filmDt = paused ? 0 : filmStepS(raw, core.shot, core.timeS);
+    const timed = core.shot.realTime || reels?.ready(core.shot.id);
+    const paused = timed && (document.hidden || presented?.shot !== core.shot);
+    const { id, startS, durationS } = core.shot;
+    const elapsed = paused || seeked ? undefined
+      : reels?.step(id, core.timeS - startS, durationS, dt);
+    const filmDt = paused ? 0 : elapsed ?? filmStepS(raw, core.shot, core.timeS);
     last = now;
     if (tierPaintFrames > 0) {
       tierPaintFrames -= 1;
@@ -1632,6 +1659,7 @@ export function createIntro(options: IntroOptions): Intro {
     unlockAudio();
     overlay?.setGate(false);
     core.start();
+    reels?.start(muted);
     worldMayLoad();
   }
 
@@ -1724,7 +1752,10 @@ export function createIntro(options: IntroOptions): Intro {
   }
 
   function onVisibility(): void {
-    if (document.hidden) releaseSpace();
+    if (document.hidden) {
+      releaseSpace();
+      reels?.pause();
+    }
     if (core.shot.realTime) {
       // A suspended tab is not a slow frame. Re-sync the dial and audio on return.
       last = performance.now();
@@ -1771,6 +1802,7 @@ export function createIntro(options: IntroOptions): Intro {
       onMute: () => {
         muted = !muted;
         ambience?.setMuted(muted);
+        reels?.mute(muted);
         overlay?.setMuted(muted);
         claimScore();
       },
@@ -1785,6 +1817,7 @@ export function createIntro(options: IntroOptions): Intro {
       },
     });
     overlay.setMuted(muted);
+    if (options.reels && !reducedMotion) reels = createReels(overlay.stage);
     // The page layer also serves ?comic=0: its DOM pages and insets carry lessons.
     page = createPage(overlay.stage);
     lettering = comicOn ? createLettering(overlay.stage) : null;
@@ -1892,6 +1925,8 @@ export function createIntro(options: IntroOptions): Intro {
     if (howtoOpen()) closeHowtoCard('close');
     minigames?.dispose();
     minigames = null;
+    reels?.dispose();
+    reels = undefined;
     overlay?.dispose();
     overlay = null;
     if (host && !core.handedOver) host.setCinematic(null);

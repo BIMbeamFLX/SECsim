@@ -34,6 +34,7 @@ function play(human: Human, profile: AiProfile, seed: number): { won: boolean; s
   const match = createMatch({
     difficulty: 'chill',
     profile,
+    tape: WELCOME.tape,
     pointsToWin: WELCOME.pointsToWin,
     seed: `welcome:${seed}`,
   });
@@ -158,6 +159,7 @@ describe('the welcome match against Pablo', () => {
     const match = createMatch({
       difficulty: 'chill',
       profile: WELCOME_AI,
+      tape: WELCOME.tape,
       pointsToWin: WELCOME.pointsToWin,
       firstServer: 'player',
     });
