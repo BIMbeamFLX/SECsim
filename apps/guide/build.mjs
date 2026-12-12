@@ -22,6 +22,8 @@ for(const [id, file] of Object.entries(art)) {
 }
 const page = read('guide.html')
   .replace('/*INK*/', () => read('ink.css'))
+  .replace('/*BOOKLET*/', () => read('booklet.js'))
+  .replace('/*SIGNAL*/', () => read('signal.js'))
   .replace('/*QUEST*/', () => read('quest.js'))
   .replace(/@@(\w+)@@/g, (_, k) => {assert(images[k]); return images[k]});
 assert(!/private-archive|__cde|\.glb|\.ogg|\b[A-Z]:[\\/]|nsec1|@@\w+@@/i.test(page));

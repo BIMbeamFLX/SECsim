@@ -15,7 +15,7 @@ const roles = [
   }, {
     name: 'Story writer', hook: 'Make one sentence earn its screen time.', path: 'M3 4h18v13H11l-5 4v-4H3z M7 9h10 M7 12h6',
     title: 'One mug too many', scene: 'The flatmates already have an agent to help with dinner. Give a fictional character a reason to unplug it.',
-    owner: 'apps/web/src/flat/lines.data.ts', check: 'flat',
+    owner: 'apps/web/src/flat/home.data.ts', check: 'flat',
     goal: 'Find one existing housewarming line from a fictional flatmate. Offer two shorter replacements that use a prop visible in the room. Keep the line that makes the next player action clearer.',
     replay: 'Read it aloud before the next line lands. Skip the scene, then enter it again. Check that the joke still works on a narrow screen.',
   }, {
@@ -27,11 +27,11 @@ const roles = [
   },
 ];
 const $ = id => document.getElementById(id);
-const pages = ['start', 'pack', 'quest', 'test', 'ship'];
-const pictures = [
-  [$('view').src, 'Funchal · Marina'], ['@@housewarming@@', 'The flat · Arrival'],
-  ['@@lido@@', 'Lido · Seafront'], [$('view').src, 'Funchal · Marina'], ['@@table@@', 'The annex · Friday'],
-];
+const pages = ['intro', 'crew', 'pad', 'start', 'pack', 'quest', 'test', 'ship'];
+const marina = [$('view').src, 'Funchal · Marina'];
+const flat = ['@@housewarming@@', 'The flat · Arrival'];
+const lido = ['@@lido@@', 'Lido · Seafront'];
+const pictures = [marina,flat,lido,marina,flat,lido,marina,['@@table@@','The annex · Friday']];
 const key = 'secsim.guide.v1';
 let saved;
 try { saved = JSON.parse(localStorage.getItem(key)); } catch {}
@@ -49,22 +49,30 @@ function copyBox(text, label) {
     '</textarea><button type="button" class="action" id="copyBtn">'+label+'</button><span class="live" role="status"></span>';
 }
 function render() {
-  const i = current = Math.max(0, pages.indexOf(location.hash.slice(1)));
+  current = Math.max(0, pages.indexOf(location.hash.slice(1)));
+  const i = current - 3;
   const r = roles[role];
-  document.body.dataset.chapter = pages[i];
+  document.body.dataset.chapter = pages[current];
   document.querySelectorAll('nav a').forEach((a,n) => {
-    if(i===n) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
+    if(current===n) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current');
   });
-  $('back').disabled = !i;
-  $('next').textContent = ['Open kit →','Get quest →','Test it →','Pack PR →','Play again ↺'][i];
-  $('pageNo').textContent = 'Page 0'+(i+1)+' / 05';
-  $('player').textContent = r.name+' · '+checks.length+'/4';
-  $('view').src = pictures[i][0];
-  $('view').alt = 'Game still · '+pictures[i][1];
-  $('location').textContent = pictures[i][1];
+  $('back').disabled = !current;
+  $('next').textContent = ['Meet the cast →','Controls →','Pick a class →','Open kit →',
+    'Get quest →','Test it →','Pack PR →','Play again ↺'][current];
+  $('pageNo').textContent = 'Page 0'+(current+1)+' / 0'+pages.length;
+  $('player').textContent = i < 0 ? ['The story','Who’s who','How to play'][current] : r.name+' · '+checks.length+'/4';
+  $('view').src = pictures[current][0];
+  $('view').alt = 'Game still · '+pictures[current][1];
+  $('location').textContent = pictures[current][1];
+  setFeed(current !== 0 && current !== 3);
   const story=$('story');
-  if(i===0) {
-    story.innerHTML='<h2>Choose your class.</h2><p>You have one evening, a borrowed scooter and an agent who swears it works on its machine. What will you fix first?</p>'+
+  if (!document.body.classList.contains('paused')) {
+    story.animate([{opacity:0.45,transform:'translateY(5px)'},{opacity:1,transform:'none'}],
+      {duration:230,easing:'ease-out'});
+  }
+  if (i<0) showManual(story, current);
+  else if(i===0) {
+    story.innerHTML='<h2>Choose your class<span>.</span></h2><p>One evening. A borrowed scooter. An agent who swears it works on its machine. What will you fix first?</p>'+
       roles.map((job,n)=>'<button class="role" aria-pressed="'+(role===n)+'"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+job.path+'"/></svg><span><strong>'+job.name+'</strong><small>'+job.hook+'</small></span><em>'+(role===n?'✓':'›')+'</em></button>').join('');
     story.querySelectorAll('.role').forEach((b,n)=>b.onclick=()=>{
       if(role!==n){role=n;checks=[];save();render();story.querySelectorAll('.role')[n].focus({preventScroll:true});}
@@ -99,8 +107,8 @@ function render() {
   };
 }
 $('back').onclick=()=>page(current-1);
-$('next').onclick=()=>page((current+1)%5);
-$('reset').onclick=()=>{checks=[];role=0;save();page(0);render();};
+$('next').onclick=()=>page((current+1)%pages.length);
+$('reset').onclick=()=>{checks=[];role=0;resetSignal();save();page(0);render();};
 window.addEventListener('hashchange',()=>{render();window.scrollTo(0,0);$('story').focus({preventScroll:true});});
 window.addEventListener('keydown',e=>{
   if(e.target.matches('input,textarea')||e.ctrlKey||e.altKey||e.metaKey)return;
