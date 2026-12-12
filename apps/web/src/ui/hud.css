@@ -75,13 +75,18 @@
   transform: translateX(-50%);
 }
 
-/* Keep the world centre clear. The task stays put while dialogue grows above it. */
+/* Keep dialogue on the screen centreline. The right-hand controls stay in
+ * the same flow so wrapped prompts and portrait screens cannot cover a line. */
 .hud-bottom {
+  left: var(--ui-edge);
   right: var(--ui-edge);
   bottom: var(--ui-edge);
-  align-items: stretch;
-  width: clamp(330px, 34vw, 460px);
+  align-items: flex-end;
   z-index: 2;
+}
+
+.hud-bottom > :is(.hud-goal, .hud-prompt) {
+  width: min(100%, clamp(330px, 34vw, 460px));
 }
 
 .hud-bottom > .hud-goal {
@@ -91,10 +96,37 @@
   background: rgb(15 19 25 / 94%);
 }
 
+/* Scope this to world dialogue. The slide viewer has its own subtitle layout. */
 .hud-bottom > .hud-say {
   position: relative;
-  text-align: left;
-  background: rgb(15 19 25 / 94%);
+  align-self: center;
+  width: min(100%, clamp(640px, 42vw, 960px));
+  margin-block: .7em max(6px, calc(11vh - 84px));
+  padding: .78em 1em .56em;
+  background: rgb(13 17 23 / 94%);
+  border-color: rgb(244 236 219 / 32%);
+  border-radius: 12px;
+  color: var(--ui-text);
+  font-size: clamp(20px, min(1.55vw, 2.9vh), 36px);
+  font-weight: 600;
+  line-height: 1.32;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.hud-bottom > .hud-say > .hud-say-name {
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -50%);
+  max-width: 90%;
+  padding-inline: .75em;
+  border-radius: 5px;
+  font-size: max(14px, .65em);
+  line-height: 1.5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hud-bottom > .hud-prompt {
@@ -348,14 +380,23 @@
   }
 }
 
-@media (width <= 720px) {
-  .hud-bottom {
-    width: min(360px, calc(100vw - 2 * var(--ui-edge)));
-    bottom: 76px;
+@media (width <= 720px), (height <= 520px) {
+  .hud-bottom > .hud-say {
+    margin-bottom: 2px;
+    padding: .85em .75em .5em;
+    font-size: clamp(17px, 2.5vh, 20px);
   }
 }
 
 @media (width <= 720px) {
+  .hud-bottom {
+    bottom: 76px;
+  }
+
+  .hud-bottom > :is(.hud-goal, .hud-prompt) {
+    width: min(100%, 360px);
+  }
+
   .hud-hints {
     display: none;
   }

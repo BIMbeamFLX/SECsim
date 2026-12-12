@@ -671,7 +671,20 @@ def rent_with_key(page: Page) -> str:
     after = call(page, "s.wallet.state().sats")
     if not isinstance(before, int) or after != before - 501:
         raise AssertionError(f"rental with fee: {before} to {after}")
-    return "E from the landing, 500 sats + 1 fee"
+    # The first line of the ride exercises the same subtitle as the grill and market.
+    # Check it in the existing scene, without a separate world load.
+    line = page.locator(".hud-bottom .hud-say:not([hidden])")
+    line.wait_for(state="visible", timeout=STEP_MS)
+    if not line.evaluate("""el => {
+        const r = el.getBoundingClientRect();
+        const g = document.querySelector('.hud-goal').getBoundingClientRect();
+        return Math.abs((r.left + r.right) / 2 - innerWidth / 2) < 1 &&
+          r.top >= innerHeight / 2 && r.bottom <= g.top &&
+          r.left >= 0 && r.right <= innerWidth && el.scrollWidth <= el.clientWidth &&
+          parseFloat(getComputedStyle(el).fontSize) >= 20;
+    }"""):
+        raise AssertionError("ride dialogue off-centre, clipped, too small or behind the task")
+    return "E from the landing, 500 sats + 1 fee, dialogue centred"
 
 
 def e_walks_with_gigi(page: Page) -> str:

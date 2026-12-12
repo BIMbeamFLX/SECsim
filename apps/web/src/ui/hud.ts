@@ -44,7 +44,7 @@ export interface HudState {
   seaLevel: number;
   /** Speed of the ridden vehicle, km/h; null or absent on foot. */
   vehicleKmh?: number | null;
-  /** Hint shown at the bottom centre, e.g. "E: ride scooter". */
+  /** Interaction hint above the goal on the lower right, e.g. "E: ride scooter". */
   prompt?: string | null;
   /**
    * Active objective; replaces the nearest place in the goal chip. x, z: where it is. With a

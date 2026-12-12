@@ -84,6 +84,7 @@
 
 /* The speaker's face above the subtitle box (week1/heist/badge.ts), ringed like a name plate. */
 .heist-badge {
+  align-self: center;
   width: 64px;
   height: 64px;
   border: 2px solid var(--ui-ink);
