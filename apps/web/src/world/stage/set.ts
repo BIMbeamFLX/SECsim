@@ -715,7 +715,8 @@ const SMOKE_PROJECT = `
 vec4 mvPosition = modelViewMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
 mvPosition.xy += position.xy * length(instanceMatrix[0].xyz);
 gl_Position = projectionMatrix * mvPosition;
-vSecFade = secFade;
+// Keep the chef visible across the coals without thinning the plume on the approach.
+vSecFade = secFade * mix(0.09, 1.0, smoothstep(3.0, 9.0, -mvPosition.z));
 vSecPuff = position.xy * 2.0;
 `;
 const SMOKE_FRAGMENT_PARS = `

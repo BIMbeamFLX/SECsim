@@ -13,10 +13,12 @@ import { cullLod } from '../render/distanceCull';
 import { currentDetailTier } from '../render/screenLod';
 import { SCOOTER_NODES } from '../vehicles/model';
 import { createRiderRig, type RiderRig } from '../vehicles/rider';
+import { greetChef, poseChef, releaseChef, restoreChef } from './chef';
 import { NPC, NPCS } from './data';
 import type { AnchorLayer, AnchorTag } from '../ui/anchors';
 import { createTextSprite, type TextSprite } from './label';
 import { participantPortrait } from './participantPortraits';
+import { approachPose, type SeatArrival } from './seatArrival';
 import type { SeatPose } from './seatPose';
 import {
   aheadOf,
@@ -156,7 +158,7 @@ export interface NpcSystem {
    * one perches on the surface, any other figure stands at the seat's stand spot. moveTo and
    * home stand it up first. False if the id is unknown.
    */
-  sit(id: string, seat: Seat): boolean;
+  sit(id: string, seat: Seat, arrival?: SeatArrival): boolean;
   /** Stand a seated NPC up at its seat's stand spot; false if unknown or not seated. */
   stand(id: string): boolean;
   /** The seat an NPC takes and how, or null if it is not seated (or unknown). */
@@ -258,6 +260,8 @@ export function riderScreenPx(px: number, distanceM: number): number {
 /** A seat an NPC takes. */
 interface Taken {
   seat: Seat;
+  /** Reserved now, approached once the player reaches the courtyard. */
+  arrival?: { path: SeatArrival; elapsed: number; target?: { x: number; z: number; yaw: number } };
   mode: SitMode;
   waiting: boolean;
   surfaceY: number;
@@ -391,7 +395,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       const floorY = options.heightAt(at.x, at.z) + (seat.floorM ?? 0);
       fitCollider(npc.legs, at.x, at.z, floorY, taken.floorY + pose.topM);
     }
-    npc.legs.setEnabled(npc.legsOn && !npc.hidden);
+    npc.legs.setEnabled(npc.legsOn && !npc.hidden && !taken?.arrival);
   }
 
   /** Put the name tag and the bubble over a figure whose top is topM above its root. */
@@ -411,7 +415,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
   }
 
   /** Take the NPC's seat as its body allows; again once a loading rig is known. */
-  function takeSeat(npc: Npc, taken: Taken): void {
+  function takeSeat(npc: Npc, taken: Taken, blend = false): void {
     const { seat } = taken;
     const body = npc.def.heightM ?? CONFIG.player.heightM;
     const state = npc.figure.info();
@@ -440,7 +444,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
         seatRad: wrapAngle((seat.frontYaw ?? seat.yaw) - seat.yaw),
         table: seat.table,
         tail: SEAT_TAILS[npc.def.id],
-      });
+      }, blend);
       if (taken.pose) {
         taken.floorY = rootY;
         taken.headRad = look.headRad;
@@ -471,11 +475,63 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     fitLegs(npc, taken);
   }
 
+  /** The benches have their own solids. Keep the aisle free while the cast walks in.
+   * Activate the seated capsule only after the body has settled on the bench. */
+  function approach(npc: Npc, taken: Taken, dt: number, at: GroundPoint, bob: number): boolean {
+    const walk = taken.arrival;
+    if (!walk) return false;
+    const { path } = walk;
+    if (walk.elapsed > 0 || Math.hypot(at.x - path.trigger.x, at.z - path.trigger.z) <= path.rangeM) {
+      walk.elapsed += dt;
+    }
+    const pose = approachPose(taken.seat, path, walk.elapsed);
+    const { figure } = npc;
+    if (pose.sitS < 0) {
+      const y = options.heightAt(pose.x, pose.z) + (taken.seat.floorM ?? 0);
+      setRoot(npc, pose.x, y, pose.z, pose.yaw);
+      figure.object.position.y = npc.hover ? npc.hover + bob : 0;
+      figure.setHeadYaw(0);
+      figure.tick(dt, pose.speed);
+      return true;
+    }
+    if (!walk.target) {
+      takeSeat(npc, taken, true);
+      // Keep the actual seat offset and final heading, including table clearance for small bodies.
+      walk.target = { x: npc.x, z: npc.z, yaw: npc.yaw };
+    }
+    const t = pose.settle;
+    const seat = taken.seat;
+    const startY = options.heightAt(seat.stand.x, seat.stand.z) + (seat.floorM ?? 0);
+    const dest = walk.target;
+    const arc = Math.sin(t * Math.PI);
+    const lift = taken.mode === 'perch' ? 0.39 * arc : 0;
+    setRoot(npc,
+      seat.stand.x + (dest.x - seat.stand.x) * t,
+      startY + (taken.floorY - startY) * t + lift,
+      seat.stand.z + (dest.z - seat.stand.z) * t,
+      seat.yaw + wrapAngle(dest.yaw - seat.yaw) * t,
+    );
+    if (taken.mode === 'hover') {
+      figure.object.position.y = npc.hover + (SIT.hoverGapM - npc.hover) * t + bob + 0.1 * arc;
+    }
+    if (t === 1) {
+      taken.arrival = undefined;
+      npc.collider.setEnabled(!npc.hidden);
+      npc.legs.setEnabled(npc.legsOn && !npc.hidden);
+      return false;
+    }
+    npc.headYaw = taken.headRad * t;
+    figure.setHeadYaw(npc.headYaw);
+    figure.tick(dt);
+    return true;
+  }
+
   /** Stand a seated NPC up in place: standing pose, labels and hover back to standing. */
   function leaveSeat(npc: Npc): Seat | null {
     const seat = npc.seated?.seat ?? null;
     if (!seat) return null;
     npc.seated = null;
+    npc.collider.setEnabled(!npc.hidden);
     npc.figure.sit(null);
     npc.figure.object.position.y = npc.hover;
     fitLabels(npc, npc.height);
@@ -605,7 +661,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     let best: Npc | null = null;
     for (const npc of npcs) {
       // Nobody talks to a rider on the move.
-      if (npc.riding) continue;
+      if (npc.riding || npc.seated?.arrival) continue;
       if (npc.distance < NPC.ranges.talkM && (!best || npc.distance < best.distance)) best = npc;
     }
     return best;
@@ -618,6 +674,10 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     if (!['franchovy', 'ze', 'brainorb', 'shadrach', 'bitblitboi'].includes(id)) return;
     const npc = npcs.find((entry) => entry.def.id === id);
     if (!npc || npc.hidden || npc.riding || npc.seated) return;
+    if (id === 'ze') {
+      greetChef(npc.figure.object);
+      return;
+    }
     if (id === 'brainorb') orbT = 0;
     else npc.figure.gesture?.();
   }
@@ -655,7 +715,8 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
         npc.distance = npc.hidden ? Infinity : Math.hypot(at.x - npc.x, at.z - npc.z);
         if (npc.hidden) continue;
         const taken = npc.seated;
-        if (taken?.waiting) {
+        const arriving = taken && approach(npc, taken, dt, at, bob);
+        if (taken?.waiting && !arriving) {
           const state = npc.figure.info();
           if (state.loaded || state.failed) takeSeat(npc, taken);
         }
@@ -667,6 +728,8 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
           npc.root.updateMatrixWorld(true);
           riding.rig.apply(riding.vehicle);
           fitShadow(npc, riding);
+        } else if (arriving) {
+          npc.distance = Math.hypot(at.x - npc.x, at.z - npc.z);
         } else if (taken && taken.mode !== 'stand') {
           // Seated: the body holds the seat's yaw, the head turns to the look target.
           npc.headYaw += (taken.headRad - npc.headYaw) * ease;
@@ -676,12 +739,15 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
         } else {
           const rest = taken ? yawTo(npc, taken.seat.look) : npc.facing;
           const target = lookTarget(rest, npc, at, NPC.ranges.noticeM);
-          npc.yaw = turnTowards(npc.yaw, target, NPC.bodyTurnRate, dt);
+          const grilling = npc.def.id === 'ze';
+          npc.yaw = grilling ? rest : turnTowards(npc.yaw, target, NPC.bodyTurnRate, dt);
           const wantedHead = headYawFor(npc.yaw, target, NPC.headYawMaxRad);
           npc.headYaw += (wantedHead - npc.headYaw) * ease;
           npc.figure.object.rotation.y = npc.yaw + (npc.def.modelYawRad ?? 0);
           npc.figure.setHeadYaw(npc.headYaw);
+          if (grilling) restoreChef(npc.figure.object);
           npc.figure.tick(dt);
+          if (grilling) poseChef(npc.figure.object, dt, at);
           if (npc.hover > 0) {
             const bounce = npc.def.id === 'brainorb' && orbT < 0.9
               ? 0.14 * Math.sin(Math.PI * orbT / 0.9) ** 2 : 0;
@@ -721,8 +787,8 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       if (!npc) return false;
       npc.hidden = hidden;
       npc.root.visible = !hidden;
-      npc.collider.setEnabled(!hidden && !npc.riding);
-      npc.legs.setEnabled(npc.legsOn && !hidden);
+      npc.collider.setEnabled(!hidden && !npc.riding && !npc.seated?.arrival);
+      npc.legs.setEnabled(npc.legsOn && !hidden && !npc.seated?.arrival);
       if (hidden) showLine(npc, null);
       return true;
     },
@@ -734,7 +800,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       const npc = npcs.find((item) => item.def.id === id);
       return npc ? standThenPlace(npc, npc.home.x, npc.home.z, npc.def.facing) : false;
     },
-    sit(id: string, seat: Seat): boolean {
+    sit(id: string, seat: Seat, arrival?: SeatArrival): boolean {
       const npc = npcs.find((item) => item.def.id === id);
       if (!npc) return false;
       endRide(npc);
@@ -749,7 +815,13 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
         headRad: 0,
       };
       npc.seated = taken;
-      takeSeat(npc, taken);
+      if (arrival && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+        taken.arrival = { path: arrival, elapsed: 0 };
+        npc.collider.setEnabled(false);
+        approach(npc, taken, 0, player, 0);
+      } else {
+        takeSeat(npc, taken);
+      }
       npc.dialog.reset();
       showLine(npc, null);
       return true;
@@ -804,7 +876,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     },
     list(): NpcInfo[] {
       return npcs.map((npc) => {
-        const seat = npc.seated?.seat;
+        const seat = npc.seated?.arrival ? null : npc.seated?.seat;
         return {
           id: npc.def.id,
           x: seat?.x ?? npc.x,
@@ -813,9 +885,9 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
           distance: Math.hypot(player.x - npc.x, player.z - npc.z),
           loaded: npc.figure.info().loaded,
           visible: !npc.hidden,
-          facing: seat?.yaw ?? (npc.riding ? npc.yaw : npc.facing),
+          facing: seat?.yaw ?? (npc.riding || npc.seated?.arrival ? npc.yaw : npc.facing),
           line: npc.dialog.current,
-          seat: seat?.id ?? null,
+          seat: npc.seated?.seat.id ?? null,
         };
       });
     },
@@ -827,6 +899,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
         physics.world.removeCollider(npc.legs, false);
         npc.nameTag.dispose();
         npc.bubble.tag?.remove();
+        if (npc.def.id === 'ze') releaseChef(npc.figure.object);
         npc.figure.dispose();
         npc.root.removeFromParent();
       }

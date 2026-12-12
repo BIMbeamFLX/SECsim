@@ -843,6 +843,20 @@ describe('story director', () => {
     }
   });
 
+  it('lets the incoming scene show both flatmates when resuming at the talk', () => {
+    const world = fakeWorld();
+    world.stored.value = 'hear-kickoff';
+    const story = createStoryDirector(world.ports);
+    story.onStart((step) => {
+      if (step !== 'hear-kickoff') return;
+      world.ports.npcs.setHidden('brainorb', false);
+      world.ports.npcs.setHidden('franchovy', false);
+    });
+    run(story, 1, { x: 0, z: 0, speed: 0, riding: false });
+    expect(world.hidden.get('brainorb')).toBe(false);
+    expect(world.hidden.get('franchovy')).toBe(false);
+  });
+
   it('looks at a resumed step from where it placed the player, not from the spawn', () => {
     // The game's spawn lies inside the cowork's reach; the resume moves the player to the flat
     // door. The frame of the resume still carries the spawn and must not end the step.

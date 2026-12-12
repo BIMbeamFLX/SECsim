@@ -4,8 +4,8 @@
  * long tables, the Demo Day screen behind him; the cohort seated on KICKOFF_SEATS
  * (npc/seats.data.ts; Felix, 2026-12-09: the cohort sits), every head turned to him; Jin and Pablo
  * standing as hosts at the west heads of the tables, facing him. The week 1 hub (week1/index.ts)
- * calls stageKickoff(npcs, true) when the step `hear-kickoff` starts and stageKickoff(npcs, false)
- * on every other start. The aisle between the tables stays free, so the player walks in from its
+ * sets the courtyard up on the way in. A direct load of the talk starts with everyone seated.
+ * The next step releases the cast. The aisle between the tables stays free, so the player walks in from its
  * east end to Gigi; every place stays out of the lock-in strip along the annex wall.
  *
  * Release rule: off releases only the figures this staging placed, and only while they are
@@ -13,6 +13,7 @@
  * stands every figure it seated up (NpcSystem.stand), then puts each back where it stood before.
  * A figure another part has moved, seated elsewhere or hidden since stays with that part.
  */
+import type { SeatArrival } from '../npc/seatArrival';
 import { KICKOFF_SEATS } from '../npc/seats.data';
 import type { Seat } from '../npc/sit';
 import { KICKOFF_STAGE } from '../talks/gigi.data';
@@ -36,7 +37,7 @@ export interface StageNpcs {
   moveTo(id: string, x: number, z: number, facing?: number): boolean;
   setHidden(id: string, hidden: boolean): boolean;
   /** Seat a figure on a seat; false if it cannot. */
-  sit(id: string, seat: Seat): boolean;
+  sit(id: string, seat: Seat, arrival?: SeatArrival): boolean;
   /** Stand a seated figure up at its seat's stand spot; false if it is not seated. */
   stand(id: string): boolean;
 }
@@ -68,6 +69,18 @@ export const KICKOFF_PLACES: readonly KickoffPlace[] = [
   facingGigi('jin', 151.5, 734.6),
   facingGigi('pablo', 151.5, 738.6),
 ];
+
+/** The aisle is about two metres wide. Approach along its south edge, with the
+ * furthest seat first. The other table is already occupied when the player arrives. */
+const doorway = { trigger: { x: 159.25, z: 740 }, rangeM: 8.1 };
+const aisle = KICKOFF_SEATS.bitblitboi.stand.z;
+const ARRIVALS: Readonly<Record<string, SeatArrival>> = {
+  secrab: { ...doorway, from: { x: 154.8, z: aisle }, speed: 0.72, delayS: 0.64 },
+  mapsky: { ...doorway, from: { x: 159, z: aisle }, speed: 1.39, delayS: 0.05 },
+  bitblitboi: { ...doorway, from: { x: 160.45, z: aisle }, speed: 1.44, delayS: 0.28 },
+  shadrach: { ...doorway, from: { x: 161.9, z: aisle }, speed: 1.35, delayS: 0.52 },
+  brainorb: { ...doorway, from: { x: 154.6, z: 731.6 }, speed: 1.26, delayS: 0.95 },
+};
 
 /** A standing figure counts as still held within this distance of its place, metres. */
 const HOLD_M = 0.05;
@@ -110,7 +123,7 @@ const stateOf = (npc: StageNpc): StageNpc => ({
  * holds back where it stood before, with its facing and visibility. Returns the ids it placed or
  * seated, or released.
  */
-export function stageKickoff(npcs: StageNpcs, on: boolean): string[] {
+export function stageKickoff(npcs: StageNpcs, on: boolean, assemble = false): string[] {
   const held = holds.get(npcs) ?? new Map<string, Hold>();
   holds.set(npcs, held);
   const byId = (): Map<string, StageNpc> => new Map(npcs.list().map((npc) => [npc.id, npc]));
@@ -147,7 +160,7 @@ export function stageKickoff(npcs: StageNpcs, on: boolean): string[] {
     const npc = now.get(id);
     if (!npc) continue;
     const before = beforeOf(npc);
-    if (!npcs.sit(id, seat)) continue;
+    if (!npcs.sit(id, seat, assemble ? ARRIVALS[id] : undefined)) continue;
     npcs.setHidden(id, false);
     done.push(id);
     held.set(id, { x: seat.x, z: seat.z, seat: seat.id, before });

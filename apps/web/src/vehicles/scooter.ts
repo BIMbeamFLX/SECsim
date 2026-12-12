@@ -25,6 +25,8 @@ export interface Scooter {
   readonly object: Group;
   /** Where a rider is attached. */
   readonly seat: Object3D;
+  /** The visible handlebar angle, including the lag between steering and the model. */
+  readonly barAngle: number;
   readonly collider: RAPIER.Collider;
   /** Current driving state; replaced on every step. */
   state: ScooterState;
@@ -204,6 +206,7 @@ export function createScooter(
   const scooter: Scooter = {
     object,
     seat,
+    get barAngle() { return shownSteer; },
     collider,
     state: createScooterState(env, x, z, heading),
     mounted: false,

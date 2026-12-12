@@ -104,7 +104,7 @@ export const SCOOTER = {
     /** Height of the hip joint of a rigged figure above the seat surface, metres. */
     hipAboveSeatM: 0.2,
     /** Offset of a rigged figure behind the seat point, metres, and its forward lean, radians. */
-    seatBackM: 0.2,
+    seatBackM: 0.1,
     seatLeanRad: 0.2,
     /** Vertical scale of the placeholder figure while seated. */
     seatedScaleY: 0.5,
@@ -266,7 +266,8 @@ export const KICK = {
     deckM: RIDEABLES.kickScooter.deckM,
     footFrontM: 0.1,
     footRearM: -0.16,
-    footSideM: 0.07,
+    // Keep the staggered soles inside the 15 cm deck.
+    footSideM: 0.022,
     leanRad: 0.1,
     leanShare: 0.6,
   },

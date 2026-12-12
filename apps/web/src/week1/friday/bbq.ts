@@ -12,6 +12,8 @@
  * this staging still holds, where they stood before, with their facing and visibility. A start
  * during a cut waits for the black to lift, so nobody pops away on screen.
  */
+import { chefStation } from '../../npc/chef';
+import { COWORK_TECH, floorHeight } from '../../world/layers/landmarks/coworkTech';
 import type { NpcInfo } from '../../npc/system';
 import { COURTYARD_GRILL, objectives } from '../../objectives/week1/friday.data';
 import { PRICES } from '../../wallet/prices.data';
@@ -135,6 +137,11 @@ export function createFridayBbq(ctx: Week1Context): FridayBbq {
       ctx.npcs.setHidden(id, false);
       moved.push([id, before]);
     }
+    const grill = COWORK_TECH.find((item) => item.model === 'barrel_grill');
+    if (grill && ctx.scene && ctx.heightAt) {
+      const y = floorHeight(ctx.heightAt, grill) + 0.95;
+      chefStation(ctx.scene, { ...COURTYARD_GRILL, y, drum: true });
+    }
     // Where they stand now: the NPC system may have put a figure on free ground nearby.
     const placed = byId();
     for (const [id, before] of moved) {
@@ -145,6 +152,7 @@ export function createFridayBbq(ctx: Week1Context): FridayBbq {
 
   /** Each figure still held goes back where it stood before; any other stays with its mover. */
   function release(): void {
+    chefStation(ctx.scene, null);
     const now = byId();
     for (const [id, hold] of holds) {
       if (!stillHeld(now.get(id), hold)) continue;
@@ -236,6 +244,7 @@ export function createFridayBbq(ctx: Week1Context): FridayBbq {
     choose: (choice) => (choice === 'skewer' || choice === 'poncha') && take(choice),
     held: () => [...holds.keys()],
     dispose(): void {
+      if (holds.size) chefStation(ctx.scene, null);
       off();
     },
   };

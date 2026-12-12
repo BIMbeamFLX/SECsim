@@ -1,8 +1,9 @@
 /** Binds the hands and feet of a rigged rider to the grips and the footboard of a scooter. */
-import { Quaternion, Vector3, type Object3D } from 'three';
+import { Euler, Quaternion, Vector3, type Object3D } from 'three';
 import { findJoints, type JointKey } from '../player/avatar/joints';
 import { SCOOTER } from './config';
 import { SCOOTER_NODES } from './model';
+import type { RiderMotion } from './riderMotion';
 
 const upperPosition = new Vector3();
 const middlePosition = new Vector3();
@@ -72,7 +73,7 @@ export function reachTwoJoints(
 /** Holds a rider's limbs on a scooter; create one per figure. */
 export interface RiderRig {
   /** Put the hands on the grips and the feet on the footboard of the scooter object. */
-  apply(scooter: Object3D): void;
+  apply(scooter: Object3D, motion?: RiderMotion): void;
   /** Undo the last apply, so the animation system finds its own values again. */
   restore(): void;
 }
@@ -93,6 +94,33 @@ export function createRiderRig(figure: Object3D): RiderRig {
   const saved = new Map<Object3D, Quaternion>();
   const target = new Vector3();
   const footRotation = new Quaternion();
+  const vehicleRotation = new Quaternion();
+  const inverseVehicle = new Quaternion();
+  const angles = new Euler();
+  const delta = new Quaternion();
+  const applied: Object3D[] = [];
+
+  function save(joint: Object3D): void {
+    applied.push(joint);
+    const original = saved.get(joint);
+    if (original) original.copy(joint.quaternion);
+    else saved.set(joint, joint.quaternion.clone());
+  }
+
+  /** A rotation in scooter coordinates, independent of the skin's local bone axes. */
+  function turn(joint: Object3D | undefined, pitch: number, yaw: number, roll: number): void {
+    if (!joint) return;
+    save(joint);
+    joint.updateWorldMatrix(true, false);
+    delta.setFromEuler(angles.set(pitch, yaw, roll, 'YXZ'))
+      .premultiply(vehicleRotation).multiply(inverseVehicle);
+    rotateWorld(joint, delta);
+  }
+
+  function restore(): void {
+    for (const joint of applied) joint.quaternion.copy(saved.get(joint)!);
+    applied.length = 0;
+  }
 
   function findRig(): Partial<Record<JointKey, Object3D>> | null {
     if (joints) return joints;
@@ -114,9 +142,9 @@ export function createRiderRig(figure: Object3D): RiderRig {
     if (!rig || !anchor) return;
     const [upper, middle, end] = limb.map((key) => rig[key]);
     if (!upper || !middle || !end) return;
-    for (const joint of [upper, middle, end]) {
-      if (!saved.has(joint)) saved.set(joint, joint.quaternion.clone());
-    }
+    save(upper);
+    save(middle);
+    save(end);
     target.set(0, lift, -back);
     anchor.localToWorld(target);
     const isFoot = limb === LEGS[0][0] || limb === LEGS[1][0];
@@ -133,8 +161,16 @@ export function createRiderRig(figure: Object3D): RiderRig {
   }
 
   return {
-    apply(scooter: Object3D): void {
-      if (!findRig()) return;
+    apply(scooter: Object3D, motion?: RiderMotion): void {
+      const bones = findRig();
+      if (!bones) return;
+      restore();
+      if (motion) {
+        scooter.getWorldQuaternion(vehicleRotation);
+        inverseVehicle.copy(vehicleRotation).invert();
+        turn(bones.spine, motion.spinePitch, motion.spineYaw, motion.spineRoll);
+        turn(bones.head, motion.headPitch, motion.headYaw, motion.headRoll);
+      }
       const cfg = SCOOTER.rider;
       for (const [limb, node] of LEGS) {
         reach(limb, scooter.getObjectByName(node), cfg.ankleHeightM, 0);
@@ -143,9 +179,6 @@ export function createRiderRig(figure: Object3D): RiderRig {
         reach(limb, scooter.getObjectByName(node), cfg.wristAboveGripM, cfg.wristBehindGripM);
       }
     },
-    restore(): void {
-      for (const [joint, quaternion] of saved) joint.quaternion.copy(quaternion);
-      saved.clear();
-    },
+    restore,
   };
 }

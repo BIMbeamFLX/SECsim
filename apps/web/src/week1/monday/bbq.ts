@@ -32,7 +32,8 @@ import { lineSeconds } from '../../objectives/logic';
 import { inRect } from '../../world/heightfield';
 import { setCrowdHold } from '../../world/layers/crowd';
 import { installedStage, STAGE, STAGE_SPOTS } from '../../world/stage';
-import { createCast, createZeCutout } from '../cast';
+import { createCast } from '../cast';
+import { chefStation } from '../../npc/chef';
 import type { MondayDebug, Week1Context, Week1Cut, Week1Part } from '../types';
 import { createGreyGentleman } from './grey';
 
@@ -73,7 +74,6 @@ export function createBbq(
 ): Week1Part & { readonly debug: Pick<MondayDebug, 'meet' | 'poncha'> } {
   const startOf = (id: string) => OBJECTIVES.find((def) => def.id === id);
   const cast = createCast(ctx.npcs);
-  const zeCutout = createZeCutout(ctx.scene);
   const grey = createGreyGentleman(ctx.scene, ctx.container);
   /** A stage step runs, or the cut to Câmara is under way. */
   let staged = false;
@@ -94,24 +94,25 @@ export function createBbq(
 
   /** The cast at its places, the grey gentleman at his until he has left. */
   function castOn(): void {
-    if (!cast.holding) cast.stageBarbecue(true);
-    zeCutout.wear(true);
+    if (!cast.holding) {
+      cast.stageBarbecue(true);
+      chefStation(ctx.scene, { x: STAGE_SPOTS.ze.x, y: STAGE.deckY + 0.96, z: 819.6, drum: false });
+    }
     if (!ctx.flags.has('photo')) grey.show();
   }
 
   /** Everyone goes home and the deck is free for the crowd again. */
   function castOff(): void {
     if (cast.holding) cast.stageBarbecue(false);
-    zeCutout.wear(false);
+    chefStation(ctx.scene, null);
     grey.hide();
     if (crowdHeld) setCrowdHold([]);
     crowdHeld = false;
   }
 
-  /** The string lights and Zé's cutout, which greys with them. */
+  /** The string lights over the crew. */
   function lamps(level: number): void {
     installedStage()?.setLamps(level);
-    zeCutout.shade(level);
   }
 
   function mount(): void {
@@ -267,7 +268,6 @@ export function createBbq(
       keys?.removeEventListener('keydown', onKey);
       installedStage()?.unmount();
       castOff();
-      zeCutout.dispose();
       grey.dispose();
     },
   };

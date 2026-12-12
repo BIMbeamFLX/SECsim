@@ -985,6 +985,59 @@ describe('NpcSystem.sit', () => {
   };
   const far = { x: 100, z: 100 };
 
+  const lane = {
+    from: { x: 2, z: BENCH.stand.z },
+    delayS: 0.25,
+    speed: 1.4,
+    trigger: BENCH.stand,
+    rangeM: 4,
+  };
+
+  it('waits for the player, walks into the bench and only then enables seated collisions', () => {
+    npcs.sit('test-sitter', BENCH, lane);
+    npcs.setHidden('test-sitter', false);
+    npcs.update(5, far);
+    expect(npcs.list()[0]).toMatchObject({ ...lane.from, seat: BENCH.id });
+    expect(colliders[0].enabled).toBe(false);
+    npcs.update(0.2, lane.trigger);
+    expect(root('test-sitter').x).toBe(2);
+    // Once started the approach carries on even if the player walks away.
+    npcs.update(0.9, far);
+    expect(root('test-sitter').x).toBeGreaterThan(0);
+    expect(root('test-sitter').x).toBeLessThan(2);
+    let previous = root('test-sitter');
+    for (let i = 0; i < 120; i++) {
+      npcs.update(1 / 60, far);
+      const current = root('test-sitter');
+      expect(current.distanceTo(previous)).toBeLessThan(0.04);
+      if (current.z < -0.001) {
+        expect(colliders[0].enabled).toBe(false);
+        expect(colliders[1].enabled).toBe(false);
+      }
+      previous = current;
+    }
+    expect(npcs.seated('test-sitter')).toMatchObject({ mode: 'sit', grounded: true });
+    expect(root('test-sitter').toArray()).toEqual([0, 10, 0]);
+    expect(colliders[0].enabled && colliders[1].enabled).toBe(true);
+  });
+
+  it('cancels an approach when another scene takes the figure', () => {
+    npcs.sit('test-sitter', BENCH, lane);
+    npcs.update(1, lane.trigger);
+    npcs.moveTo('test-sitter', 2, 3, 1);
+    npcs.update(5, far);
+    expect(npcs.list()[0]).toMatchObject({ x: 2, z: 3, seat: null });
+    expect(colliders[0].enabled).toBe(true);
+    expect(colliders[1].enabled).toBe(false);
+  });
+
+  it('starts directly in the final seated pose for reduced motion', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(prefers-reduced-motion: reduce)' }));
+    npcs.sit('test-sitter', BENCH, lane);
+    expect(root('test-sitter').toArray()).toEqual([0, 10, 0]);
+    expect(npcs.seated('test-sitter')?.mode).toBe('sit');
+  });
+
   it('sits a rig with legs on the seat: pelvis on the surface, feet on the floor', () => {
     expect(npcs.sit('test-sitter', BENCH)).toBe(true);
     npcs.update(0.016, far);

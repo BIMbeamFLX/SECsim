@@ -83,11 +83,18 @@ export function createWeek1(ports: Week1Ports, options: Week1HubOptions): Week1 
   };
   for (const flag of options.flags ?? []) if (isW1Flag(flag)) ctx.flags.set(flag);
 
-  // P2's kick-off staging, first of all listeners (6.1), before the parts: the cast takes its
-  // places when `hear-kickoff` starts, and every other start releases what it still holds. It
-  // moves figures only, never the story.
+  // Set up the courtyard at wake-up. The annex welcome must not reset any actors in view.
+  let assembled = false;
   const offKickoff = ctx.story.onStart((id) => {
-    stageKickoff(ctx.npcs, id === KICKOFF_STEP);
+    if (id === KICKOFF_STEP && assembled) {
+      // A jump into the talk can hide the two flatmates. Keep their reserved seats.
+      ctx.npcs.setHidden('brainorb', false);
+      ctx.npcs.setHidden('franchovy', false);
+      return;
+    }
+    const walkingIn = id === 'go-to-cowork';
+    assembled = walkingIn || id === KICKOFF_STEP;
+    stageKickoff(ctx.npcs, assembled, walkingIn);
   });
   const monday = createMonday(ctx);
   const heist = createHeist(ctx);
@@ -178,6 +185,13 @@ export function createWeek1(ports: Week1Ports, options: Week1HubOptions): Week1 
     },
     act(action: string): boolean {
       let handled = action === 'day-cut' && eveningCut();
+      if (action === 'annex-cut') {
+        const walk = OBJECTIVES.find((step) => step.id === 'to-lido');
+        if (walk?.startAt && walk.hours !== undefined) {
+          void dayCut.run({ ...walk.startAt, hours: walk.hours, caption: 'Coffee break', holdS: 0.75 });
+          handled = true;
+        }
+      }
       for (const part of parts) handled = part.act(action) || handled;
       return handled;
     },

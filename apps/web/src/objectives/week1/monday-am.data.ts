@@ -106,6 +106,8 @@ export const beats: readonly BeatDef[] = [
         speaker: 'PABLO',
         text: "Gigi waits by the cowork door. E at Gigi when you're ready.",
       },
+      // Fade before releasing the benches and resetting the cast for the Walk.
+      { atS: 9.9, action: 'annex-cut' },
       { atS: 10.5, look: 'free' },
     ],
   },

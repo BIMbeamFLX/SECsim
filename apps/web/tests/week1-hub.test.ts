@@ -339,13 +339,32 @@ describe('the week 1 hub', () => {
     expect(npcs.calls).toEqual([]);
   });
 
+  it('keeps the courtyard in place across the annex welcome and clears it at the coffee cut', () => {
+    const cast = [...KICKOFF_PLACES.map((place) => place.id), ...Object.keys(KICKOFF_SEATS)];
+    const npcs = stageNpcs(cast);
+    const world = made(hub({ npcs: npcs.npcs as unknown as NpcSystem }));
+    world.start('go-to-cowork');
+    world.run(0.1);
+    expect(npcs.seated()).toEqual(Object.keys(KICKOFF_SEATS).sort());
+    npcs.calls.length = 0;
+    world.start('hear-kickoff');
+    expect(npcs.calls.filter((c) => !c.startsWith('hide '))).toEqual([]);
+    expect(world.week1.act('annex-cut')).toBe(true);
+    world.run(0.7);
+    expect(world.blacks.at(-1)).toBe(1);
+    world.start('to-lido');
+    expect(npcs.seated()).toEqual([]);
+    expect(world.placed.at(-1)).toEqual(def('to-lido')?.startAt);
+    world.run(2);
+    expect(world.blacks.at(-1)).toBe(0);
+  });
+
   it('stages the kick-off during its step: the cohort seated, Gigi, Jin, Pablo standing', () => {
     const cast = [...KICKOFF_PLACES.map((place) => place.id), ...Object.keys(KICKOFF_SEATS)];
     const npcs = stageNpcs([...cast, 'ze']);
     const world = made(hub({ npcs: npcs.npcs as unknown as NpcSystem }));
     const before = cast.map(npcs.at);
-    world.start('go-to-cowork');
-    expect(npcs.calls).toEqual([]);
+    // Direct resume bypasses the walk and seats everyone immediately.
     world.start('hear-kickoff');
     expect(npcs.seated()).toEqual(Object.keys(KICKOFF_SEATS).sort());
     for (const place of KICKOFF_PLACES) {

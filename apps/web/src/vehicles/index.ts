@@ -25,6 +25,7 @@ import { loadScooterModel, SCOOTER_NODES } from './model';
 import { createRoofHop, HOP } from './roofHop';
 import { installRoofRamp } from './roofRamp';
 import { createRiderRig } from './rider';
+import { createRiderMotion } from './riderMotion';
 import { createRoadIndex, type RoadIndex } from './roadIndex';
 import { createScooter, type Scooter } from './scooter';
 import {
@@ -381,6 +382,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
 
   const limbs = createRiderLimbs();
   const rig = createRiderRig(avatar.object);
+  const riderMotion = createRiderMotion();
   const handover = new Vector3();
   let braking = false;
 
@@ -739,27 +741,33 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
   }
 
   /** Keep the figure on the seat: a rigged model by its hip, the placeholder squashed. */
-  function seatRider(scooter: Scooter): void {
+  function seatRider(scooter: Scooter, dt: number): void {
     const info = avatar.info?.();
     const rigged = !!avatar.setPose && !!info?.loaded && info.rideHipHeightM > 0;
     if (avatar.object.parent !== scooter.seat) scooter.seat.add(avatar.object);
+    const motion = riderMotion.update(
+      dt, scooter.state, scooter === kick, !!hop?.active, scooter.barAngle,
+    );
     avatar.object.rotation.set(0, 0, 0);
     if (scooter === kick) {
       // Standing on the deck (the seat node), leaning into the bar; the rig finds the grips.
-      avatar.object.position.set(0, 0, 0);
+      if (rigged) avatar.object.position.set(motion.hipX, motion.hipY, motion.hipZ);
+      else avatar.object.position.set(0, 0, 0);
       avatar.object.rotation.x = KICK.stance.leanRad;
       avatar.object.scale.set(1, 1, 1);
       limbs.group.removeFromParent();
-      if (rigged) rig.apply(scooter.object);
+      if (rigged) rig.apply(scooter.object, motion);
       return;
     }
     if (rigged && info) {
       const { hipAboveSeatM, seatBackM, seatLeanRad } = SCOOTER.rider;
-      avatar.object.position.set(0, hipAboveSeatM - info.rideHipHeightM, -seatBackM);
+      avatar.object.position.set(
+        motion.hipX, hipAboveSeatM - info.rideHipHeightM + motion.hipY, motion.hipZ - seatBackM,
+      );
       avatar.object.rotation.x = seatLeanRad;
       avatar.object.scale.set(1, 1, 1);
       limbs.group.removeFromParent();
-      rig.apply(scooter.object);
+      rig.apply(scooter.object, motion);
     } else {
       avatar.object.position.set(0, -0.04, -0.02);
       avatar.object.scale.set(1, SCOOTER.rider.seatedScaleY, 1);
@@ -776,8 +784,10 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     );
     ridden = scooter;
     scooter.mounted = true;
-    avatar.setPose?.(scooter === kick ? 'kick' : 'ride');
-    seatRider(scooter);
+    // The bike already owns the root here. A walking stride would lift the hips off the seat.
+    avatar.setPose?.(scooter === kick ? 'kick' : 'ride', true);
+    riderMotion.reset();
+    seatRider(scooter, 0);
     return true;
   }
 
@@ -857,6 +867,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
     if (!target) return false;
     hop?.reset();
     scooter.place(target.x, target.z, heading);
+    if (scooter === ridden) riderMotion.reset();
     handover.set(0, 0, 0);
     if (trailer && trailer.scooter === scooter) {
       // The rig moves as a whole: the trailer lands straight behind, then clear of walls.
@@ -1101,7 +1112,7 @@ export async function createVehicles(options: VehiclesOptions): Promise<Vehicles
       for (const scooter of fleet) scooter.animate(dt);
       kick?.animate(dt);
       if (ridden && hop?.active) ridden.object.rotation.y += hop.twist;
-      if (ridden) seatRider(ridden);
+      if (ridden) seatRider(ridden, dt);
       noticeS = Math.max(noticeS - dt, 0);
       handover.multiplyScalar(Math.exp(-SCOOTER.camera.handoverRate * Math.max(dt, 0)));
       if (handover.lengthSq() < 1e-6) handover.set(0, 0, 0);

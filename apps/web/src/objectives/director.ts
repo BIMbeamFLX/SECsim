@@ -327,9 +327,10 @@ export function createStoryDirector(
 
   /** A reload: the step starts where it starts; at the flat the flatmates are home. */
   function resumeAt(id: string): void {
+    // As with jump(), let the incoming scene decide which flatmates it needs.
+    showDoorHosts(id === 'catch-key');
     startAt(id);
     settle(id);
-    showDoorHosts(id === 'catch-key');
   }
 
   /** Only the fob handover uses the street figures. Dinner has its own indoor cast. */

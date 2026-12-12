@@ -169,7 +169,7 @@ export interface CharacterAvatar extends Avatar {
    * until it stands up. Null if the figure cannot sit: not loaded yet, failed, or without leg
    * joints. sit(null) stands up.
    */
-  sit(seat: SeatPoseOptions | null): SeatPose | null;
+  sit(seat: SeatPoseOptions | null, blend?: boolean): SeatPose | null;
   info(): AvatarInfo;
 }
 
@@ -324,7 +324,7 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
       stance = next === 'ride' || next === 'kick' ? next : 'stand';
       animator?.setStance(stance, immediate);
     },
-    sit(seat: SeatPoseOptions | null): SeatPose | null {
+    sit(seat: SeatPoseOptions | null, blend = false): SeatPose | null {
       const figure = model;
       // The pose measures the standing geometry.
       for (const bend of unbend) applySeatBend(bend);
@@ -343,7 +343,7 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
       }
       animator?.setSeat(pose.clip);
       stance = 'sit';
-      animator?.setStance('sit', true);
+      animator?.setStance('sit', !blend);
       unbend = pose.bends.map(applySeatBend);
       return pose;
     },

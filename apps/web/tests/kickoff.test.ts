@@ -17,6 +17,7 @@ import { COHORT } from '../src/missions/bayOutings';
 import { NPC } from '../src/npc/data';
 import { BEATS, OBJECTIVES } from '../src/objectives/data';
 import { KICKOFF_SEATS } from '../src/npc/seats.data';
+import { approachPose, type SeatArrival } from '../src/npc/seatArrival';
 import type { Seat } from '../src/npc/sit';
 import { QUESTS } from '../src/quests/quests.data';
 import { createTalks, type Talks } from '../src/talks';
@@ -341,6 +342,34 @@ describe("the kick-off's places", () => {
 });
 
 describe('stageKickoff', () => {
+  it('stages five arrivals with room between the walkers and a clear central lane', () => {
+    const { npcs } = stageNpcs(CAST);
+    const paths: { seat: Seat; path: SeatArrival }[] = [];
+    stageKickoff({
+      ...npcs,
+      sit(id, seat, path) {
+        if (path) paths.push({ seat, path });
+        return npcs.sit(id, seat);
+      },
+    }, true, true);
+    expect(paths).toHaveLength(5);
+    let clearance = Infinity;
+    for (let i = 0; i <= 110; i++) {
+      const points = paths.map(({ seat, path }) => {
+        const p = approachPose(seat, path, i / 20);
+        if (i === 110) expect(p.settle).toBe(1);
+        return { x: p.x, z: p.z + (seat.z - p.z) * p.settle };
+      });
+      for (const [j, p] of points.entries()) {
+        clearance = Math.min(clearance, Math.abs(p.z - KICKOFF_STAGE.z));
+        for (const q of points.slice(j + 1)) {
+          clearance = Math.min(clearance, Math.hypot(p.x - q.x, p.z - q.z));
+        }
+      }
+    }
+    expect(clearance).toBeGreaterThan(0.5);
+  });
+
   it('stands Gigi, Jin and Pablo at their places and seats the cohort, all shown', () => {
     const { npcs, at } = stageNpcs(CAST);
     expect(stageKickoff(npcs, true)).toEqual(CAST);
