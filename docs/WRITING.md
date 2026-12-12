@@ -47,7 +47,7 @@ At the bedside, **keep the messages identical**. The seals supply the clue. Leav
 
 ## Change a line
 
-1. Open **Screenplay** in the development dashboard and choose the scene. **Edit scene** changes the draft. To change what the player sees, edit the linked game line. Check the source path and speaker before saving. A linked source may also serve another scene.
+1. Select a scene in **Story**. **Edit scene** revises the screenplay. **Dialogue** opens the playable lines for that scene. Select a speaker to read or edit their background in **Characters**. Check whether the line also serves another scene.
 2. Follow the line into the game. Under `apps/web/src/`, start with `objectives/week1/` for timed exchanges, `npc/data.ts` for optional conversations and `week1/heist/` for the market, notices and crate. The opening uses `cinematic/script/lines.ts`.
 3. Read the line aloud while doing the action. Aim for one thought per subtitle. The intro allows three rows of 28 characters in speech balloons and three of 36 in captions. It budgets at least 1.5 seconds, or 0.4 seconds plus one second per 15 characters, whichever is longer. Check the actual wrap on a small screen.
 4. From a development checkout, run `pnpm test:quick` with the relevant scene filters, such as `heist.test friday.test`. Check which suites ran. Play both replies, skip the scene and reload. Include the scene number, trigger and observed result in the pull request.

@@ -30,7 +30,8 @@ let index: CdeIndex | null = null;
 let published: CdeIndex | null = null;
 let storageProblem = '';
 let storedQueue: string | null = null;
-const listeners = new Set<() => void>();
+type Listener = (change?: Change) => void;
+const listeners = new Set<Listener>();
 let queue: Change[] = readQueue();
 let sessionAuthor: string | null = null;
 
@@ -93,10 +94,10 @@ function persistQueue(): void {
   else storageProblem = 'Browser storage unavailable. Proposals are temporary.';
 }
 
-function notify(): void {
+function notify(change?: Change): void {
   for (const fn of [...listeners]) {
     try {
-      fn();
+      fn(change);
     } catch (error) {
       console.error('cde: change listener failed', error);
     }
@@ -126,7 +127,7 @@ export async function loadIndex(): Promise<void> {
 }
 
 /** Call `fn` after every load and every queued change; returns the unsubscribe function. */
-export function onChange(fn: () => void): () => void {
+export function onChange(fn: Listener): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
@@ -209,7 +210,7 @@ export async function submit(change: Change): Promise<void> {
   enqueue(change);
   persistQueue();
   applyLocal(target, change);
-  notify();
+  notify(change);
 }
 
 /** Proposals stay in the browser after an export, until explicitly cleared. */

@@ -1,35 +1,20 @@
-/**
- * Shell of the CDE page: header, tabs, hash router. Contract for view authors:
- *
- * - One view per file `views/<name>.ts` (names in router.ts VIEW_NAMES), loaded on demand:
- *     export function render(root: HTMLElement, args: string[]): void | (() => void)
- *   `root` is empty and owned by the view; `args` are the decoded hash parts after the view
- *   name ('#/npcs/gigi' -> ['gigi']). Return a dispose function when the view holds WebGL
- *   contexts, timers or global listeners; main calls it before the next render.
- * - main re-renders the current view on every hashchange and after every index change
- *   (api.onChange). After an index change it waits while an input, textarea or select in the
- *   view has focus, so typing is never cut off. Keep UI state (selection, filters, scroll)
- *   in module variables so a re-render restores it.
- * - The shell wraps `root` in a `.cde-panel` titled `~/secsim/<view>/<args> $`; views add
- *   their own `.cde-panel`s inside. Keys 1-9 switch tabs while no input has focus.
- * - Each view imports only its own stylesheet `./<name>.css`; shared classes and tokens are
- *   listed at the top of cde.css: use them, do not invent new colours or panel looks.
- * - Link between views with router.ts (`go`, `href`), never by importing main.
- * - Data: api.ts (index, submit), sources.ts (game data, people), widgets.ts (edit, board).
- */
+/** The writer's desk and the technical views share one queue, recovery system and router. */
 import './cde.css';
+import './views/screenplay.css';
 import { fontFaceCss } from '../fonts';
 import {
-  GAME, clearPending, exportPending, getIndex, loadIndex, onChange, pending, queueWarning,
+  GAME, clearPending, exportPending, loadIndex, onChange, pending, queueWarning, type Change,
 } from './api';
 import { clear, h } from './dom';
 import { reviewControls } from './review';
-import { VIEW_NAMES, href, parseRoute, type ViewName } from './router';
+import { DESK, TOOLS, href, parseRoute, type ViewName } from './router';
 
 type Dispose = void | (() => void);
 type View = { render(root: HTMLElement, args: string[]): Dispose };
 
 const VIEWS: Record<ViewName, () => Promise<View>> = {
+  characters: () => import('./views/characters'),
+  dialogue: async () => ({ render: (await import('./views/screenplay')).renderDialogue }),
   open: () => import('./views/open'),
   map: () => import('./views/map'),
   missions: () => import('./views/missions'),
@@ -42,32 +27,29 @@ const VIEWS: Record<ViewName, () => Promise<View>> = {
 };
 
 const LABELS: Record<ViewName, string> = {
-  open: 'Open',
+  characters: 'Characters',
+  dialogue: 'Dialogue',
+  open: 'Review board',
   map: 'Map',
   missions: 'Missions',
-  npcs: 'NPCs',
+  npcs: 'Cast & models',
   assets: 'Assets',
-  lore: 'Lore',
+  lore: 'All text',
   media: 'Media',
   structure: 'Structure',
-  screenplay: 'Screenplay',
+  screenplay: 'Story',
 };
 
 const app = document.getElementById('cde') ?? document.body.appendChild(h('div', { id: 'cde' }));
 app.classList.add('cde');
 const header = h('header', { class: 'cde-header' });
-const tabs = h('nav', { class: 'cde-tabs', 'aria-label': 'Views' });
-const viewTitle = h('div', { class: 'cde-panel__title' });
+const tabs = h('nav', { class: 'cde-tabs', 'aria-label': 'Writing' });
 const viewRoot = h('main', { class: 'cde-view' });
-const status = h('footer', { class: 'cde-status' });
 const warning = h('div', { class: 'cde-warn', role: 'alert', hidden: true });
-app.replaceChildren(
-  header,
-  warning,
-  tabs,
-  h('section', { class: 'cde-panel cde-shell' }, viewTitle, viewRoot),
-  status,
-);
+const details = h('details', { class: 'cde-tools' });
+const menuLabel = h('summary', { text: 'Details' });
+app.replaceChildren(header, warning, viewRoot);
+let lastScene = '01';
 
 let dispose: Dispose;
 let renderSeq = 0;
@@ -82,17 +64,17 @@ function installFonts(): void {
 
 // Keep the buttons mounted. An inline editor queues on blur, before the header click.
 const badge = h('a', {
-  class: 'cde-badge', href: href('open', 'pending'),
+  class: 'cde-changes', href: href('open', 'pending'),
   title: 'Review local proposals and see how to submit a pull request',
   onclick: () => document.getElementById('cde-open-pending')?.scrollIntoView(),
 });
 const download = h('button', {
-  class: 'cde-btn cde-btn--small', type: 'button', text: 'Export',
+  class: 'cde-btn cde-btn--small', type: 'button', text: 'Export JSON',
   title: 'Download cde-changes.json for your local feature branch',
   onclick: exportPending,
 });
 const discard = h('button', {
-  class: 'cde-btn cde-btn--small', type: 'button', text: 'Clear',
+  class: 'cde-btn cde-btn--small', type: 'button', text: 'Clear queue',
   onclick: () => {
     if (!window.confirm(`Drop ${pending().length} pending change(s) from this browser?`)) return;
     try {
@@ -104,64 +86,43 @@ const discard = h('button', {
 });
 
 function installHeader(): void {
+  const menu = h('div', { class: 'cde-menu' },
+    h('a', { href: `${GAME}?theme=local`, target: '_blank', rel: 'noopener', text: 'Play game ↗' }),
+    ...TOOLS.map(name => h('a', { href: href(name), text: LABELS[name] })),
+    h('hr'),
+    h('button', { type: 'button', text: 'Reload', onclick: reload }),
+    download, discard);
+  details.append(menuLabel, menu);
+  menu.addEventListener('click', () => { details.open = false; });
+  document.addEventListener('click', e => {
+    if (!details.contains(e.target as Node)) details.open = false;
+  });
   header.replaceChildren(
-    h('h1', { class: 'cde-title' },
-      h('span', { class: 'cde-title__mark', text: 'SECsim' }),
-      h('span', { class: 'cde-title__slash', text: '//' }),
-      'CDE',
-      h('span', { class: 'cde-cursor', 'aria-hidden': 'true' })),
-    h('span', {
-      class: 'cde-muted cde-header-sub', text: 'sovereign engineering cohort · dev console',
-    }),
-    h('span', { class: 'cde-header-gap' }),
-    h('span', { class: 'cde-pending' }, badge, download, discard),
-    reviewControls(),
-    h('button', {
-      class: 'cde-btn', type: 'button', text: 'Reload', title: 'Rebuild the index',
-      onclick: () => reload(),
-    }),
-    h('a', { class: 'cde-btn', href: `${GAME}?theme=local`, target: '_blank', text: 'Game' }),
-  );
+    h('a', { class: 'cde-brand', href: href('screenplay'), 'aria-label': 'SECsim home' },
+      h('span', { class: 'cde-clock', 'aria-hidden': 'true' }), 'SECsim'),
+    tabs, details, h('div', { class: 'cde-actions' }, badge, reviewControls()));
 }
 
 function renderHeader(): void {
   const count = pending().length;
-  badge.textContent = `${count} pending`;
-  badge.classList.toggle('cde-badge--warn', count > 0);
+  badge.hidden = !count;
+  badge.textContent = count === 1 ? '1 change' : `${count} changes`;
   discard.disabled = download.disabled = !count;
   warning.textContent = queueWarning();
   warning.hidden = !warning.textContent;
-  renderStatus();
 }
 
-function renderStatus(): void {
-  const index = getIndex();
-  const count = pending().length;
-  const time = new Date(index.generatedAt);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const stamp = `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())} `
-    + `${pad(time.getHours())}:${pad(time.getMinutes())}:${pad(time.getSeconds())}`;
-  status.replaceChildren(
-    h('span', { class: 'cde-status__seg cde-status__branch', title: 'Branch' },
-      index.git.branch || '(no git)'),
-    h('span', { class: 'cde-status__seg cde-status__head', title: 'Head', text: index.git.head }),
-    h('span', { class: 'cde-status__gap' }),
-    h('span', { class: 'cde-status__seg', title: index.generatedAt, text: `idx ${stamp}` }),
-    h('span', { class: 'cde-status__seg', text: 'GitHub pull requests only' }),
-    h('span', {
-      class: count ? 'cde-status__seg cde-status__warn' : 'cde-status__seg',
-      text: `${count} pending`,
-    }),
-  );
-}
-
-function renderTabs(current: ViewName): void {
-  tabs.replaceChildren(...VIEW_NAMES.map((name, i) => h('a', {
-    class: name === current ? 'cde-tab cde-tab--active' : 'cde-tab',
-    href: href(name),
-    title: `${LABELS[name]} (key ${i + 1})`,
-    'aria-current': name === current ? 'page' : null,
-  }, h('span', { class: 'cde-tab__key', text: `[${i + 1}]` }), ` ${LABELS[name]}`)));
+function renderTabs(current: ViewName, args: string[]): void {
+  if (current === 'screenplay' || current === 'dialogue') lastScene = args[0] || '01';
+  const advanced = TOOLS.some(name => name === current);
+  menuLabel.textContent = advanced ? LABELS[current] : 'Details';
+  menuLabel.classList.toggle('is-active', advanced);
+  details.open = false;
+  app.classList.toggle('is-writing', !advanced);
+  tabs.replaceChildren(...DESK.map(name => h('a', {
+    class: 'cde-tab', href: name === 'characters' ? href(name) : href(name, lastScene),
+    'aria-current': name === current ? 'page' : null, text: LABELS[name],
+  })));
 }
 
 /** Is the user typing (any input, textarea, select or editable element on the page)? */
@@ -173,10 +134,15 @@ function typing(): boolean {
 function onKey(e: KeyboardEvent): void {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat || typing()) return;
   if (app.querySelector('dialog[open]')) return;
+  if (details.open && e.key === 'Escape') {
+    details.open = false;
+    menuLabel.focus();
+    return;
+  }
   const n = Number(e.key);
-  if (!Number.isInteger(n) || n < 1 || n > VIEW_NAMES.length) return;
+  if (!Number.isInteger(n) || n < 1 || n > DESK.length) return;
   e.preventDefault();
-  location.hash = href(VIEW_NAMES[n - 1]);
+  tabs.querySelectorAll('a')[n - 1]?.click();
 }
 
 function focusInView(): boolean {
@@ -195,8 +161,7 @@ async function renderView(): Promise<void> {
   const seq = ++renderSeq;
   deferred = false;
   const { view, args } = parseRoute(location.hash);
-  renderTabs(view);
-  viewTitle.textContent = `~/secsim/${[view, ...args].join('/')} $`;
+  renderTabs(view, args);
   let mod: View;
   try {
     mod = await VIEWS[view]();
@@ -218,8 +183,10 @@ async function renderView(): Promise<void> {
 }
 
 /** Re-render after an index change, or once focus leaves the view's inputs. */
-function renderWhenIdle(): void {
+function renderWhenIdle(change?: Change): void {
   renderHeader();
+  // The inline editor updates its own line. Replacing the tabs or list on blur eats the next click.
+  if (change?.type === 'string' && viewRoot.querySelector('.sc-dialogue')) return;
   if (focusInView()) deferred = true;
   else void renderView();
 }
@@ -249,5 +216,5 @@ setInterval(flushDeferred, 500);
 window.addEventListener('hashchange', () => void renderView());
 window.addEventListener('keydown', onKey);
 onChange(renderWhenIdle);
-if (!location.hash) history.replaceState(null, '', href('open'));
+if (!location.hash) history.replaceState(null, '', href('screenplay', '01'));
 void reload();

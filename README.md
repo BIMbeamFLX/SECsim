@@ -111,9 +111,8 @@ Week 1 receipt. The beta ends there.
 
 ## Common Data Environment (CDE)
 
-The CDE is SEC Simulator’s local editor for writers, artists and developers. Pick a scene
-to see the screenplay beside the dialogue and choices players encounter. Follow the links
-to the mission, cast and artwork, or leave a review note tied to the scene.
+The CDE opens on the story. Pick a scene and choose **Edit scene**. Switch to **Dialogue**
+to change a spoken line in that scene, or choose **Characters** to add background notes.
 
 After [installing the dependencies](#run-the-test-world), run this from the repository root
 on your working branch.
@@ -124,8 +123,8 @@ corepack pnpm cde
 
 Open [Scene 06 · Tuesday at the market](http://127.0.0.1:5190/cde.html?theme=local#/screenplay/06).
 Compare the reply when the scooter carries the coffee with the one when the vendor sends
-his nephew. Use **Edit scene** for the screenplay, **Game text** for the lines players
-see and **Scene notes** for questions.
+his nephew. Select the vendor’s name to open their character page. **Details** keeps the
+map, models and project tools within reach.
 
 **Backups** restores earlier drafts. **Agent review** prepares the handoff for a
 [checked pull request](docs/CDE.md#submit-a-pull-request). Everyone submits changes

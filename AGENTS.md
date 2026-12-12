@@ -11,6 +11,7 @@ when the intended behaviour or approval scope is unclear.
 | Review a CDE proposal | Follow the procedure below. |
 | Change a line or scene | Compare `docs/W1-SCREENPLAY.md` and the playable text in `apps/web/src/`. |
 | Check a route or camera | Read `docs/DEVELOPMENT.md` and run the affected scene in the browser. |
+| Edit character lore | Check `docs/CHARACTERS.md` and the character’s appearances and permissions. |
 | Find a file or character | Run `node apps/web/scripts/cde.ts index` or `node apps/web/scripts/cde.ts story`. |
 | Check rights, credits or story constraints | Read `CLAUDE.md`, `CONTRIBUTING.md` and `docs/WRITING.md`. |
 

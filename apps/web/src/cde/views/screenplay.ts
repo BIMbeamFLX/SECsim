@@ -1,39 +1,44 @@
-/** Week 1 script desk. Draft, game and review board proposals queue separately. */
+/** One scene at a time. Story edits the draft. Dialogue edits the playable text. */
 import './lore.css';
-import './screenplay.css';
-import { fileText, getIndex, pending, submit, textHash, type CdeIndex } from '../api';
+import { GAME, fileText, getIndex, pending, submit, textHash } from '../api';
 import { h } from '../dom';
 import { dropDraft, writeDraft } from '../recovery';
 import { href } from '../router';
-import { SCRIPT, STAGES, reviseScene, scenes, type Scene } from '../screenplay';
+import { SCRIPT, STAGES, reviseScene, scenes, sceneText, type Scene } from '../screenplay';
 import { loadGame, people } from '../sources';
-import { buildStory, refHref, type Story } from '../story';
+import { buildStory, refHref } from '../story';
 import { boardPanel, readEdit } from '../widgets';
 import { renderMarkdown } from './lore-markdown';
-import { screenplay } from './missions';
 
 const sceneKey = (id: string) => `scene:${id}`;
 const saving = new Set<string>();
 const saved = new Map<string, string>();
-const expanded = new Map<string, boolean>();
 const fullDraft = refHref('doc:' + SCRIPT);
 
-function scriptPane(scene: Scene, link: HTMLElement): HTMLElement {
+function scriptPane(scene: Scene, link: HTMLElement, controls: HTMLElement): HTMLElement {
   const { id, body } = scene;
   const key = sceneKey(id);
   const content = h('div', { class: 'sc-paper cde-lore-doc cde-prose' });
-  const controls = h('div', { class: 'cde-toolbar sc-actions' });
   const status = h('span', { class: 'cde-muted', role: 'status' });
-  const pane = h('section', { class: 'sc-column', 'aria-label': 'Shooting draft' }, controls, content);
+  const pane = h('section', { class: 'sc-column', 'aria-label': 'Story draft' }, content);
   const button = (text: string, action: () => void, primary = false) => h('button', {
     class: 'cde-btn' + (primary ? ' cde-btn--primary' : ''), type: 'button', text, onclick: action,
   });
 
   function read() {
     const queued = pending().some(c => c.type === 'doc' && c.file === SCRIPT);
-    status.textContent = queued ? saved.get(id) ?? 'Draft queued' : 'Markdown';
-    controls.replaceChildren(h('h3', { text: 'Draft' }), status, button('Edit scene', edit, true));
-    content.replaceChildren(renderMarkdown(body));
+    status.textContent = queued ? saved.get(id) ?? '' : '';
+    controls.replaceChildren(status, button('Edit scene', edit, true));
+    const page = renderMarkdown(sceneText(scene).body);
+    for (const code of page.querySelectorAll('code')) {
+      if (code.textContent === '?intro=1&introcut=full') {
+        code.replaceWith(h('a', {
+          href: GAME + '?theme=local&intro=1&introcut=full', text: 'the full opening',
+          target: '_blank', rel: 'noopener',
+        }));
+      }
+    }
+    content.replaceChildren(page);
   }
 
   function edit() {
@@ -47,7 +52,7 @@ function scriptPane(scene: Scene, link: HTMLElement): HTMLElement {
     const save = button('Queue scene', commit, true);
     const discard = button('Discard', () => {
       if (saving.has(id)) return;
-      if (dirty && !window.confirm('Discard unqueued edits to scene ' + id + '?')) return;
+      if (dirty && !window.confirm('Discard your unqueued edits to “' + scene.title + '”?')) return;
       dropDraft(key);
       link.classList.remove('is-dirty');
       read();
@@ -57,7 +62,7 @@ function scriptPane(scene: Scene, link: HTMLElement): HTMLElement {
       discard.disabled = area.readOnly = saving.has(id);
       status.textContent = saving.has(id) ? 'Queuing…'
         : original !== body ? 'Source changed · copy your draft before discarding'
-        : restored ? 'Recovered draft · unqueued' : dirty ? 'Unqueued' : 'Markdown';
+        : restored ? 'Recovered draft · unqueued' : dirty ? 'Unqueued' : '';
     }
     async function commit() {
       if (!dirty || saving.has(id)) return;
@@ -69,7 +74,7 @@ function scriptPane(scene: Scene, link: HTMLElement): HTMLElement {
         await submit({ type: 'doc', file: SCRIPT, base: await textHash(latest), text });
         dropDraft(key);
         link.classList.remove('is-dirty');
-        saved.set(id, 'Queued for export');
+        saved.set(id, 'Queued');
         // On an index change the shell redraws the view after a focused field blurs.
         area.blur();
       } catch (e) {
@@ -93,7 +98,7 @@ function scriptPane(scene: Scene, link: HTMLElement): HTMLElement {
         void commit();
       }
     });
-    controls.replaceChildren(h('h3', { text: 'Draft' }), status, discard, save);
+    controls.replaceChildren(status, discard, save);
     content.replaceChildren(area);
     sync();
     if (area.isConnected) area.focus();
@@ -104,77 +109,75 @@ function scriptPane(scene: Scene, link: HTMLElement): HTMLElement {
   return pane;
 }
 
-const labels: Record<string, string> = {
-  'script:apps/web/src/week1/heist/market-relay.data.ts': 'Market mesh · both deliveries',
-  'obj:lock-in': 'Workshop · Proof of Coffee (optional)',
-};
+type Page = 'screenplay' | 'dialogue';
 
-function gamePane(index: CdeIndex, story: Story, id: string): HTMLElement {
-  const stage = STAGES[id];
-  const extras = (stage.extra ?? []).map(path => 'script:apps/web/src/' + path);
-  const refs = stage.refs;
-  const row = (ref: string) => {
-    const unit = story.byRef.get(ref);
-    if (!unit) return h('p', { class: 'cde-warn', text: 'Missing source · ' + ref });
-    const extra = ref.startsWith('script:');
-    const title = labels[ref] ?? (extra ? unit.file.replace('apps/web/src/', '') : unit.title);
-    const key = id + '/' + ref;
-    const box = h('details', { class: 'sc-unit', open: expanded.get(key) ?? ref === refs[0] },
-      h('summary', null, title, h('span', { class: 'cde-muted', text: String(unit.lines.length) })),
-      h('div', { class: 'sc-unit-body' },
-        h('a', { href: refHref(ref), text: ref === 'talk:kickoff' ? 'Locked · slides and audio' : 'Open in Missions' }),
-        !extra && unit.summary ? h('p', { class: 'cde-muted', text: unit.summary }) : null,
-        screenplay(index, unit)));
-    box.ontoggle = () => expanded.set(key, box.open);
-    return box;
-  };
-  const count = refs.filter(ref => story.byRef.has(ref)).length;
-  return h('section', { class: 'sc-column', 'aria-label': 'Game text' },
-    h('div', { class: 'cde-toolbar sc-actions' }, h('h3', { text: 'Game text' }),
-      h('span', { class: 'cde-muted', text: count + '/' + refs.length + ' sources linked' })),
-    h('div', { class: 'sc-lines' },
-      h('p', { class: 'cde-muted', text: 'Includes alternate paths. Click a line to edit. '
-        + 'Leaving the field queues a new edit. Ctrl+Enter queues a recovered draft. Esc cancels.' }),
-      refs.map(row),
-      extras.length ? h('h3', { text: 'Related scripts · may span scenes' }) : null,
-      extras.map(row)));
-}
-
-export function render(root: HTMLElement, args: string[]): () => void {
+function desk(root: HTMLElement, args: string[], page: Page): () => void {
   let alive = true;
   const index = getIndex();
-  root.append(h('p', { class: 'cde-muted', text: 'Opening the Week 1 draft…' }));
+  root.append(h('p', { class: 'cde-muted', text: 'Opening Week 1…' }));
   void (async () => {
-    const [text, game] = await Promise.all([fileText(SCRIPT), loadGame()]);
-    const all = scenes(text);
-    const story = await buildStory(game, index, people(game, index));
+    const all = scenes(await fileText(SCRIPT));
     if (!alive) return;
     const scene = all.find(s => s.id === args[0]) ?? all[0];
     const { id, title } = scene;
     const stage = STAGES[id];
-    const boardRef = 'doc:' + SCRIPT + '#' + id + ' · ' + title;
-    const open = index.board.filter(b => b.ref === boardRef && b.status === 'open').length;
     const links = all.map(s => h('a', {
       class: 'sc-link' + (readEdit(sceneKey(s.id)) ? ' is-dirty' : ''),
-      href: href('screenplay', s.id), 'aria-current': s.id === id ? 'page' : null,
-    }, h('span', { class: 'cde-mono', text: s.id + '  ' + STAGES[s.id].day }), s.title));
-    const board = h('details', { class: 'sc-notes', open: expanded.get(boardRef) },
-      h('summary', { text: 'Scene notes · ' + open + ' open' }), boardPanel(boardRef));
-    board.ontoggle = () => expanded.set(boardRef, board.open);
+      href: href(page, s.id), 'aria-current': s === scene ? 'page' : null,
+    }, h('small', { text: STAGES[s.id].day }), s.title));
     const nav = h('nav', { class: 'sc-nav', 'aria-label': 'Week 1 scenes' },
-      h('a', { class: 'sc-full', href: fullDraft, text: 'Week 1 · Full draft ↗' }), links);
+      h('div', { class: 'sc-nav-title', text: 'Week 1' }),
+      h('div', { class: 'sc-items' }, links));
     const active = links[all.indexOf(scene)];
+    const actions = h('div', { class: 'sc-actions' });
+    const content = h('div', { class: 'sc-content' });
+    const boardRef = 'doc:' + SCRIPT + '#' + id + ' · ' + title;
+    const open = index.board.filter(b => b.ref === boardRef && b.status === 'open').length;
+    const notes = h('details', { class: 'sc-notes' },
+      h('summary', { text: open ? 'Scene notes (' + open + ')' : 'Scene notes' }),
+      h('p', { text: stage.review }), boardPanel(boardRef));
+    const header = h('header', { class: 'sc-header' },
+      h('div', null,
+        h('div', { class: 'sc-place', text: sceneText(scene).place }),
+        h('h2', { text: title })),
+      actions);
+    const footer = h('footer', { class: 'sc-end' }, notes,
+      h('a', { href: fullDraft, text: 'Full draft' }));
     root.replaceChildren(h('div', { class: 'sc-layout' }, nav,
-      h('div', { class: 'sc-desk' },
-        h('header', { class: 'sc-header' },
-          h('div', null, h('h2', { text: id + '  /  ' + title }),
-            h('p', { text: stage.review })), board),
-        h('div', { class: 'sc-panes' }, scriptPane(scene, active), gamePane(index, story, id)))));
-    root.scrollTop = 0;
+      h('div', { class: 'sc-desk' }, h('div', { class: 'sc-page' }, header, content, footer))));
     active.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (page === 'screenplay') {
+      content.append(scriptPane(scene, active, actions));
+      return;
+    }
+    // The reader never waits for the game index to open a scene.
+    content.textContent = 'Opening dialogue…';
+    const [game, { dialogue }] = await Promise.all([loadGame(), import('./dialogue')]);
+    if (!alive) return;
+    const story = await buildStory(game, index, people(game, index));
+    if (!alive) return;
+    content.replaceChildren(dialogue(index, story, id));
+    // Keep the next line under the pointer until click. Blurring a textarea shrinks its row.
+    content.addEventListener('mousedown', event => {
+      if (event.button === 0 && event.target instanceof Element
+        && event.target.closest('a, .cde-edit, button')
+        && content.querySelector('textarea:focus')) event.preventDefault();
+    });
+    content.addEventListener('click', event => {
+      const field = content.querySelector<HTMLTextAreaElement>('textarea:focus');
+      if (field && event.target !== field) field.blur();
+    }, true);
   })().catch((e: unknown) => {
     if (alive) root.replaceChildren(h('p', { class: 'cde-error', text: (e as Error).message }),
       h('a', { href: fullDraft, text: 'Open the full draft' }));
   });
   return () => { alive = false; };
+}
+
+export function render(root: HTMLElement, args: string[]): () => void {
+  return desk(root, args, 'screenplay');
+}
+
+export function renderDialogue(root: HTMLElement, args: string[]): () => void {
+  return desk(root, args, 'dialogue');
 }

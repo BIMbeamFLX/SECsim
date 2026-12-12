@@ -1,9 +1,9 @@
 /** Hash routes of the CDE: '#/<view>/<arg>/...', each arg URI-encoded. */
 
-/** Views in tab order; the first is the default. */
-export const VIEW_NAMES = [
-  'open', 'map', 'missions', 'npcs', 'assets', 'lore', 'media', 'structure', 'screenplay',
-] as const;
+/** Primary writing tasks first. Existing deep links still open the technical views. */
+export const DESK = ['screenplay', 'dialogue', 'characters'] as const;
+export const TOOLS = ['open', 'map', 'missions', 'npcs', 'assets', 'lore', 'media', 'structure'] as const;
+export const VIEW_NAMES = [...DESK, ...TOOLS] as const;
 
 export type ViewName = (typeof VIEW_NAMES)[number];
 
@@ -24,7 +24,7 @@ export function parseRoute(hash: string): Route {
     }
   };
   const [head, ...rest] = parts.map(decode);
-  const view = (VIEW_NAMES as readonly string[]).includes(head) ? (head as ViewName) : 'open';
+  const view = (VIEW_NAMES as readonly string[]).includes(head) ? (head as ViewName) : 'screenplay';
   return { view, args: view === head ? rest : [] };
 }
 

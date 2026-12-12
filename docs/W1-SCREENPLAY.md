@@ -176,7 +176,7 @@ The receipt shows spending, supplies, seal checks and the demo result. The Week 
 
 ## Production handoff
 
-In the CDE, open **Screenplay** and select a scene. Use **Edit scene → Queue scene** for the draft. For playable dialogue, edit **Game text** and leave the field to queue the change. **Esc** cancels. Keep Gigi’s recording locked. Choose **Export** and follow the [pull request workflow](CDE.md#submit-a-pull-request).
+In the CDE, choose **Story → Edit scene** to revise the draft. Choose **Dialogue** to edit a playable line. Click away to queue it or press **Esc** to cancel. Use **Characters** for background notes. Keep Gigi’s recording locked. Choose **Agent review** and follow the [pull request workflow](CDE.md#submit-a-pull-request).
 
 Under `apps/web/src/`, check `cinematic/script/lines.ts` for the intro, `objectives/week1/` for the route, `week1/heist/lines.data.ts` for clues and `table/workshop.data.ts` for Friday’s table.
 

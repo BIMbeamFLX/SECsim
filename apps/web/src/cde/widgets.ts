@@ -58,13 +58,13 @@ export function editable(file: string, s: LoreString): HTMLElement {
     const text = h('span', {
       class: 'cde-edit',
       text: s.text,
-      title: `Click to edit · ${file}:${s.line}`,
+      title: 'Edit line', role: 'button',
       tabIndex: 0,
     });
     const open = () => edit();
     text.addEventListener('click', open);
     text.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         open();
       }
@@ -83,7 +83,9 @@ export function editable(file: string, s: LoreString): HTMLElement {
     const original = draft?.original ?? s.text;
     const source = () => getIndex().lore.find(f => f.file === file);
     const base = draft ? draft.base : source()?.hash;
-    const area = h('textarea', { class: 'cde-input cde-edit-area', value: draft?.value ?? s.text });
+    const area = h('textarea', {
+      class: 'cde-input cde-edit-area', value: draft?.value ?? s.text, 'aria-label': 'Dialogue text',
+    });
     area.rows = Math.min(12, Math.max(2, Math.ceil(area.value.length / 60) + 1));
     const hint = h('span', {
       class: 'cde-muted', text: 'Recovered draft · Ctrl+Enter queues · Esc discards',

@@ -100,7 +100,10 @@ function handoff(): void {
 export function reviewControls(): HTMLElement {
   const backups = h('button', { class: 'cde-btn', type: 'button', onclick: history });
   startRecovery((message) => {
-    backups.textContent = message === 'Backups' ? message : 'Backups / ' + message;
+    backups.title = message === 'Backups' ? 'Restore a previous draft' : message;
+    backups.textContent = /only|failed|Check/.test(message) ? message
+      : message === 'Backed up' ? 'Backups ✓' : 'Backups';
+    backups.setAttribute('aria-label', /only|failed|Check/.test(message) ? 'Backups · ' + message : 'Backups');
     backups.classList.toggle('cde-warn', /only|failed|Check/.test(message));
   });
   return h('div', { class: 'cde-toolbar' }, backups,

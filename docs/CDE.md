@@ -1,8 +1,7 @@
 # Editing Week 1 in the CDE
 
-The Common Data Environment (CDE) puts the screenplay, playable lines, cast and assets
-side by side. Drafts stay local to your computer. Everyone, including
-the repository owner and agents, submits changes through a GitHub pull request.
+Open a scene, click a line or write a character note. Drafts stay local to your computer.
+Everyone submits reviewed changes through a GitHub pull request.
 
 ## Open the editor
 
@@ -13,7 +12,7 @@ corepack pnpm cde
 ```
 
 Open [Scene 01](http://127.0.0.1:5190/cde.html?theme=local#/screenplay/01) on loopback.
-Choose **Export** before closing the tab, especially if browser storage is disabled.
+If browser storage is disabled, choose **Details → Export JSON** before closing the tab.
 The editor never edits project files, commits, pushes or opens a pull request.
 
 The default port is fixed. If 5190 is busy, run the following from `apps/web/` and open [Scene 01 on 5191](http://127.0.0.1:5191/cde.html?theme=local#/screenplay/01).
@@ -28,7 +27,7 @@ Missing models or blank maps usually mean the checkout lacks generated assets. S
 
 Edits are saved in the current browser profile as you type. The local development
 editor also saves up to 50 versions in `.cache/cde-drafts.sqlite` in this checkout.
-The backup runs after a short pause and when you queue an edit. Wait for **Backed up**
+The backup runs after a short pause and when you queue an edit. Wait for the check mark on **Backups**
 before closing. Use **Backups → Restore** to recover a version after a refresh, a
 browser reset or an accidental discard. Reopen the edited field to resume typing.
 
@@ -38,27 +37,28 @@ fields. A backup is local to this machine and will not survive loss of the disk.
 
 ## Review a scene
 
-Open [Tuesday’s market](http://127.0.0.1:5190/cde.html?theme=local#/screenplay/06). Compare the two replies to the sardine relay. Who receives the message when the scooter is out of reach?
+[Story](http://127.0.0.1:5190/cde.html?theme=local#/screenplay/06) opens Tuesday’s market.
+Choose **Edit scene** to write, then **Queue scene** or **Ctrl+S**. The text here is
+the screenplay. **Scene notes** holds questions for the team.
 
-| Goal | Action | Target of the proposed change |
-| --- | --- | --- |
-| Propose a different joke or camera cue | Choose **Edit scene**, then **Queue scene** or **Ctrl+S**. | Only the scene body in [W1-SCREENPLAY.md](W1-SCREENPLAY.md). |
-| Change an instruction in the game | Click an editable line in the **Game text** column. Leave the field to queue the edit or press **Esc** to cancel. | The corresponding source string, for example in `apps/web/src/week1/heist/market-relay.data.ts`. |
-| Request artwork or flag a question | Open **Scene notes** and add a task, discussion or note. | A board entry in `docs/cde/board.json` linked to that scene. |
+[Dialogue](http://127.0.0.1:5190/cde.html?theme=local#/dialogue/06) stays on the selected scene.
+Click a spoken line to edit what players see. Click away to queue it, or press **Esc** to
+cancel. Press **Ctrl+Enter** to queue a recovered line. Protected recordings, captions
+and ambiguous text are read-only here. Try the two replies at the sardine stall.
 
-An asterisk marks a scene edit you still need to queue. Queue it before exporting.
-If the scene has changed, copy your text, reload the latest version and reapply your edit.
+[Characters](http://127.0.0.1:5190/cde.html?theme=local#/characters/scarf) opens Scarf’s page.
+Search by name or select a speaker in **Dialogue**. Choose **Edit lore** and **Queue lore**
+to update the [character book](CHARACTERS.md). Select an example to visit the scene.
+Check permission before writing new lines for real participants.
 
-Use **Full draft** for the introduction and handoff. Keep all ten `## 01 · Title` through `## 10 · Title` headings in order, followed by `## Production handoff`. Use `###` or deeper inside scenes. Renaming a heading can disconnect its board notes.
-
-The linked-source count measures coverage. Alternative replies can appear together,
-and a related script can span several days.
+An orange dot marks a draft you still need to queue. Only queued changes go to the agent.
 
 ## Find related material
 
-- **Missions** shows the objective chain. **Map** locates the scene and nearby actors.
-- **NPCs** shows a speaker’s model, rig and permission notes. **Assets** previews files. **Media** flags missing or stale recordings. The original kick-off and generated voice table are locked. Follow [Writing](WRITING.md) for dialogue limits.
-- **Lore** searches source strings and opens documents. You can propose document edits for Markdown files under `docs/`. **Open** tracks outstanding questions. **Structure** shows modules, dependencies and recent commits.
+**Details** opens the map, missions, cast models, assets, media, project structure and review
+board. **All text** searches the full source and opens documents. **Full draft** below any
+scene opens the introduction and handoff. Keep the ten numbered headings in order and
+use third-level headings or deeper inside a scene. See [Writing](WRITING.md) for line limits.
 
 ## Submit a pull request
 
