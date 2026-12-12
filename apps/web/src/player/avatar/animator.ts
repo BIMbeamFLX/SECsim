@@ -55,6 +55,8 @@ export interface Animator {
   setStance(stance: Stance, immediate?: boolean): void;
   /** Extra head turn about the vertical axis, radians; positive turns towards +x. */
   setHeadYaw(yaw: number): void;
+  /** Accent a spoken line once, layered on the standing pose. */
+  gesture(): void;
   /**
    * The seated pose the stance 'sit' holds (npc/seatPose.ts), or null; the idle's upper-body
    * motion plays on top of it where the idle moves at all.
@@ -199,6 +201,39 @@ export function createAnimator(model: CharacterModel): Animator {
   const turn = new Quaternion();
   const axis = new Vector3();
 
+  // Work in character space so rigs with different bone axes lift the hand forwards.
+  const accents = [joints.rightUpperArm, joints.rightForeArm, head];
+  const originals = accents.map(() => new Quaternion());
+  let gestureT = Infinity;
+  let accented = false;
+
+  function restoreGesture(): void {
+    if (!accented) return;
+    for (const [i, bone] of accents.entries()) bone?.quaternion.copy(originals[i]);
+    accented = false;
+  }
+
+  function applyGesture(): void {
+    if (gestureT >= 1.65 || stance !== 'stand') return;
+    const pulse = (start: number, length: number): number => {
+      const t = (gestureT - start) / length;
+      return t > 0 && t < 1 ? Math.sin(Math.PI * t) ** 2 : 0;
+    };
+    const lift = pulse(0, 1.65);
+    const nod = pulse(0.08, 0.58) - 0.32 * pulse(0.55, 0.75);
+    const angles = [-0.25 * lift, -0.58 * lift - 0.14 * pulse(0.3, 0.6), 0.17 * nod];
+    object.getWorldQuaternion(rootWorld);
+    for (const [i, bone] of accents.entries()) {
+      if (!bone) continue;
+      originals[i].copy(bone.quaternion);
+      if (!bone.parent) continue;
+      bone.parent.getWorldQuaternion(parentWorld);
+      axis.set(1, 0, 0).applyQuaternion(rootWorld).applyQuaternion(parentWorld.invert());
+      bone.quaternion.premultiply(turn.setFromAxisAngle(axis, angles[i]));
+    }
+    accented = true;
+  }
+
   function applyWeights(): void {
     const body = Math.max(1 - rideWeight - seatWeight, 0);
     idle?.setEffectiveWeight(weights.idle * body);
@@ -243,13 +278,23 @@ export function createAnimator(model: CharacterModel): Animator {
       walk?.setEffectiveTimeScale(rates.walk);
       run?.setEffectiveTimeScale(rates.run);
       rate = rates.common;
-      // The mixer only rewrites values that change, so take last frame's head turn back out.
+      // Undo the accents before the head turn. Mixers skip tracks whose values did not change.
+      restoreGesture();
+      gestureT += dt;
       if (head && headTurned) head.quaternion.copy(headAnimated);
       headTurned = false;
       mixer.update(dt);
       applyHeadYaw();
+      applyGesture();
+    },
+    gesture(): void {
+      if (stance === 'stand') gestureT = 0;
     },
     setStance(next: Stance, immediate = false): void {
+      if (next !== 'stand') {
+        restoreGesture();
+        gestureT = Infinity;
+      }
       stance = next;
       if (!immediate) return;
       rideWeight = next === 'ride' ? 1 : 0;
@@ -273,6 +318,7 @@ export function createAnimator(model: CharacterModel): Animator {
       applyWeights();
     },
     withIdlePose<T>(build: () => T): T {
+      restoreGesture();
       if (head && headTurned) head.quaternion.copy(headAnimated);
       headTurned = false;
       for (const action of [walk, run, ride, seat, life]) action?.setEffectiveWeight(0);
@@ -284,6 +330,7 @@ export function createAnimator(model: CharacterModel): Animator {
         applyWeights();
         mixer.update(0);
         applyHeadYaw();
+        applyGesture();
       }
     },
     info(): AnimatorInfo {
@@ -297,6 +344,7 @@ export function createAnimator(model: CharacterModel): Animator {
       };
     },
     dispose(): void {
+      restoreGesture();
       mixer.stopAllAction();
       mixer.uncacheRoot(model.scene);
     },

@@ -10,6 +10,7 @@ import type { NpcSystem } from '../npc/system';
 import type { AnchorLayer, AnchorTag } from '../ui/anchors';
 import { iconSvg } from '../ui/icons';
 import { BEACON_ICON } from '../ui/iconSlots';
+import type { W1Flags } from '../week1/flags';
 import type { WorldData } from '../world/format';
 import { setSuppressedMarkerLabels } from '../world/layers/markers';
 import { OBJECTIVES, SHOT, STORY } from './data';
@@ -41,6 +42,8 @@ export type { ShotPose } from './logic';
 /** What the story needs from the game. */
 export interface StoryOptions {
   indoorLine?(by: string, text: string): boolean;
+  memory?: W1Flags;
+  inputBlocked?(): boolean;
   scene: Scene;
   camera: PerspectiveCamera;
   hudContainer: HTMLElement;
@@ -60,6 +63,8 @@ export interface StoryOptions {
   storage?: Storage | null;
   /** Hand a story shot to the camera, or null to give the view back to the player. */
   guide?(pose: ShotPose | null): void;
+  /** Turn a stationary avatar towards the person in the shot without steering movement. */
+  face?(heading: number, dt: number): void;
   /**
    * The HUD's screen anchors: the goal plate is a 2D tag there, never hidden by a building
    * (Felix, 2026-12-11). Without it (node tests) no plate shows.
@@ -164,7 +169,9 @@ function defaultStorage(): Storage | null {
 export function createStory(options: StoryOptions): Story {
   const { scene, camera } = options;
   const storage = options.storage === undefined ? defaultStorage() : options.storage;
-  const view = createStoryView(options.hudContainer, options.hud);
+  const view = createStoryView(options.hudContainer, options.hud, (index) => {
+    if (!options.inputBlocked?.()) director.reply(index);
+  });
 
   const flat = options.arrivalOf(3);
   const rings = options.data.buildings.map((building) => building.ring);
@@ -184,6 +191,10 @@ export function createStory(options: StoryOptions): Story {
   const doorAt = doorSpot ? { ...doorSpot, y: door.object.position.y } : null;
   const stage: ShotStage = {
     figure(id: string): Point3 | null {
+      if (id === 'photographer') {
+        const extra = scene.children.find((item) => item.name === 'stage:grey-gentleman');
+        return extra?.visible ? extra.position : null;
+      }
       const npc = options.npcs.list().find((item) => item.id === id);
       return npc?.visible ? { x: npc.x, y: npc.y, z: npc.z } : null;
     },
@@ -191,14 +202,38 @@ export function createStory(options: StoryOptions): Story {
     player: { x: 0, z: 0 },
   };
   let guiding = false;
+  let lastSubject: ReturnType<StoryDirector['shot']> = null;
+  let shotS = 0;
+  const reduceMotion = typeof window !== 'undefined'
+    ? window.matchMedia?.('(prefers-reduced-motion: reduce)') : undefined;
   /** Pass the director's shot to the camera; nothing is guided while a cinematic runs. */
-  function guide(frame: StoryFrame): void {
+  function guide(frame: StoryFrame, dt: number): void {
     if (!options.guide) return;
     const subject = frame.cinematic ? null : director.shot();
     stage.player.x = frame.x;
     stage.player.z = frame.z;
     const pose = subject ? storyShot(subject, stage, SHOT) : null;
+    shotS = subject === lastSubject ? shotS + dt : 0;
+    lastSubject = subject;
     if (!pose && !guiding) return;
+    if (pose && subject && subject !== 'door') {
+      const dx = pose.look.x - frame.x;
+      const dz = pose.look.z - frame.z;
+      const distance = Math.hypot(dx, dz);
+      if (!frame.riding && frame.speed < 0.1 && distance > 0.15 && distance < 8) {
+        options.face?.(Math.atan2(dx, dz), dt);
+      }
+      // Start just outside the composed frame. The rig still handles walls and manual look.
+      if (!reduceMotion?.matches && (subject === 'photographer' || subject === 'ze' ||
+        subject === 'franchovy' || subject === 'brainorb')) {
+        const push = subject === 'photographer' ? 0.38 : 0.1;
+        const duration = subject === 'photographer' ? 1.35 : 2.8;
+        const t = Math.min(shotS / duration, 1);
+        const extra = push * (1 - t * t * (3 - 2 * t));
+        pose.eye.x += (pose.eye.x - pose.look.x) * extra;
+        pose.eye.z += (pose.eye.z - pose.look.z) * extra;
+      }
+    }
     options.guide(pose);
     guiding = pose !== null;
   }
@@ -233,6 +268,7 @@ export function createStory(options: StoryOptions): Story {
   }
 
   const director = createStoryDirector({
+    memory: options.memory,
     npcs: {
       setHidden: (id, hidden) => options.npcs.setHidden(id, hidden),
       moveTo: (id, x, z, facing) => options.npcs.moveTo(id, x, z, facing),
@@ -244,8 +280,15 @@ export function createStory(options: StoryOptions): Story {
     },
     ui: {
       ...view,
+      ask(by, text, replies) {
+        options.npcs.gesture?.(by);
+        view.ask?.(by, text, replies);
+      },
       say(by, text, seconds) {
-        if (!options.indoorLine?.(by, text)) view.say(by, text, seconds);
+        if (!options.indoorLine?.(by, text)) {
+          options.npcs.gesture?.(by);
+          view.say(by, text, seconds);
+        }
       },
     },
     arrivalOf: options.arrivalOf,
@@ -286,13 +329,22 @@ export function createStory(options: StoryOptions): Story {
     },
   });
 
-  // Space skips the rest of a story beat; a beat never holds the player for long.
+  // Consume an answer before world shortcuts see it. Space still reaches the day cut.
   const onKeyDown = (event: KeyboardEvent): void => {
-    if (event.code !== 'Space' || event.repeat || !director.scripted()) return;
+    if (!director.scripted() || event.repeat || event.defaultPrevented || options.inputBlocked?.()) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (director.skipBeat()) event.preventDefault();
+    if (event.code === 'Space') {
+      if (director.skipBeat()) event.preventDefault();
+      return;
+    }
+    const handled = event.code === 'KeyE' ? director.nextLine()
+      : event.code === 'Digit1' || event.code === 'Numpad1' ? director.reply(0)
+      : event.code === 'Digit2' || event.code === 'Numpad2' ? director.reply(1) : false;
+    if (!handled) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
   };
-  if (typeof window !== 'undefined') window.addEventListener('keydown', onKeyDown);
+  if (typeof window !== 'undefined') window.addEventListener('keydown', onKeyDown, true);
 
   /**
    * The intro's ride starts the story only where no save is past it: over a later save
@@ -309,8 +361,8 @@ export function createStory(options: StoryOptions): Story {
     update(dt: number, frame: StoryFrame): void {
       elapsed += dt;
       director.update(dt, frame, frame.cinematic, frame.muted === true);
-      guide(frame);
-      view.update(dt);
+      guide(frame, dt);
+      view.update(dt, director.canAdvance());
       door.update(dt);
       if (beacon) {
         beacon.object.visible = !frame.hideWaypoint;
@@ -355,7 +407,7 @@ export function createStory(options: StoryOptions): Story {
     onStart: (listener) => director.onStart(listener),
     state: () => director.state(),
     dispose(): void {
-      if (typeof window !== 'undefined') window.removeEventListener('keydown', onKeyDown);
+      if (typeof window !== 'undefined') window.removeEventListener('keydown', onKeyDown, true);
       if (guiding) options.guide?.(null);
       hideBeacon();
       plate?.remove();

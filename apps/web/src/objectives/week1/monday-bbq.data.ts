@@ -93,25 +93,44 @@ export const beats: readonly BeatDef[] = [
     // Franchovy's run list for the week, then the grey gentleman's camera. One toast at a time:
     // the slip's stays up 3.6 s (STORY.toastS) before the flyer's replaces it.
     id: 'slip',
-    endS: 15,
+    endS: 11,
     steps: [
       { atS: 0, look: 'franchovy' },
       {
         atS: 0.3,
         speaker: 'FRANCHOVY',
-        text: "Friday's demo needs coffee, a crate and a number. One stop a day.",
+        text: "Friday we sell one coffee while the bank is shut. Here’s the shopping list.",
       },
       { atS: 3.3, action: 'slip' },
+      { atS: 5.1, look: 'photographer' },
       // The flash, the word CLICK and the flyer's toast (week1/monday/grey.ts).
       { atS: 6.9, action: 'photo' },
       // A caption, no speaker: the grey gentleman never says a word.
-      { atS: 6.95, speaker: '', text: 'CLICK. A man in grey lowers a camera and leaves a flyer.' },
+      { atS: 6.95, speaker: '', text: 'CLICK. My calendar. Friday. Ten minutes.' },
       {
-        atS: 10.6,
-        speaker: 'FRANCHOVY',
-        text: 'Grey Gentleman. His bank keeps the time you save.',
+        atS: 8.5,
+        look: 'franchovy',
       },
-      { atS: 14.85, look: 'free' },
+      {
+        atS: 10.65,
+        exchange: {
+          speaker: 'FRANCHOVY',
+          text: 'Grey Gentleman. His bank sells your free time to your boss. He just spotted ten minutes.',
+          replies: [
+            {
+              label: 'Why get a bank ticket?',
+              speaker: 'FRANCHOVY',
+              text: 'Take a ticket Thursday. Let’s see what comes first on Friday. Coffee or your turn?',
+            },
+            {
+              label: 'Did he get my good side?',
+              speaker: 'FRANCHOVY',
+              text: 'He cropped you out. All he wants is the gap in your calendar.',
+            },
+          ],
+        },
+      },
+      { atS: 10.85, look: 'free' },
     ],
   },
   {
@@ -121,14 +140,15 @@ export const beats: readonly BeatDef[] = [
     endS: 8.2,
     // The chip names the taxi only once the cut has moved the scene to the taxi lane.
     chipHoldS: 5.4,
-    // Zé's, not Franchovy's: the camera stays on the player at the grill, where Zé is in view.
+    // Give Zé the last word at the grill.
     steps: [
       {
         atS: 0.3,
+        look: 'ze',
         speaker: 'ZÉ',
         text: 'Hand-grilled. No agent touched it. You can taste the difference.',
       },
-      { atS: 5.4, action: 'evening' },
+      { atS: 5.4, look: 'free', action: 'evening' },
     ],
   },
   {

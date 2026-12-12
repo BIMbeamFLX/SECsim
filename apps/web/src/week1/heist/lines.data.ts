@@ -22,10 +22,10 @@ export const MARKET = {
   /** Hint lines as the HUD reads them: "K: text", parts three spaces apart. */
   prompt: `E: Coffee · ${formatSats(PRICES.coffeeBag.value)}`,
   choice: '1 / E: Show your fob   2: Just the coffee',
-  tourists: 'Coffee for tourists is over there. With the little flags.',
-  fob: 'Ah. One of the ones with the keys.',
+  tourists: 'For the cruise ship or the live demo? For a live demo you’ll want the whole kilo.',
+  fob: 'The orange key! Last year a clanker ordered the beans one at a time.',
   box: 'One kilo. It rides in the box, not in your arms.',
-  nephew: 'No box? My nephew delivers. Oldest network in Funchal.',
+  nephew: 'My nephew will deliver. He knows who’s still got his extension lead.',
   /** Shown once, as the bag goes into the box. */
   hint: 'The bag rides in the cargo box. No rush. Coffee waits.',
 } as const;
@@ -89,7 +89,7 @@ export const CRATE = {
   bica: 'I keep a copy of every notice. A bica and I read it out.',
   bicaCode: 'Twenty-one. My copy, seal checked twice. The bica checks out too.',
   /** LGTM's brute force: the security lesson of the day. */
-  lgtm: "Tried all 100 codes in 3 seconds. It's 21. Two digits is not a lock.",
+  lgtm: "Tested all 100 codes. It’s 21. My security audit recommends a third digit.",
   /** The caption as the lid comes up. */
   open: 'KLACK. Adapters. Every plug on the island fits now.',
 } as const;
@@ -116,7 +116,7 @@ export const BANK = {
   /** The bank, as the ticket prints (PROPOSAL). */
   free: 'Tickets are free. The fee is your time.',
   /** The bank, with Monday's photograph (flag "photo", section 3.5). */
-  photo: 'We have your picture on file. Since Monday.',
+  photo: 'Monday’s photo matches. Your Friday coffee break has been reassigned to a quick sync.',
   ticket: `Ticket ${TICKET_NUMBER}`,
   ticketWords: 'Estimated wait: one halving. Your place is safe with us.',
   display: 'Display',
@@ -124,7 +124,7 @@ export const BANK = {
   closed: `Closed for lunch. Your number: ${TICKET_NUMBER}.`,
   keep: 'Keep the ticket and go',
   /** The bank, out on the street, when the wait ran out. */
-  lunch: 'Lunch break. Your number is valid until we change the rules.',
+  lunch: 'Closed for lunch. To save you time, we’ve also closed tomorrow.',
   bell: 'Ring the bell',
   bellLine: 'DING. A sign flips over: BACK IN 5 MIN. The sign is older than the web.',
 } as const;

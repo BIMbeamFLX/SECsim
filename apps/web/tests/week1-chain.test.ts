@@ -301,7 +301,10 @@ describe('the words of week 1', () => {
     const lines = [
       ...w1.flatMap((entry) => [entry.text, entry.label, entry.usePrompt, entry.help?.line]),
       ...BEATS.filter((beat) => beats.has(beat.id)).flatMap((beat) =>
-        beat.steps.map((step) => step.text),
+        beat.steps.flatMap(({ text, exchange }) => [
+          text, exchange?.text, exchange?.recall?.text,
+          ...(exchange?.replies.flatMap((reply) => [reply.label, reply.text]) ?? []),
+        ]),
       ),
       ...WEEK1_QUESTS.flatMap((quest) => [quest.title, quest.shortcut?.line]),
       ...Object.values(WAKES).map((wake) => wake?.line),

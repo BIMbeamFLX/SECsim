@@ -111,10 +111,14 @@ export const objectives: readonly ObjectiveDef[] = [
 export const beats: readonly BeatDef[] = [
   {
     id: 'coffee',
-    endS: 4,
+    endS: 5.6,
     steps: [
-      { atS: 0.3, speaker: 'YOU', text: 'Friday coffee. One kilo. Two cups.' },
-      { atS: 3.8, action: 'day-cut' },
+      {
+        atS: 0.3,
+        speaker: 'YOU',
+        text: 'One kilo. Two cups. I may have overestimated the size of a cup.',
+      },
+      { atS: 5.4, action: 'day-cut' },
     ],
   },
   {
@@ -124,19 +128,34 @@ export const beats: readonly BeatDef[] = [
     endS: 5,
     steps: [
       { atS: 0, look: 'brainorb' },
-      { atS: 4.9, look: 'free' },
       {
         atS: 0.3,
         speaker: 'BRAINORB',
-        text: 'LGTM tested your seal. The clanker signed its denial.',
+        text: 'I faked it. I wanted one game before everyone got good.',
       },
+      {
+        atS: 4.7,
+        exchange: {
+          speaker: 'LGTM',
+          text: 'I had the notice independently reviewed.',
+          replies: [
+            { label: 'By whom?', speaker: 'LGTM', text: 'Me. In a private tab.' },
+            {
+              label: 'Show me the review.',
+              speaker: 'LGTM',
+              text: '“Looks good to me.” Finally, a reviewer who gets me.',
+            },
+          ],
+        },
+      },
+      { atS: 4.9, look: 'free' },
     ],
   },
   {
     id: 'crate',
     endS: 4.4,
     steps: [
-      { atS: 0.3, speaker: 'SHADRACH', text: 'Adapters for Friday. Keep them dry till then.' },
+      { atS: 0.3, speaker: 'SHADRACH', text: 'One island. Twelve adapters. Still no USB-C.' },
       { atS: 4.2, action: 'day-cut' },
     ],
   },

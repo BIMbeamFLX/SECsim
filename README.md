@@ -30,6 +30,8 @@ machine the clock keeps ticking until the world is ready. Press **Esc** to skip 
 | Look around | Drag to turn · scroll to zoom |
 | Enter, interact, get on or off | **E** when the prompt appears, including at the Lido rental stand |
 | Talk to someone nearby | **T** |
+| Reply during a conversation | **1** or **2**, or click an answer. Take as long as you like. |
+| Advance a conversation | **E** when prompted for the next line · **Space** to skip the scene |
 | Find your next stop | **Esc** for the phone and crew logbook · **M** for the map |
 | Toggle hints or see credits | **H** for hints · **C** for credits |
 

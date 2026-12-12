@@ -14,6 +14,7 @@ export const W1_CHAIN = 3;
 
 /** Every flag of week 1, in the order of the week. */
 export const W1_FLAGS = [
+  'coffee-invite-bot',
   'kick',
   'slip',
   'photo',

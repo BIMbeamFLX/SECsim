@@ -2,11 +2,13 @@
  * The story director: runs the objective chain, plays beats and moves the NPCs.
  * Everything it touches comes in through ports, so the whole flow runs in node tests.
  */
+import type { W1Flags } from '../week1/flags';
 import type { GoalVerb } from '../ui/iconSlots';
 import { BEATS, GUARD, GUARD_LINES, ITEMS, OBJECTIVES, STORY } from './data';
 import {
   type BeatDef,
   type ChainEvent,
+  type Exchange,
   createGuardState,
   createObjectiveChain,
   doorOffset,
@@ -38,6 +40,9 @@ export type ToastKind = 'newItem' | 'taxiUnlocked';
 
 /** Screen output of the story. */
 export interface StoryUi {
+  /** A headless director without a choice surface continues on the neutral path. */
+  ask?(speaker: string, text: string, replies: Exchange['replies']): void;
+  dismiss?(): void;
   say(speaker: string, text: string, seconds: number): void;
   /** A toast; without a kind it shows the plain spark. */
   toast(title: string, note: string, seconds: number, kind?: ToastKind): void;
@@ -49,6 +54,7 @@ export interface StoryUi {
 export interface StoryPorts {
   npcs: StoryNpcs;
   ui: StoryUi;
+  memory?: Pick<W1Flags, 'has' | 'set'>;
   /** Arrival point of a location number (as teleport uses), or null. */
   arrivalOf(nr: number): GroundPoint | null;
   /** Named spot reported by a layer, e.g. "tableTennis"; null until it is loaded. */
@@ -156,6 +162,10 @@ export interface StoryDirector {
   passed(id: string): boolean;
   /** Skip the rest of a playing beat: its actions run, its lines are dropped. */
   skipBeat(): boolean;
+  reply(index: 0 | 1): boolean;
+  /** Move to the next line, keeping any intervening actions in order. */
+  nextLine(): boolean;
+  canAdvance(): boolean;
   /** A leash line asked the camera to look at this point; null once read. */
   takeTurn(): GroundPoint | null;
   /** "Back on track" is on offer: where it would put the player, facing the goal. */
@@ -208,6 +218,8 @@ export function createStoryDirector(
   let hintText: string | null = null;
   let hintS = 0;
   let beatT = 0;
+  let question: Exchange | null = null;
+  let reactionS = 0;
   let gigiInTrailer = false;
   let beaconAt: GroundPoint | null = null;
   let beaconFor: string | null = null;
@@ -362,7 +374,31 @@ export function createStoryDirector(
     }
   }
 
+  function reply(index: 0 | 1): boolean {
+    if (!question) return false;
+    const answer = question.replies[index];
+    question = null;
+    if (answer.remember) ports.memory?.set(answer.remember);
+    ports.ui.dismiss?.();
+    reactionS = lineSeconds(answer.text);
+    say(answer.speaker, answer.text);
+    return true;
+  }
+
+  function nextCue(): number | undefined {
+    if (question || !chain.beat) return;
+    const beat = beats.get(chain.beat);
+    if (!beat?.steps.some((step) => step.exchange)) return;
+    return beat.steps.find((step) => step.atS >= beatT && (step.text || step.exchange) &&
+      (!step.ifFlag || flags.has(step.ifFlag)))?.atS;
+  }
+
   function playBeat(dt: number): void {
+    if (question) return;
+    if (reactionS > 0) {
+      reactionS = Math.max(0, reactionS - dt);
+      if (reactionS > 0) return;
+    }
     const beat = chain.beat === null ? undefined : beats.get(chain.beat);
     if (!beat) {
       handle(chain.beatDone());
@@ -373,6 +409,16 @@ export function createStoryDirector(
     for (const step of stepsBetween(beat, from, beatT, flags)) {
       if (step.look !== undefined) shot = step.look === 'free' ? null : step.look;
       if (step.action !== undefined) runAction(step.action);
+      if (step.exchange && ports.ui.ask) {
+        question = step.exchange;
+        const { speaker, text, recall, replies } = question;
+        const prompt = recall && ports.memory?.has(recall.flag) ? recall.text : text;
+        // Resuming uses the same half-open interval as skip. Even a long frame cannot
+        // lose a later action or repeat the question.
+        beatT = step.atS + 1e-6;
+        ports.ui.ask(speaker, prompt, replies);
+        return;
+      }
       if (step.speaker !== undefined && step.text !== undefined) say(step.speaker, step.text);
     }
     if (beatT >= beat.endS) handle(chain.beatDone());
@@ -521,9 +567,22 @@ export function createStoryDirector(
       const index = order.indexOf(id);
       return index >= 0 && index <= reachedIndex;
     },
+    reply,
+    canAdvance: () => reactionS > 0 || nextCue() !== undefined,
+    nextLine(): boolean {
+      const at = nextCue();
+      if (at === undefined && reactionS <= 0) return false;
+      reactionS = 0;
+      if (at === undefined) ports.ui.dismiss?.();
+      else playBeat(at - beatT + 1e-6);
+      return true;
+    },
     skipBeat(): boolean {
       const beat = chain.beat === null ? undefined : beats.get(chain.beat);
       if (chain.phase !== 'beat' || !beat) return false;
+      question = null;
+      reactionS = 0;
+      ports.ui.dismiss?.();
       for (const step of stepsBetween(beat, beatT, Infinity, flags)) {
         if (step.action !== undefined) runAction(step.action);
       }

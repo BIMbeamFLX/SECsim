@@ -44,6 +44,7 @@ import { createNpcSystem, type NpcInfo } from './npc/system';
 import { createAnchorLayer } from './ui/anchors';
 import { createSeatsDebug, type SeatsDebugApi } from './npc/seatsDebug'; // seat hook
 import { createStory, type Story } from './objectives';
+import { turnTowards } from './player/avatar/locomotion';
 import { headingAlongView } from './objectives/logic';
 import { GUARD, ITEMS, OBJECTIVES, STORY } from './objectives/data'; // flow hook
 import { doorOffset, easeYaw, holdsAtFlat, viewYawAwayFrom } from './objectives/logic';
@@ -774,6 +775,8 @@ export async function createGame(
   const subject = () => vehicles.riderPose() ?? player.state;
   const subjectState = (): PlayerState => vehicles.riderState() ?? player.state;
   const story = createStory({
+    memory: w1Flags,
+    inputBlocked: () => hud.menuOpen || howtoOpen() || cinematic !== null || talks.active,
     scene,
     camera,
     hudContainer,
@@ -794,6 +797,10 @@ export async function createGame(
     park: () => vehicles.parkAtArrival(),
     // Beats frame the speaker; look or move input hands the view straight back.
     guide: (pose) => rig.setGuide(pose),
+    face: (heading, dt) => {
+      const body = avatar.object.rotation;
+      body.y = turnTowards(body.y, heading, 5, dt);
+    },
     anchors,
     labelsHidden: () => ctx.labelsHidden === true,
     // flow hook: the guard's leash goes through the navigation's subtitle queue and puts "back
@@ -1757,7 +1764,8 @@ export async function createGame(
     const busy =
       (!cinematic && week1.update(dt, raw.interact && !held && !story.scripted(), held)) || held;
     // The shelf toast and badge would cover the lock-in and its Friday show; hold them.
-    shelf.setHeld(lockin.active || talks.active); // talks hook
+    // Keep item cards clear of the dialogue and its clickable replies.
+    shelf.setHeld(lockin.active || talks.active || story.scripted());
     // flat hook: E at the bed ends Sunday; it never mounts the scooter parked at the door.
     const used = !cinematic && !busy && raw.interact && !vehicles.riding && story.use();
     const nextWeek = missionProgress.done;

@@ -155,12 +155,36 @@ export const beats: readonly BeatDef[] = [
       // Zé's words and the free skewer are PROPOSALs (barbecue.data.ts; spec, Open for Felix 7).
       {
         atS: 0.3,
+        look: 'ze',
         speaker: 'ZÉ',
         text: 'Demo Day rule. The first skewer is free. The poncha is not.',
       },
       { atS: 5, look: 'pablo' },
       { atS: 5, speaker: 'PABLO', text: 'Week one shipped. Nobody lost a key. LGTM lost three.' },
-      { atS: 9.4, look: 'gigi' },
+      {
+        atS: 9.2,
+        look: 'ze',
+        exchange: {
+          speaker: 'SCARF · INCOMING CALL',
+          text: 'I’ve got your mug. The bank booked a “quick sync” over our coffee. What do we do?',
+          recall: {
+            flag: 'coffee-invite-bot',
+            text: 'Your clanker invited the entire office. The boss just joined. Now what?',
+          },
+          replies: [
+            {
+              label: 'Decline. Call me direct.',
+              speaker: 'SCARF',
+              text: 'Done. Wait, that noise… did you actually build the thing?',
+            },
+            {
+              label: 'Put the grill on speaker.',
+              speaker: 'ZÉ',
+              text: 'Everyone on the call, you’re on mute. Good. Listen to that sizzle.',
+            },
+          ],
+        },
+      },
       { atS: 9.4, speaker: 'YOU', text: 'Two cups. Ten minutes. This time we keep them.' },
       { atS: 13.6, look: 'free' },
       { atS: 13.7, action: 'friday-cut' },

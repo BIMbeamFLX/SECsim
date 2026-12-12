@@ -135,6 +135,7 @@ export interface NpcSystem {
   update(dt: number, player: GroundPoint): void;
   /** Talk to the nearest NPC in range, as the talk key does; returns the line shown. */
   talk(): string | null;
+  gesture?(speaker: string): void;
   /** Talk hint for the NPC in range, e.g. "T: talk to Gigi"; null if none. */
   hint(): string | null;
   /** True while a speech bubble shows over a figure (the music ducks under it). */
@@ -610,11 +611,23 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
     return best;
   }
 
+  let orbT = Infinity;
+  function gesture(speaker: string): void {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const id = speaker === 'ZÉ' ? 'ze' : speaker.toLowerCase();
+    if (!['franchovy', 'ze', 'brainorb', 'shadrach', 'bitblitboi'].includes(id)) return;
+    const npc = npcs.find((entry) => entry.def.id === id);
+    if (!npc || npc.hidden || npc.riding || npc.seated) return;
+    if (id === 'brainorb') orbT = 0;
+    else npc.figure.gesture?.();
+  }
+
   function talk(): string | null {
     const npc = nearestInRange();
     if (!npc) return null;
     const line = npc.dialog.next();
     showLine(npc, line);
+    if (line) gesture(npc.def.id);
     return line;
   }
 
@@ -627,6 +640,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
   window.addEventListener('keydown', onKeyDown);
 
   return {
+    gesture,
     speaking(): boolean {
       return npcs.some((npc) => !npc.hidden && npc.bubble.line !== null);
     },
@@ -634,6 +648,7 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
       player.x = at.x;
       player.z = at.z;
       clockS += dt;
+      orbT += dt;
       const bob = Math.sin((clockS * 2 * Math.PI) / NPC.bobPeriodS) * NPC.bobM;
       const ease = 1 - Math.exp(-NPC.headTurnRate * dt);
       for (const npc of npcs) {
@@ -667,7 +682,11 @@ export function createNpcSystem(options: NpcSystemOptions): NpcSystem {
           npc.figure.object.rotation.y = npc.yaw + (npc.def.modelYawRad ?? 0);
           npc.figure.setHeadYaw(npc.headYaw);
           npc.figure.tick(dt);
-          if (npc.hover > 0) npc.figure.object.position.y = npc.hover + bob;
+          if (npc.hover > 0) {
+            const bounce = npc.def.id === 'brainorb' && orbT < 0.9
+              ? 0.14 * Math.sin(Math.PI * orbT / 0.9) ** 2 : 0;
+            npc.figure.object.position.y = npc.hover + bob + bounce;
+          }
         }
         const opacity = nameOpacity(npc.distance, NPC.ranges.nameNearM, NPC.ranges.nameFarM);
         npc.nameTag.sprite.visible = opacity > 0 && !options.labelsHidden?.();

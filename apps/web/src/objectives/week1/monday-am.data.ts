@@ -71,11 +71,31 @@ export const beats: readonly BeatDef[] = [
     ],
   },
   {
-    // Every line points where the chip points next: Gigi at the cowork door, then the Walk.
+    // A message from the desk by the switch. The Walk starts after the reply.
     id: 'pablo',
     endS: 10.6,
     steps: [
-      { atS: 0, look: 'pablo' },
+      {
+        atS: 0.2,
+        exchange: {
+          speaker: 'SCARF · OFFICE CHAT',
+          text: 'They moved my coffee break into a meeting. Got ten minutes on Friday after your demo?',
+          replies: [
+            {
+              label: 'I’ll put the coffee on.',
+              speaker: 'SCARF',
+              text: 'Deal. I take your mug to meetings. They still think you work here.',
+            },
+            {
+              label: 'LGTM, book us a call.',
+              speaker: 'LGTM',
+              text: 'Private call booked. I’ve asked the entire office to respect your privacy.',
+              remember: 'coffee-invite-bot',
+            },
+          ],
+        },
+      },
+      { atS: 0.3, look: 'pablo' },
       {
         atS: 0.4,
         speaker: 'PABLO',

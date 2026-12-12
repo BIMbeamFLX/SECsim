@@ -280,8 +280,19 @@ function drafts(game: Game, index: CdeIndex): Draft[] {
       const lines: Draft['lines'] = [
         ...(o.id === 'lock-in' ? roomLines(HEIST_LINES, 'apps/web/src/lockin/rooms/w1.heist.ts') : []),
         ...roomLines(o.id === 'lock-in' ? T : o.id === 'demo-w1' ? SHOW : null, 'apps/web/src/lockin/rooms/w1.ts'),
-        ...(beat?.steps ?? []).filter((st) => typeof st.text === 'string')
-          .map((st) => ({ speaker: st.speaker ?? null, text: st.text as string })),
+        ...(beat?.steps ?? []).flatMap((step): Draft['lines'] => {
+          const q = step.exchange;
+          if (!q) return step.text ? [{ speaker: step.speaker ?? null, text: step.text }] : [];
+          // Include both paths in script order, keeping the buttons with their replies.
+          return [
+            { speaker: q.speaker, text: q.text },
+            ...(q.recall ? [{ speaker: q.speaker, text: q.recall.text }] : []),
+            ...q.replies.flatMap((reply) => [
+              { speaker: 'YOU', text: reply.label },
+              { speaker: reply.speaker, text: reply.text },
+            ]),
+          ];
+        }),
         ...(o.help ? [{ speaker: o.help.by, text: o.help.line }] : []),
         ...((o.leash ? GUARD_LINES[o.leash] : undefined) ?? [])
           .map((g) => ({ speaker: g.speaker, text: g.text, file: FILES.objectives })),

@@ -4,6 +4,7 @@
  */
 
 import type { Day } from '../calendar/days';
+import type { W1Flag } from '../week1/flags';
 import type { GoalVerb } from '../ui/iconSlots';
 
 /** A point on the ground plane, local metres. */
@@ -77,9 +78,25 @@ export interface ObjectiveDef {
   taxi?: { beyondM: number };
 }
 
+/** A short exchange borrows the beat clock. Only an explicit answer can leave a memory. */
+export interface Reply {
+  label: string;
+  speaker: string;
+  text: string;
+  remember?: W1Flag;
+}
+
+export interface Exchange {
+  speaker: string;
+  text: string;
+  recall?: { flag: W1Flag; text: string };
+  replies: readonly [Reply, Reply];
+}
+
 /** One step of a beat: a line, an action, or both, at a time from the start of the beat. */
 export interface BeatStep {
   atS: number;
+  exchange?: Exchange;
   speaker?: string;
   text?: string;
   /** Name of an action the story runs, e.g. "door-open". */
@@ -335,7 +352,7 @@ export function laterStored(
 }
 
 /** What a guided story shot frames: a figure, or the flat's door with both flatmates. */
-export type ShotSubject = 'gigi' | 'brainorb' | 'franchovy' | 'pablo' | 'door';
+export type ShotSubject = 'gigi' | 'brainorb' | 'franchovy' | 'pablo' | 'door' | 'photographer' | 'ze';
 
 /** A point in the local frame, metres; y up. */
 export interface Point3 extends GroundPoint {
@@ -431,6 +448,11 @@ export function storyShot(
   const feet = stage.figure(subject);
   if (!feet) return null;
   const look = { x: feet.x, y: feet.y + framing.headM, z: feet.z };
+  if (subject === 'photographer') {
+    // Cut in on the camera at chest height. Keep the grill out of the foreground.
+    look.y = feet.y + 1.36;
+    return { eye: eyeFrom(look, towards(feet, stage.player, 0), 1.95, 0.2), look };
+  }
   let yaw: number;
   const flatmate = subject === 'brainorb' || subject === 'franchovy';
   if (flatmate && door && Math.hypot(feet.x - door.x, feet.z - door.z) <= DOOR_SHOT_M) {
@@ -439,6 +461,9 @@ export function storyShot(
   } else {
     // Anyone else, and a flatmate away from the door (Franchovy at the Câmara barbecue), is
     // filmed from the player's side.
+    // BrainOrb floats at 0.7 m and is only 0.8 m tall. Keep the face above the
+    // reply buttons in the close shot outside the annex.
+    if (subject === 'brainorb') look.y = feet.y + 1.04;
     yaw = towards(feet, stage.player, 0) + framing.talkSideRad;
     const pair = pairShot(feet, stage.player, yaw, look.y, framing);
     if (pair) return pair;

@@ -11,6 +11,7 @@ import {
 } from '../src/cinematic/scenes/arrival/props';
 import { BEATS, GUARD, GUARD_LINES, OBJECTIVES, STORY } from '../src/objectives/data';
 import { createStoryDirector, type StoryPorts } from '../src/objectives/director';
+import { createW1Flags } from '../src/week1/flags';
 import { TAXI } from '../src/taxi/data';
 import { createFlatDoor } from '../src/objectives/door';
 import {
@@ -479,6 +480,76 @@ function run(
 ): void {
   for (let t = 0; t < seconds; t += 0.1) story.update(0.1, player, cinematic);
 }
+
+describe('interactive exchanges', () => {
+  const at = { x: 174, z: 728, speed: 0, riding: false };
+
+  function visit(id: string, memory = createW1Flags(null)) {
+    const world = fakeWorld();
+    const prompts: string[] = [];
+    world.ports.memory = memory;
+    world.ports.ui.ask = (_, text) => prompts.push(text);
+    world.stored.value = id;
+    const story = createStoryDirector(world.ports);
+    run(story, 1, at);
+    expect(story.complete(id)).toBe(true);
+    return { ...world, prompts, story, memory };
+  }
+
+  it.each([0, 1] as const)('remembers Monday reply %i when the phone rings on Friday', (index) => {
+    const first = visit('hear-kickoff');
+    first.story.update(60, at, false);
+    expect(first.prompts).toHaveLength(1);
+    expect(first.said).toEqual([]);
+    expect(first.story.nextLine()).toBe(false);
+    expect(first.story.reply(index)).toBe(true);
+    expect(first.story.reply(index)).toBe(false);
+    expect(first.said[0]).toMatch(index ? /^LGTM/ : /^SCARF/);
+    expect(first.story.nextLine()).toBe(true);
+    expect(first.said[1]).toMatch(/^PABLO/);
+    run(first.story, 20, at);
+    expect(first.story.objective()?.id).toBe('to-lido');
+    const last = visit('bbq-friday', first.memory);
+    last.story.update(60, at, false);
+    expect(last.prompts[0]).toMatch(index ? /entire office/ : /quick sync/);
+    expect(last.story.reply(index)).toBe(true);
+    run(last.story, 15, at);
+    expect(last.log.filter((line) => line === 'act friday-cut')).toHaveLength(1);
+    expect(last.story.objective()?.id).toBe('bedside-notes');
+  });
+
+  it('can skip a pending call without making a choice or leaking the reply', () => {
+    const { story, memory } = visit('hear-kickoff');
+    story.update(1, at, false);
+    expect(story.skipBeat()).toBe(true);
+    expect(story.reply(1)).toBe(false);
+    expect(memory.list()).toEqual([]);
+    expect(story.objective()?.id).toBe('to-lido');
+  });
+
+  it('cuts to the photographer and runs the flash once even when advancing and skipping', () => {
+    const { story, prompts, log } = visit('follow-smoke');
+    story.update(5.8, at, false);
+    expect(story.shot()).toBe('photographer');
+    expect(story.nextLine()).toBe(true);
+    expect(story.nextLine()).toBe(true);
+    expect(story.shot()).toBe('franchovy');
+    run(story, 30, at);
+    expect(prompts).toHaveLength(1);
+    expect(story.skipBeat()).toBe(true);
+    expect(log.filter((line) => line.startsWith('act '))).toEqual(['act slip', 'act photo']);
+    expect(story.objective()?.id).toBe('pay-poncha');
+  });
+
+  it('lets the player ask for the independent review without changing the shipping puzzle', () => {
+    const { story, said } = visit('notices-0600');
+    run(story, 8, at);
+    expect(story.reply(0)).toBe(true);
+    expect(said.at(-1)).toContain('private tab');
+    run(story, 5, at);
+    expect(story.objective()?.id).toBe('harbour-crate');
+  });
+});
 
 describe('story director', () => {
   it('places the flatmates in front of the door at once', () => {

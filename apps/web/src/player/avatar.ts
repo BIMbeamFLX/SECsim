@@ -162,6 +162,7 @@ export interface CharacterAvatar extends Avatar {
   tick(dt: number, speed?: number): void;
   /** Extra head turn about the vertical axis, radians; positive turns towards +x. */
   setHeadYaw(yaw: number): void;
+  gesture?(): void;
   /**
    * Sit on a seat: build the seated pose on the loaded skeleton (npc/seatPose.ts, in the frame
    * of `object`, so place it first) and hold it, with a lifted tail written into the geometry
@@ -314,6 +315,7 @@ export function createCharacterAvatar(options: CharacterAvatarOptions): Characte
     tick(dt: number, speed = 0): void {
       animator?.update(dt, speed);
     },
+    gesture: () => animator?.gesture(),
     setHeadYaw(yaw: number): void {
       headYaw = yaw;
       animator?.setHeadYaw(yaw);

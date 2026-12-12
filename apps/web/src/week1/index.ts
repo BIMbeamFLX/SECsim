@@ -70,7 +70,7 @@ export type Week1Ports = Omit<Week1Context, 'cut' | 'events'>;
 /** Build the hub and its parts over the game's ports. */
 export function createWeek1(ports: Week1Ports, options: Week1HubOptions): Week1 {
   // The cut draws on a taxi view of its own: the taxi's fade and caption, not its ride.
-  const view = options.screen ? null : createTaxiView(ports.container);
+  const view = options.screen ? null : createTaxiView(ports.container, true);
   const dayCut = createDayCut({
     screen: options.screen ?? view ?? { setBlack() {}, setCaption() {} },
     setTime: (hours) => ports.setTime(hours),

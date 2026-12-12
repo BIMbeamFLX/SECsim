@@ -3,6 +3,7 @@
  * and buildStory against small hand-made game and index fixtures.
  */
 import { describe, expect, it } from 'vitest';
+import * as objectives from '../src/objectives/data';
 import { type CdeIndex, type LoreString, textHash } from '../scripts/cde';
 import type { Game, Person } from '../src/cde/sources';
 import {
@@ -70,6 +71,25 @@ function fixture(voice: CdeIndex['media']['voice'], videos: CdeIndex['media']['v
   } as unknown as CdeIndex;
   return { game, index };
 }
+
+it('includes the alternate Friday call and both replies in the editable chapter', async () => {
+  const { game, index } = fixture([], []);
+  const chapter = 'apps/web/src/objectives/week1/friday.data.ts';
+  const question = objectives.BEATS.find(b => b.id === 'friday-bbq')?.steps
+    .find(s => s.exchange)?.exchange;
+  if (!question?.recall) throw new Error('Missing Friday call');
+  const strings = [
+    question.text, question.recall.text,
+    ...question.replies.flatMap(reply => [reply.label, reply.text]),
+  ].map((text, i) => lit(text, i + 1));
+  const story = await buildStory({ ...game, objectives }, {
+    ...index, lore: [...index.lore, { ...index.lore[0], file: chapter, strings }],
+  }, PEOPLE);
+  const lines = story.byRef.get('obj:bbq-friday')?.lines;
+  for (const entry of strings) {
+    expect(lines).toContainEqual(expect.objectContaining({ text: entry.text, file: chapter }));
+  }
+});
 
 describe('speakerSlug and personIdOf', () => {
   it('slugs names: lower case, accents stripped, the rest to dashes', () => {

@@ -535,6 +535,15 @@ def play_row(run: Run, page: Page, nr: int, row: Row, stubs: set[str]) -> bool:
     js, wait = row.fallback if placeholder and row.fallback else (row.call, row.wait)
     try:
         call(page, js)
+        # Take real dialogue choices on the route. The second answer on Monday must
+        # survive the whole week and change the incoming call after the demo.
+        prompts = {"hear-kickoff", "follow-smoke", "notices-0600", "bbq-friday"}
+        if not placeholder and before in prompts:
+            page.locator(".story-choices").wait_for(state="visible", timeout=STEP_MS)
+            if before == "bbq-friday":
+                page.locator(".hud-say", has_text="entire office").wait_for(timeout=STEP_MS)
+            page.keyboard.press("2" if before == "hear-kickoff" else "1")
+            page.locator(".story-choices").wait_for(state="hidden", timeout=STEP_MS)
         until(page, wait)
     except PlaywrightError as error:
         failed = f"{first_line(error)}; {where(page)}"

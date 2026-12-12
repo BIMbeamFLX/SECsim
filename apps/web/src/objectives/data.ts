@@ -199,6 +199,6 @@ export const ITEMS: Readonly<Record<string, { title: string; note: string }>> = 
   // The grey gentleman's flyer, left after his photo.
   flyer: {
     title: 'A grey flyer',
-    note: 'Save time. We keep it safe. Time-Savings Bank.',
+    note: 'Time-Savings Bank · We turn coffee breaks into billable hours.',
   },
 };
