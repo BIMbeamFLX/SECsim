@@ -1,6 +1,7 @@
 # Editing Week 1 in the CDE
 
-The Common Data Environment (CDE) puts the screenplay, playable lines, cast and assets side by side. Decide what you want to change first. A scene draft, a line the player sees and a review note each have a separate save action.
+Open a scene, click a line or write a character note. Drafts stay local to your computer.
+Everyone submits reviewed changes through a GitHub pull request.
 
 ## Open the editor
 
@@ -10,7 +11,9 @@ Complete [Getting started](DEVELOPMENT.md#getting-started), then run this from t
 corepack pnpm cde
 ```
 
-Open [Scene 01](http://127.0.0.1:5190/cde.html?theme=local#/screenplay/01). Keep the editor on loopback. Each tab starts in **Proposals only**. Saving queues a change in your browser. Choose **Export** before closing the tab, especially if browser storage is disabled. The editor never commits, pushes or opens a pull request.
+Open [Scene 01](http://127.0.0.1:5190/cde.html?theme=local#/screenplay/01) on loopback.
+If browser storage is disabled, choose **Details → Export JSON** before closing the tab.
+The editor never edits project files, commits, pushes or opens a pull request.
 
 The default port is fixed. If 5190 is busy, run the following from `apps/web/` and open [Scene 01 on 5191](http://127.0.0.1:5191/cde.html?theme=local#/screenplay/01).
 
@@ -18,77 +21,76 @@ The default port is fixed. If 5190 is busy, run the following from `apps/web/` a
 corepack pnpm exec vite --config vite.cde.config.ts --port 5191 --strictPort
 ```
 
-Missing models or blank maps usually mean the checkout lacks generated assets. Set `CDE_PUBLIC` to the absolute path of a prepared `apps/web/public/` directory and restart the editor. This changes where previews load from. Owner-signed saves still target the checkout running Vite.
+Missing models or blank maps usually mean the checkout lacks generated assets. Set `CDE_PUBLIC` to the absolute path of a prepared `apps/web/public/` directory and restart the editor. This changes where previews load from.
+
+## Recover a draft
+
+Edits are saved in the current browser profile as you type. The local development
+editor also saves up to 50 versions in `.cache/cde-drafts.sqlite` in this checkout.
+The backup runs after a short pause and when you queue an edit. Wait for the check mark on **Backups**
+before closing. Use **Backups → Restore** to recover a version after a refresh, a
+browser reset or an accidental discard. Reopen the edited field to resume typing.
+
+The static preview has browser storage only. If the browser blocks storage or the
+backup fails, keep the tab open and export the queued edits. Export excludes unfinished
+fields. A backup is local to this machine and will not survive loss of the disk.
 
 ## Review a scene
 
-Open [Tuesday’s market](http://127.0.0.1:5190/cde.html?theme=local#/screenplay/06). Compare the two replies to the sardine relay. Who receives the message when the scooter is out of reach?
+[Story](http://127.0.0.1:5190/cde.html?theme=local#/screenplay/06) opens Tuesday’s market.
+Choose **Edit scene** to write, then **Queue scene** or **Ctrl+S**. The text here is
+the screenplay. **Scene notes** holds questions for the team.
 
-| Goal | Action | Target of the proposed change |
-| --- | --- | --- |
-| Propose a different joke or camera cue | Choose **Edit scene**, then **Queue scene** (**Save scene** for the connected owner) or **Ctrl+S**. | Only the scene body in [W1-SCREENPLAY.md](W1-SCREENPLAY.md). |
-| Change an instruction in the game | Click an editable line in the **Game text** column. Leave the field to save or press **Esc** to cancel. | The corresponding source string, for example in `apps/web/src/week1/heist/market-relay.data.ts`. |
-| Request artwork or flag a question | Open **Scene notes** and add a task, discussion or note. | A board entry in `docs/cde/board.json` linked to that scene. |
+[Dialogue](http://127.0.0.1:5190/cde.html?theme=local#/dialogue/06) stays on the selected scene.
+Click a spoken line to edit what players see. Click away to queue it, or press **Esc** to
+cancel. Press **Ctrl+Enter** to queue a recovered line. Protected recordings, captions
+and ambiguous text are read-only here. Try the two replies at the sardine stall.
 
-An asterisk marks a draft still in this tab. Save before reloading. On a conflict, copy your text, reload the latest version and reapply only the intended change. The editor refuses to overwrite a scene another writer changed.
+[Characters](http://127.0.0.1:5190/cde.html?theme=local#/characters/scarf) opens Scarf’s page.
+Search by name or select a speaker in **Dialogue**. Choose **Edit lore** and **Queue lore**
+to update the [character book](CHARACTERS.md). Select an example to visit the scene.
+Check permission before writing new lines for real participants.
 
-Use **Full draft** for the introduction and handoff. Keep all ten `## 01 · Title` through `## 10 · Title` headings in order, followed by `## Production handoff`. Use `###` or deeper inside scenes. Renaming a heading can disconnect its board notes.
-
-The linked-source count measures coverage. Alternative replies can appear together, and a related script can span several days. Play the relevant branch in the development game, inspect `git diff` and run the [checks](DEVELOPMENT.md#verification). Rebuild a packaged demo to include source edits.
+An orange dot marks a draft you still need to queue. Only queued changes go to the agent.
 
 ## Find related material
 
-- **Missions** shows the objective chain. **Map** locates the scene and nearby actors.
-- **NPCs** shows a speaker’s model, rig and permission notes. **Assets** previews files. **Media** flags missing or stale recordings. The original kick-off and generated voice table are locked. Follow [Writing](WRITING.md) for dialogue limits.
-- **Lore** searches source strings and opens documents. Only Markdown under `docs/` is writable here. **Open** tracks outstanding questions. **Structure** shows modules, dependencies and recent commits.
+**Details** opens the map, missions, cast models, assets, media, project structure and review
+board. **All text** searches the full source and opens documents. **Full draft** below any
+scene opens the introduction and handoff. Keep the ten numbered headings in order and
+use third-level headings or deeper inside a scene. See [Writing](WRITING.md) for line limits.
 
-## Submit a proposal through GitHub
+## Submit a pull request
 
-Contributors and agents can review scenes without a Nostr account. Export the queue as
-`cde-changes.json` and share it in a GitHub issue in the private repository, or inspect the
-file and apply it on your own working branch. From the repository root, run the following
-with the path to your export.
+Choose **Agent review → Copy agent task**. The editor saves the queued edits to a
+uniquely named JSON download and copies a matching request. Paste it into your local
+agent. If the agent runs elsewhere, inspect the file and attach it. The export can
+include entire documents. The editor never uploads it. Unfinished drafts stay local.
 
-```sh
-node apps/web/scripts/cde.ts apply cde-changes.json
-```
-
-This offline command uses your local filesystem permissions. Review each `ok` or `skip`
-and inspect `git diff` before choosing **Clear**. Exit code 1 means some edits were skipped
-and others may have landed. Code 2 indicates an unreadable input. Play the affected scene
-and [open a pull request](../CONTRIBUTING.md). Keep the export out of the commit.
-
-## Configure direct saves on the internal editor
-
-The owner sets one public key in the internal clone's local Git configuration. This setting
-is shared by its linked worktrees. Replace the placeholder with the owner's public npub.
+The default request is review only. To request a draft PR, tick the box before copying.
+The [agent guide](../AGENTS.md) covers the remaining steps. For a manual review, work
+on a topic branch and run the following from the repository root with the actual path.
 
 ```sh
-git config --local secsim.cdeOwnerNpub "<YOUR_PUBLIC_NPUB>"
-corepack pnpm cde
+node apps/web/scripts/cde.ts check "/path/to/cde-changes.json"
 ```
 
-Restart the editor after any key change. A missing, invalid or duplicate setting leaves
-the server in proposal mode. To disable direct saves, remove the setting with
-`git config --local --unset-all secsim.cdeOwnerNpub` and restart.
+Stop on any error. Check the text and permissions, then apply only the reviewed file.
 
-1. Open the editor on `127.0.0.1`. Export and clear any pending proposals first.
-2. Choose **Connect signer** with the owner account selected in a
-   [NIP-07 browser extension](https://github.com/nostr-protocol/nips/blob/master/07.md).
-   Keep the private key in the signer. Never paste it into the editor or Git.
-3. Each save requests a [NIP-98 signature](https://github.com/nostr-protocol/nips/blob/master/98.md)
-   over the local request URL, method and content hash. The server verifies the owner,
-   signature and timestamp. It records the event ID in `.cache/cde-saves.sqlite` before
-   applying the change, so the same signature cannot be reused. The editor sends no
-   events to relays.
-4. Review the resulting diff and open a pull request. **Disconnect** returns this tab
-   to proposal mode. This check covers editor saves. Filesystem and GitHub permissions
-   remain separate.
+```sh
+node apps/web/scripts/cde.ts apply "/path/to/cde-changes.json"
+git diff --check
+git diff
+```
+
+Resolve skipped edits before clearing the queue. Play the affected scene, run the
+[checks](DEVELOPMENT.md#verification) and [open a draft PR](../CONTRIBUTING.md#submit-a-pull-request)
+against `BIMbeamFLX/SECsim:main`. Commit only the intended project files.
 
 ## Share a private review
 
 `corepack pnpm cde:build` creates a separate snapshot under `.cde-preview/cde/`. It includes repository information and indexed documents. Keep it private and out of the game distribution. For a private preview, place the snapshot’s `cde/` directory beside the game’s `index.html` so its media paths resolve.
 
-A static snapshot only queues proposals. It contains no configured owner key or save
-endpoint. For read-only automation, use `node apps/web/scripts/cde.ts index` for the
-inventory or replace `index` with `story` for linked dialogue.
+Snapshots use the same browser queue and export workflow. For read-only automation,
+run `node apps/web/scripts/cde.ts index` from the repository root for the inventory
+or replace `index` with `story` for linked dialogue.

@@ -1,30 +1,21 @@
 /**
- * Vite config of the development CDE (docs/CDE.md): `pnpm cde` serves cde.html on port 5190
- * and accepts owner-signed changes. The separate static build lives in
- * .cde-preview/cde/ and has no write endpoint. CDE_PUBLIC points at another asset folder (e.g. the main
- * checkout's public/ from a worktree without the git-ignored assets).
+ * Read-only project data for both editors. Only the local dev server stores draft snapshots.
  */
 import { readFileSync } from 'node:fs';
-import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { ServerResponse } from 'node:http';
 import { join, resolve } from 'node:path';
 import { defineConfig, type Plugin } from 'vite';
 import {
   buildIndex, defaultOptions, isLoreFile, normalizePath, repoFile, storyOf,
   storyServer, type CdeIndex,
 } from './scripts/cde';
-import { localOwner, saveUrl, signedSave } from './scripts/cde-write';
+import { draftBackup } from './scripts/cde-backup';
 import { rapierWasmFile } from './scripts/rapier-wasm';
 
 /** Marker of every CDE endpoint in a URL path. */
 const API = '/__cde/';
 /** How long the dev server reuses an index, milliseconds. */
 const CACHE_MS = 2000;
-/** A file the CDE wrote within this time triggers no page reload, milliseconds. */
-const QUIET_MS = 5000;
-
-/** Largest change body the server reads, bytes. */
-const MAX_BODY = 2 << 20;
-
 const MEDIA_TYPES: Record<string, string> = {
   ogg: 'audio/ogg', opus: 'audio/ogg', mp3: 'audio/mpeg', wav: 'audio/wav', m4a: 'audio/mp4',
   webm: 'video/webm', mp4: 'video/mp4', mov: 'video/quicktime',
@@ -44,29 +35,10 @@ function sendJson(res: ServerResponse, status: number, body: unknown): void {
   res.end(JSON.stringify(body));
 }
 
-/** The original request bytes; null when it is larger than `limit` bytes. */
-function readBody(req: IncomingMessage, limit: number): Promise<Buffer | null> {
-  return new Promise((done, fail) => {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    req.on('data', (chunk: Buffer) => {
-      size += chunk.length;
-      if (size <= limit) chunks.push(chunk);
-    });
-    req.on('end', () => done(size > limit ? null : Buffer.concat(chunks)));
-    req.on('error', fail);
-  });
-}
-
-/** Dev endpoints and build output of the CDE: index.json, story.json, file/<path>, change. */
 function cdePlugin(): Plugin {
   let repo = '';
-  let owner: string | null = null;
   let publicDir = '';
   let cache: { at: number; index: CdeIndex } | null = null;
-  /** Files the CDE wrote, by absolute path with forward slashes, and when. */
-  const written = new Map<string, number>();
-
   /** Absolute path of a repo media file (media.other, not public) of the index, else null. */
   const repoMedia = (built: CdeIndex, asked: string): string | null => {
     const file = normalizePath(asked);
@@ -75,11 +47,11 @@ function cdePlugin(): Plugin {
     return listed ? repoFile(repo, file) : null;
   };
 
-  const index = (writable: boolean): CdeIndex =>
-    buildIndex({ ...defaultOptions(), repo, publicDir, writable });
+  const index = (): CdeIndex =>
+    buildIndex({ ...defaultOptions(), repo, publicDir });
 
   const cachedIndex = (): CdeIndex => {
-    if (!cache || Date.now() - cache.at > CACHE_MS) cache = { at: Date.now(), index: index(false) };
+    if (!cache || Date.now() - cache.at > CACHE_MS) cache = { at: Date.now(), index: index() };
     return cache.index;
   };
 
@@ -91,11 +63,21 @@ function cdePlugin(): Plugin {
       publicDir = config.publicDir || resolve(config.root, 'public');
     },
     configureServer(server) {
-      owner = localOwner(repo);
       server.middlewares.use((req, res, next) => {
         const pathname = new URL(req.url ?? '/', 'http://cde').pathname;
         const at = pathname.indexOf(API);
         if (at < 0) return next();
+        const backup = /^\/__cde\/backups(?:\/([1-9]\d*))?$/.exec(pathname);
+        if (backup && (req.method === 'GET' || (!backup[1] && req.method === 'POST'))) {
+          return void draftBackup(repo, req, backup[1]).then(
+            ({ status, body }) => sendJson(res, status, body),
+            () => sendJson(res, 500, { error: 'Local draft storage is unavailable.' }),
+          );
+        }
+        if (req.method !== 'GET') {
+          res.setHeader('Allow', 'GET');
+          return sendJson(res, 405, { error: 'Read-only. Export a proposal for a GitHub PR.' });
+        }
         let rest: string;
         try {
           rest = decodeURIComponent(pathname.slice(at + API.length));
@@ -104,14 +86,13 @@ function cdePlugin(): Plugin {
         }
         void (async () => {
           try {
-            if (req.method === 'GET' && rest === 'index.json') {
-              const data = cachedIndex();
-              return sendJson(res, 200, owner ? { ...data, ownerPubkey: owner } : data);
+            if (rest === 'index.json') {
+              return sendJson(res, 200, cachedIndex());
             }
-            if (req.method === 'GET' && rest === 'story.json') {
+            if (rest === 'story.json') {
               return sendJson(res, 200, await storyOf(cachedIndex(), server));
             }
-            if (req.method === 'GET' && rest.startsWith('file/')) {
+            if (rest.startsWith('file/')) {
               const asked = rest.slice('file/'.length);
               const file = normalizePath(asked);
               const listed = file !== null && file === asked
@@ -122,28 +103,13 @@ function cdePlugin(): Plugin {
               res.setHeader('Cache-Control', 'no-store');
               return res.end(readFileSync(full, 'utf8'));
             }
-            if (req.method === 'GET' && rest.startsWith('media/')) {
+            if (rest.startsWith('media/')) {
               const asked = rest.slice('media/'.length);
               const full = repoMedia(cachedIndex(), asked);
               if (!full) return sendJson(res, 404, { error: `Not served: ${asked}` });
               res.setHeader('Content-Type', mediaType(asked));
               res.setHeader('Cache-Control', 'no-store');
               return res.end(readFileSync(full));
-            }
-            if (req.method === 'POST' && rest === 'change') {
-              const url = saveUrl(req);
-              if (!owner || !url || !req.headers.authorization) {
-                req.resume();
-                return sendJson(res, 403, { error: 'Owner-signed local changes only.' });
-              }
-              const raw = await readBody(req, MAX_BODY);
-              if (!raw) return sendJson(res, 413, { error: 'Change body over 2 MB' });
-              const result = signedSave(repo, owner, url, req.headers.authorization, raw);
-              if ('file' in result.body) {
-                written.set(resolve(repo, result.body.file).replace(/\\/g, '/'), Date.now());
-                cache = null;
-              }
-              return sendJson(res, result.status, result.body);
             }
             return sendJson(res, 404, { error: `Unknown endpoint: ${req.method} ${rest}` });
           } catch (error) {
@@ -152,18 +118,13 @@ function cdePlugin(): Plugin {
         })();
       });
     },
-    handleHotUpdate({ file }) {
-      // The page reloads its index and game data itself (sources.ts); a reload would lose state.
-      const at = written.get(file.replace(/\\/g, '/'));
-      if (at !== undefined && Date.now() - at < QUIET_MS) return [];
-    },
     async generateBundle(_options, bundle) {
       const page = bundle['cde.html'];
       if (page && page.type === 'asset') {
         delete bundle['cde.html'];
         this.emitFile({ type: 'asset', fileName: 'index.html', source: page.source });
       }
-      const built = index(false);
+      const built = index();
       const json = JSON.stringify(built);
       this.emitFile({ type: 'asset', fileName: '__cde/index.json', source: json });
       const loader = await storyServer(resolve(repo, 'apps/web'));
@@ -196,6 +157,8 @@ export default defineConfig({
   publicDir: process.env.CDE_PUBLIC ?? 'public',
   plugins: [rapierWasmFile(), cdePlugin()],
   server: {
+    // Only the editor's own origin can use the CDE. Route preflights to the method guard.
+    cors: false,
     fs: {
       deny: [
         '.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml',

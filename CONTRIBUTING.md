@@ -35,6 +35,13 @@ When changing a route, preserve saved objective IDs and existing decisions unles
 includes a tested migration. Keep original source assets intact. Leave generated terrain,
 local media packs and build output out of Git.
 
+## Contribute a CDE draft
+
+The [story editor](docs/CDE.md#submit-a-pull-request) queues proposals in your browser.
+Export the queue and apply it offline on your topic branch. Check `git diff` and commit
+only the intended file changes. The export can contain entire documents. Keep it private
+unless you intend to share everything in it.
+
 ## Verify the change
 
 Run the smallest relevant test first. For example, these two suites exercise the phone menu
@@ -90,12 +97,16 @@ protected lines need renewed approval. Keep the playtest and source recordings p
 
 ## Submit a pull request
 
+For CDE changes, have your agent [review the exported proposal](AGENTS.md) first.
+Include the preflight result and the tests you ran in the PR.
+
 Use a Conventional Commit such as
 `fix: keep the gangway walkable from the quay`. Credit collaborators with accurate
 `Co-Authored-By` trailers.
 
-Open a draft pull request against `main`. Link the relevant issue if there is one.
-Give the reviewer enough detail to repeat your checks.
+Everyone, including the owner and agents, opens a [draft pull request](https://github.com/BIMbeamFLX/SECsim/compare)
+against `main` in `BIMbeamFLX/SECsim`.
+Link the relevant issue if there is one. Give the reviewer enough detail to repeat your checks.
 
 - what the player experienced and why the change helps,
 - how to reproduce it, with the starting location, input and expected result,

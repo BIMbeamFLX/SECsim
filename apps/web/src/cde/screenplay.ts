@@ -79,7 +79,7 @@ export interface Scene {
   end: number;
 }
 
-/** Keep all separators, the preface and the production table outside the writable spans. */
+/** Keep all separators, the preface and the production table outside the scene bodies. */
 export function scenes(source: string): Scene[] {
   const headings = [...source.matchAll(/^##[ \t]+(.+?)\r?$/gm)];
   const ids = Object.keys(STAGES).sort();
@@ -110,4 +110,12 @@ export function reviseScene(source: string, id: string, original: string, draft:
   }
   const text = draft.trim().replace(/\r?\n/g, source.includes('\r\n') ? '\r\n' : '\n');
   return source.slice(0, scene.start) + text + source.slice(scene.end);
+}
+
+/** Use the location as a subheading without changing the editable source. */
+export function sceneText(scene: Scene): { place: string; body: string } {
+  const heading = /^\*\*([^*\r\n]+)\*\*[ \t]*\r?\n\s*/.exec(scene.body);
+  return heading
+    ? { place: heading[1], body: scene.body.slice(heading[0].length) }
+    : { place: STAGES[scene.id].day, body: scene.body };
 }

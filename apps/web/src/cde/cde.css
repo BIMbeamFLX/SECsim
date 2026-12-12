@@ -18,12 +18,7 @@
  *   --cde-line       1px rule colour (= --ui-line)
  *   --cde-focus      focus ring colour (= phosphor)
  *   --cde-list-w     width of .cde-split-list (320px, 260px below 1100px)
- *   --cde-header-h --cde-tabs-h --cde-status-h   shell rows
- *
- * Shell (main.ts; views do not use these)
- *   .cde .cde-header .cde-title(__mark __slash) .cde-cursor .cde-header-sub .cde-header-gap
- *   .cde-tabs .cde-tab(--active) .cde-tab__key .cde-shell .cde-view .cde-pending
- *   .cde-status .cde-status__seg(.cde-status__branch __head __ok __warn) .cde-status__gap
+ * Shell: main.ts owns the header, Writing tabs, Details menu and main view.
  * Layout
  *   .cde-panel          terminal window: 1px line, cut top-right corner, 12px padding;
  *                       a column flexbox, so a child with flex: 1 fills it
@@ -53,7 +48,6 @@
  *   .cde-voice          voice mark badge (widgets.voiceMark)
  *   .cde-board .cde-board-list .cde-board-item(--open --done) .cde-board-text .cde-board-form
  *   .cde-error          error panel
- * Motion (cursor blink, scanlines) is off under prefers-reduced-motion.
  */
 
 :root {
@@ -89,9 +83,6 @@
   --cde-line: var(--ui-line);
   --cde-focus: var(--ui-phosphor);
   --cde-list-w: 320px;
-  --cde-header-h: 46px;
-  --cde-tabs-h: 32px;
-  --cde-status-h: 24px;
   color-scheme: dark;
 }
 
@@ -109,15 +100,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Scanlines sit in the background, under the panels' solid fill, so text keeps its contrast. */
-body {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    rgb(244 236 219 / 2.2%) 0 1px,
-    transparent 1px 3px
-  );
-}
-
 ::selection {
   background: var(--ui-orange);
   color: var(--ui-ink);
@@ -132,10 +114,10 @@ body {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  /* A 900 px window minus its frame and scrollbar still fits without sideways scroll. */
-  min-width: 820px;
-  gap: 6px;
-  padding: 6px var(--ui-edge) 0;
+  height: 100dvh;
+  --cde-line: rgb(244 236 219 / 14%);
+  --ui-dim: #b1b2ac;
+  --cde-focus: var(--ui-orange);
 }
 
 .cde a {
@@ -165,105 +147,18 @@ body {
 
 /* ------------------------------------------------------------------- shell: header */
 
-.cde-header {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: var(--cde-header-h);
-  white-space: nowrap;
-  overflow: hidden;
-  border-bottom: 1px solid var(--cde-line);
-}
-
-.cde-title {
-  margin: 0;
-  font: var(--ui-display-weight) var(--ui-fs-xl) / 1 var(--ui-font-display);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+.cde-review {
+  width: min(620px, 94vw);
+  max-height: 82vh;
+  padding: 18px;
+  background: var(--ui-panel-solid);
   color: var(--ui-text);
+  border: 1px solid var(--cde-line);
 }
 
-.cde-title__mark {
-  color: var(--ui-orange);
-}
-
-.cde-title__slash {
-  margin: 0 0.15em;
-  color: var(--ui-copper);
-}
-
-.cde-cursor {
-  display: inline-block;
-  width: 0.55em;
-  height: 0.9em;
-  margin-left: 0.2em;
-  vertical-align: -0.05em;
-  background: var(--ui-phosphor);
-  animation: cde-blink 1.06s steps(1) infinite;
-}
-
-@keyframes cde-blink {
-  50% {
-    opacity: 0;
-  }
-}
-
-.cde-header-sub {
-  font-size: var(--ui-fs-xs);
-  letter-spacing: 0.06em;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-.cde-header-gap {
-  flex: 1;
-}
-
-.cde-pending {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-/* --------------------------------------------------------------------- shell: tabs */
-
-.cde-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 4px;
-  min-height: var(--cde-tabs-h);
-  align-items: center;
-}
-
-.cde-tab {
-  padding: 3px 8px;
-  color: var(--ui-dim) !important;
-  text-decoration: none;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  border: 1px solid transparent;
-}
-
-.cde-tab__key {
-  color: var(--ui-copper);
-}
-
-.cde-tab:hover {
-  color: var(--ui-text) !important;
-  border-color: var(--cde-line);
-}
-
-.cde-tab--active {
-  color: var(--ui-ink) !important;
-  background: var(--ui-orange);
-  border-color: var(--ui-orange);
-}
-
-.cde-tab--active .cde-tab__key {
-  color: var(--ui-ink);
-}
-
+.cde-review::backdrop { background: rgb(0 0 0 / 65%); }
+.cde-review .cde-toolbar { justify-content: space-between; margin: 8px 0; }
+.cde-review textarea { width: 100%; line-height: 1.5; }
 /* ----------------------------------------------------------------- panels, shell body */
 
 .cde-panel,
@@ -321,11 +216,9 @@ body {
   color: var(--ui-orange);
 }
 
-.cde-shell {
-  flex: 1;
-  margin: 0;
+.cde:not(.is-writing) > .cde-view {
+  margin: 14px;
 }
-
 .cde-view {
   flex: 1;
   min-height: 0;
@@ -338,62 +231,6 @@ body {
 
 .cde-card {
   padding: 8px 10px;
-}
-
-/* ---------------------------------------------------------------------- shell: status */
-
-.cde-status {
-  display: flex;
-  align-items: center;
-  height: var(--cde-status-h);
-  margin: 0 calc(-1 * var(--ui-edge));
-  padding: 0 var(--ui-edge);
-  font-size: var(--ui-fs-xs);
-  color: var(--ui-dim);
-  background: var(--ui-panel-solid);
-  border-top: 1px solid var(--cde-line);
-  white-space: nowrap;
-  overflow: hidden;
-}
-
-.cde-status__seg {
-  padding: 0 10px;
-  border-right: 1px solid var(--cde-line);
-}
-
-.cde-status__seg:first-child {
-  padding-left: 0;
-}
-
-.cde-status__seg:last-child {
-  border-right: 0;
-  padding-right: 0;
-}
-
-.cde-status__branch {
-  color: var(--ui-phosphor);
-}
-
-.cde-status__branch::before {
-  content: '⎇ ';
-}
-
-.cde-status__head {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-
-.cde-status__gap {
-  flex: 1;
-}
-
-.cde-status__ok {
-  color: var(--ui-phosphor);
-}
-
-.cde-status__warn {
-  color: var(--ui-warn);
 }
 
 /* -------------------------------------------------------------------------- layout */
@@ -754,19 +591,5 @@ a.cde-chip--at {
 @media (width < 1100px) {
   :root {
     --cde-list-w: 260px;
-  }
-
-  .cde-header-sub {
-    display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .cde-cursor {
-    animation: none;
-  }
-
-  body {
-    background-image: none;
   }
 }

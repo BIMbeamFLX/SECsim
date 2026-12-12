@@ -291,6 +291,6 @@ function botsPanel(index: CdeIndex): HTMLElement {
         row('command', h('code', { class: 'cde-mono', text: 'node scripts/cde.ts index' })),
         row('in', h('span', { class: 'cde-mono', text: 'apps/web (CDE_PUBLIC: asset folder)' })),
         row('built', h('span', { title: index.generatedAt, text: index.generatedAt })),
-        row('mode', index.writable ? 'local, writable' : 'hosted, read-only'),
+        row('mode', 'Local proposals · GitHub pull requests'),
         row('handbook', h('a', { href: refHref('doc:docs/CDE.md'), text: 'docs/CDE.md' })))));
 }

@@ -1,0 +1,111 @@
+/* A single script gutter keeps short exchanges aligned even when a reply wraps. */
+.sc-dialogue {
+  flex: none;
+  min-width: 0;
+  container-type: inline-size;
+  font: 15px / 1.55 var(--ui-font);
+  color: var(--ui-paper);
+}
+
+.sc-dialogue .sc-lines {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  max-width: 900px;
+  width: 100%;
+  margin-inline: auto;
+}
+
+.sc-dialogue .dl-help {
+  color: var(--ui-dim);
+  font-size: var(--ui-fs-s);
+  margin: 0 0 16px;
+}
+
+.dl-group {
+  margin-block-end: 22px;
+}
+
+.sc-dialogue .dl-group h3 {
+  font: 650 var(--ui-fs-l) / 1.4 var(--ui-font);
+  letter-spacing: normal;
+  text-transform: none;
+  color: var(--ui-paper);
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ui-line);
+  margin: 0 0 5px;
+}
+
+.dl-row {
+  display: grid;
+  grid-template-columns: 8.2em minmax(0, 1fr);
+  align-items: baseline;
+  gap: 18px;
+  padding-block: 7px;
+}
+
+.sc-dialogue .dl-name {
+  font-size: var(--ui-fs-m);
+  font-weight: 600;
+  color: var(--ui-orange);
+  text-decoration: none;
+  justify-self: start;
+}
+
+.sc-dialogue a.dl-name:hover,
+.sc-dialogue a.dl-name:focus-visible {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.dl-text {
+  min-width: 0;
+  white-space: pre-wrap;
+}
+
+.dl-text .cde-edit, .dl-text .cde-edit-area {
+  font: inherit;
+}
+
+.dl-text .cde-edit {
+  border-bottom-color: transparent;
+}
+
+.dl-text .cde-edit:hover, .dl-text .cde-edit:focus-visible {
+  border-bottom-color: var(--ui-orange);
+}
+
+.dl-fixed {
+  color: var(--ui-text);
+}
+
+.dl-caption {
+  display: block;
+  font-size: var(--ui-fs-m);
+  padding-block: 4px;
+}
+
+.dl-more {
+  border-top: 1px solid var(--ui-line);
+}
+
+.dl-more summary {
+  cursor: pointer;
+  font: 500 var(--ui-fs-m) / 1.5 var(--ui-font);
+  padding: 11px 0;
+  color: var(--ui-text);
+}
+
+.dl-more summary::marker, .dl-more summary:hover {
+  color: var(--ui-orange);
+}
+
+.dl-more[open] {
+  padding-bottom: 14px;
+}
+
+@container (max-width: 530px) {
+  .dl-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+}

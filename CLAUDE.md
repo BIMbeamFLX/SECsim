@@ -1,5 +1,6 @@
 # SEC Simulator · Agent instructions
 
+Follow [AGENTS.md](AGENTS.md) for the CDE preflight and agent review before a PR.
 Read `README.md` then `docs/DEVELOPMENT.md` and `docs/W1-SCREENPLAY.md`. For a contribution follow `CONTRIBUTING.md`. The playable build establishes current behaviour. Treat ideas as proposals. Report a conflict with current human instructions before discarding work.
 
 ## Scope and workflow
@@ -23,4 +24,4 @@ Use real participants only by opt-in and within the approved scope. No invented 
 
 ## Decisions to preserve
 
-The office clock lasts 21 seconds. Keep the first interactive challenge behind the loading check. Friday opens with the skippable escape room. Sandwich can solve it. A single courtyard match leads to the demo and the grill. The flatmates meet over poncha every night. The phone inbox is optional. Match the prescribed test route to 81,496 sats. Different purchases change that balance. The private beta ends at the Week 1 receipt.
+The opening narration lasts 21 seconds, followed by a three-second invitation. Keep the first interactive challenge behind the loading check. Friday opens with the skippable escape room. Sandwich can solve it. A single courtyard match leads to the demo and the grill. The flatmates meet over poncha every night. The phone inbox is optional. Match the prescribed test route to 81,496 sats. Different purchases change that balance. The private beta ends at the Week 1 receipt.

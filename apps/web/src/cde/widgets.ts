@@ -2,7 +2,7 @@
  * Shared widgets of the CDE views. Use these instead of building edit or board UI per view.
  *
  * - `editable(file, s)` / `editableText(file, text)`: lore text that a human can rewrite in
- *   place; it lands in the lore file via `submit`. Pass the repo-relative path (REPO_PATH in
+ *   place; it enters the proposal queue via `submit`. Pass the repo-relative path (REPO_PATH in
  *   sources.ts) and the exact text as the game uses it.
  * - `boardPanel(ref)` / `boardBadge(ref)`: todos, points to discuss and notes about one thing.
  *   Refs: story unit refs (`week:<n>`, `obj:<id>`, ...; story.ts), `npc:<id>`, `asset:<path>`,
@@ -19,65 +19,107 @@ import {
   type VoiceFile,
 } from './api';
 import { h } from './dom';
+import { dropDraft, readDraft, writeDraft } from './recovery';
 import { href } from './router';
 
-/** Is there a queued (not yet exported) change that set this string? */
-function isPending(file: string, s: LoreString): boolean {
-  return pending().some((c) => c.type === 'string' && c.file === file && c.text === s.text);
+interface Edit { original: string; value: string; base?: string }
+
+/** Restored backup contents have to match this editor, even if the key looks valid. */
+export function readEdit(key: string): Edit | undefined {
+  const edit = readDraft<Edit>(key);
+  if (edit && typeof edit.original === 'string' && typeof edit.value === 'string'
+    && (edit.base === undefined || typeof edit.base === 'string')) return edit;
 }
 
-/** Lore text that turns into a textarea on click; Ctrl+Enter or blur saves, Esc cancels. */
+type Point = Pick<BoardItem, 'kind' | 'text' | 'ref'>;
+
+/** Draft of a new board item, optionally attached to a reference. */
+export function readPoint(key: string): Point | undefined {
+  const item = readDraft<Point>(key);
+  if (item && typeof item.text === 'string' && ['todo', 'note', 'discuss'].includes(item.kind)
+    && (item.ref === undefined || typeof item.ref === 'string')) return item;
+}
+
+/** Is there a queued change that set this string? */
+function isPending(file: string, s: LoreString): boolean {
+  return pending().some((c) => c.type === 'string' && c.file === file
+    && c.line === s.line && c.text === s.text);
+}
+
+/** Lore text that turns into a textarea on click; Ctrl+Enter or blur queues, Esc cancels. */
 export function editable(file: string, s: LoreString): HTMLElement {
   if (/\/talks\/(gigi|voice)\.data\.ts$/.test(file)) {
     return h('span', { text: s.text, title: 'Locked recording or generated voice data' });
   }
   const root = h('span', { class: 'cde-edit-wrap' });
-  let failedText: string | null = null;
+  const key = `string:${file}:${s.line}:${s.start}`;
 
   const show = () => {
     const text = h('span', {
       class: 'cde-edit',
       text: s.text,
-      title: `Click to edit · ${file}:${s.line}`,
+      title: 'Edit line', role: 'button',
       tabIndex: 0,
     });
     const open = () => edit();
     text.addEventListener('click', open);
     text.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         open();
       }
     });
     const dot = isPending(file, s)
-      ? h('span', { class: 'cde-edit-dot', title: 'Pending change, not exported yet' })
+      ? h('span', { class: 'cde-edit-dot', title: 'In the local proposal queue' })
       : null;
-    root.replaceChildren(text, dot ?? '');
+    const resume = readEdit(key) ? h('button', {
+      type: 'button', class: 'cde-btn cde-btn--small', text: 'Resume draft', onclick: open,
+    }) : null;
+    root.replaceChildren(text, dot ?? '', resume ?? '');
   };
 
   const edit = () => {
-    const area = h('textarea', { class: 'cde-input cde-edit-area', value: s.text });
-    area.rows = Math.min(12, Math.max(2, Math.ceil(s.text.length / 60) + 1));
+    const draft = readEdit(key);
+    const original = draft?.original ?? s.text;
+    const source = () => getIndex().lore.find(f => f.file === file);
+    const base = draft ? draft.base : source()?.hash;
+    const area = h('textarea', {
+      class: 'cde-input cde-edit-area', value: draft?.value ?? s.text, 'aria-label': 'Dialogue text',
+    });
+    area.rows = Math.min(12, Math.max(2, Math.ceil(area.value.length / 60) + 1));
+    const hint = h('span', {
+      class: 'cde-muted', text: 'Recovered draft · Ctrl+Enter queues · Esc discards',
+    });
     const error = h('div', { class: 'cde-edit-error' });
+    let failedText: string | null = null;
     let busy = false;
     let done = false;
 
     const cancel = () => {
+      if (done || busy) return;
       done = true;
+      dropDraft(key);
       show();
     };
     const save = async (explicit = false) => {
       if (busy || done) return;
       const text = area.value;
-      if (text === s.text) return cancel();
-      // Losing focus after dismissing the signer must not immediately reopen its prompt.
+      // A recovered draft needs an explicit decision. Blur can also fire during teardown.
+      if (!explicit && (draft || !root.isConnected)) return;
+      if (text === original) return cancel();
+      // A rejected draft stays editable and should not retry on blur.
       if (!explicit && text === failedText) return;
       busy = true;
       area.readOnly = true;
       error.textContent = '';
       try {
-        const base = getIndex().lore.find((f) => f.file === file)?.hash;
-        await submit({ type: 'string', file, line: s.line, old: s.text, text, base });
+        const live = source();
+        if (!live || live.hash !== base || !live.strings.some(line =>
+          line.start === s.start && line.line === s.line && line.text === original)) {
+          throw new Error('This line changed. Copy your draft before discarding and reopening it.');
+        }
+        await submit({ type: 'string', file, line: s.line, old: original, text, base });
+        dropDraft(key);
         s = findString(file, text) ?? { ...s, text };
         failedText = null;
         done = true;
@@ -100,9 +142,12 @@ export function editable(file: string, s: LoreString): HTMLElement {
         if (!e.repeat) void save(true);
       }
     });
-    area.addEventListener('input', () => (failedText = null));
+    area.addEventListener('input', () => {
+      failedText = null;
+      writeDraft(key, { original, value: area.value, base });
+    });
     area.addEventListener('blur', () => void save());
-    root.replaceChildren(area, error);
+    root.replaceChildren(area, draft ? hint : '', error);
     area.focus();
     area.setSelectionRange(area.value.length, area.value.length);
   };
@@ -160,12 +205,28 @@ export function boardPanel(ref: string): HTMLElement {
     if (items.length === 0) list.append(h('li', { class: 'cde-muted', text: 'Nothing yet.' }));
   };
 
+  const key = 'add:' + ref;
+  const draft = readPoint(key);
   const kind = h('select', { class: 'cde-input', title: 'Kind' },
     h('option', { value: 'todo', text: 'todo' }),
     h('option', { value: 'discuss', text: 'discuss' }),
     h('option', { value: 'note', text: 'note' }),
   );
-  const text = h('input', { class: 'cde-input', type: 'text', placeholder: 'Add a point…' });
+  if (draft) kind.value = draft.kind;
+  const text = h('input', {
+    class: 'cde-input', type: 'text', placeholder: 'Add a point…', value: draft?.text ?? '',
+  });
+  const hint = h('span', { class: 'cde-muted', text: 'Recovered draft', hidden: !draft });
+  const track = () => writeDraft(key, { kind: kind.value, text: text.value });
+  kind.addEventListener('change', track);
+  text.addEventListener('input', track);
+  text.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    dropDraft(key);
+    text.value = '';
+    hint.hidden = true;
+  });
   const add = (e: Event) => {
     e.preventDefault();
     const value = text.value.trim();
@@ -173,7 +234,9 @@ export function boardPanel(ref: string): HTMLElement {
     error.textContent = '';
     const item = boardItem(kind.value as BoardItem['kind'], value, ref);
     submit({ type: 'board', op: 'put', item }).then(() => {
+      dropDraft(key);
       text.value = '';
+      hint.hidden = true;
       refresh();
     }, (err: unknown) => (error.textContent = (err as Error).message));
   };
@@ -181,7 +244,7 @@ export function boardPanel(ref: string): HTMLElement {
     kind, text, h('button', { class: 'cde-btn', type: 'submit', text: 'Add' }));
 
   refresh();
-  return h('div', { class: 'cde-board', dataset: { ref } }, list, form, error);
+  return h('div', { class: 'cde-board', dataset: { ref } }, list, hint, form, error);
 }
 
 /** Count of OPEN board items about `ref`, or null when there are none. */

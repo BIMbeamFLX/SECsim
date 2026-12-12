@@ -2,7 +2,8 @@
  * Node side of the development CDE (docs/CDE.md): one index of the repo for the page and for
  * bots, and the only code that writes. `node scripts/cde.ts index` prints the index as JSON;
  * `node scripts/cde.ts story` prints the story units (src/cde/story-export.ts, through Vite);
- * `node scripts/cde.ts apply changes.json` applies changes exported from a hosted CDE.
+ * `node scripts/cde.ts check changes.json` validates an export in memory. Replace `check`
+ * with `apply` to write the accepted changes on a local topic branch.
  *
  * One file without relative imports, so plain Node 24 runs it and Vite and the tests import it.
  */
@@ -166,10 +167,8 @@ export interface MediaIndex {
 
 export interface CdeIndex {
   generatedAt: string;
-  /** Only a connected owner tab enables direct saves. Snapshots always export proposals. */
-  writable: boolean;
-  /** Offered by the internal loopback server only, never embedded in a static snapshot. */
-  ownerPubkey?: string;
+  /** Kept for older preview clients. All editors export proposals. */
+  writable: false;
   git: GitInfo;
   modules: ModuleInfo[];
   docs: DocInfo[];
@@ -196,7 +195,7 @@ export type Change =
 /** Outcome of one change of a batch. */
 export interface ApplyResult {
   ok: boolean;
-  /** Repo path written, or what the change named when it was refused. */
+  /** Repo path checked or written, or the target of a refused change. */
   file: string;
   /** Empty when applied, else why it was refused. */
   message: string;
@@ -814,8 +813,8 @@ function lf(text: string): string {
 
 /**
  * The editable literal a change means. Fresh (the file is the one the index saw): exactly one
- * literal with that text on that line. Stale: the text must be unique in the file and sit on
- * the line, or the line must hold no literal any more (lines moved).
+ * literal with that text on that line. Legacy exports without a hash require a unique text
+ * and either the original line or a line that no longer contains a literal.
  */
 function locate(
   source: string, all: LoreString[], line: number, old: string, fresh: boolean,
@@ -847,19 +846,26 @@ function splice(source: string, hits: { s: LoreString; text: string }[]): string
   return out;
 }
 
-/**
- * Replace the literal with the value `old` on `line` by `text`. With `base` equal to the file's
- * hash the literal must be on that line. Without it, or when the file changed, the text must be
- * unique in the file and the new text must not be there yet, so a stale or replayed edit never
- * lands on another literal.
- */
+/** A supplied hash always refers to the file before this batch started. */
+function checkStringBase(
+  all: LoreString[], hash: string, old: string, text: string, base?: string,
+): void {
+  if (base === hash) return;
+  if (old !== text && !all.some((s) => s.text === old)
+    && all.filter((s) => s.text === text).length === 1) {
+    throw new Error('Already applied: the new text is in the file');
+  }
+  if (base !== undefined) throw new Error('Lore file changed on disk: reload the index');
+}
+
+/** Replace a matching line, allowing unique-text lookup only for exports without a hash. */
 export function replaceString(
   source: string, line: number, old: string, text: string, base?: string,
 ): string {
   const all = scanStrings(source);
-  const fresh = base !== undefined && base === textHash(lf(source));
-  const s = locate(source, all, line, old, fresh);
-  if (!fresh && all.some((other) => other.text === text)) {
+  checkStringBase(all, textHash(lf(source)), old, text, base);
+  const s = locate(source, all, line, old, base !== undefined);
+  if (base === undefined && all.some((other) => other.text === text)) {
     throw new Error('New text is already in the file: applied before? Reload the index');
   }
   return splice(source, [{ s, text }]);
@@ -1343,11 +1349,11 @@ function gitInfo(repo: string, withGh: boolean): GitInfo {
 const BOARD = 'docs/cde/board.json';
 
 /** The board's items; throws when board.json does not parse, so no write ever replaces it. */
-function readBoard(repo: string): BoardItem[] {
+function readBoard(repo: string, proposed?: string): BoardItem[] {
   const path = join(repo, BOARD);
-  if (!existsSync(path)) return [];
+  if (proposed === undefined && !existsSync(path)) return [];
   type Board = { items?: unknown } | unknown[] | null;
-  const board = JSON.parse(read(path).replace(/^\uFEFF/, '')) as Board;
+  const board = JSON.parse((proposed ?? read(path)).replace(/^\uFEFF/, '')) as Board;
   if (Array.isArray(board)) return board as BoardItem[];
   if (!board || !Array.isArray(board.items)) throw new Error(`${BOARD} holds no items list`);
   return board.items as BoardItem[];
@@ -1408,21 +1414,20 @@ export interface IndexOptions {
   repo: string;
   /** Folder that holds `assets/`, `models/` and the baked worlds. */
   publicDir: string;
-  writable?: boolean;
   /** Ask GitHub for open pull requests and issues (needs `gh` and network). */
   github?: boolean;
 }
 
 /** Build the index of the repo; GitHub data is the last background answer (refreshGitHub). */
 export function buildIndex(
-  { repo, publicDir, writable = false, github = true }: IndexOptions,
+  { repo, publicDir, github = true }: IndexOptions,
 ): CdeIndex {
   const claude = join(repo, 'CLAUDE.md');
   const files = assets(publicDir);
   const tests = testTexts(repo);
   return {
     generatedAt: new Date().toISOString(),
-    writable,
+    writable: false,
     git: gitInfo(repo, github),
     modules: modules(repo, tests),
     docs: docs(repo),
@@ -1455,8 +1460,6 @@ export function changeBoard(
   if (typeof item !== 'object' || item === null || typeof item.id !== 'string') {
     throw new Error(refuse);
   }
-  const rest = items.filter((it) => it.id !== item.id);
-  if (op === 'remove') return rest;
   const { id, kind, text, ref, status, by, at } = item;
   if (!/^[\w-]{4,40}$/.test(id) || typeof text !== 'string' || !text.trim() || text.length > 8000
     || typeof by !== 'string' || !/^[\w-]+(:[\w.-]+)+$/.test(by)) throw new Error(refuse);
@@ -1465,6 +1468,7 @@ export function changeBoard(
     || typeof at !== 'string' || !ISO_TIME.test(at) || Number.isNaN(Date.parse(at))) {
     throw new Error('Board item needs kind todo|discuss|note, status open|done and an ISO time');
   }
+  if (op === 'remove') return items.filter((it) => it.id !== id);
   const clean: BoardItem = { id, kind, text, status, by, at };
   if (ref !== undefined) clean.ref = ref;
   const found = items.findIndex((it) => it.id === id);
@@ -1513,39 +1517,38 @@ function editablePath(repo: string, file: string, allowed: (f: string) => boolea
   return { rel, path };
 }
 
-/**
- * Is a string change already in `source` (an export applied twice)? The file is not the one
- * the change was made on, the old text is gone, and the new text is there once (other edits of
- * the same export may have moved its line).
- */
-function alreadyApplied(source: string, c: StringChange): boolean {
-  if (c.old === c.text || c.base === textHash(lf(source))) return false;
-  const all = scanStrings(source);
-  return !all.some((s) => s.text === c.old) && all.filter((s) => s.text === c.text).length === 1;
+/** Keep a checked batch entirely in memory, including its first board entry. */
+function saveProposal(
+  path: string, text: string, preview: Map<string, string> | undefined, createParent = false,
+): void {
+  if (preview) {
+    preview.set(path, text);
+    return;
+  }
+  if (createParent) mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, text);
 }
 
-/** Apply one change to the working tree and return the path it wrote. Throws on any doubt. */
-export function applyChange(repo: string, change: Change): string {
+/** Apply one change to the working tree or a batch preview. Return the repo-relative path. */
+export function applyChange(repo: string, change: Change, preview?: Map<string, string>): string {
   const c = checkChange(change);
   if (c.type === 'board') {
-    const before = readBoard(repo);
+    const path = join(repo, BOARD);
+    const before = readBoard(repo, preview?.get(path));
     const items = changeBoard(before, c.op, c.item);
     if (JSON.stringify(items) === JSON.stringify(before)) return BOARD;
-    mkdirSync(dirname(join(repo, BOARD)), { recursive: true });
-    writeFileSync(join(repo, BOARD), `${JSON.stringify({ items }, null, 1)}\n`);
+    saveProposal(path, `${JSON.stringify({ items }, null, 1)}\n`, preview, true);
     return BOARD;
   }
   if (c.type === 'string') {
     const { rel, path } = editablePath(repo, c.file, writableLore, 'lore file');
-    const source = read(path);
-    // A skip, not ok: this run changed nothing. The message tells why.
-    if (alreadyApplied(source, c)) throw new Error('Already applied: the new text is in the file');
-    writeFileSync(path, replaceString(source, c.line, c.old, c.text, c.base));
+    const source = preview?.get(path) ?? read(path);
+    saveProposal(path, replaceString(source, c.line, c.old, c.text, c.base), preview);
     return rel;
   }
   const { rel, path } = editablePath(repo, c.file, isLoreDoc, 'document');
   if (!c.text.trim()) throw new Error('Empty document: delete the file in git instead');
-  const disk = read(path);
+  const disk = preview?.get(path) ?? read(path);
   const bom = disk.startsWith('\uFEFF') ? '\uFEFF' : '';
   let body = lf(c.text.replace(/^\uFEFF/, ''));
   if (disk.includes('\r\n')) body = body.replace(/\n/g, '\r\n');
@@ -1554,23 +1557,27 @@ export function applyChange(repo: string, change: Change): string {
   const plain = disk.slice(bom.length);
   const bases = [disk, lf(disk), plain, lf(plain)].map(textHash);
   if (!bases.includes(c.base)) throw new Error('Document changed on disk: reload it first');
-  writeFileSync(path, bom + body);
+  saveProposal(path, bom + body, preview);
   return rel;
 }
 
 /**
  * Apply a batch (an exported queue). String edits of one file made on the file as it is
  * (base matches) land together, located on that text, so no edit shifts another; the rest
- * go one by one through applyChange. One bad entry never stops the others.
+ * go one by one through applyChange. One bad entry never stops the others. In check mode,
+ * later changes see all earlier successful edits without creating any files or directories.
  */
-export function applyChanges(repo: string, changes: unknown[]): ApplyResult[] {
+export function applyChanges(
+  repo: string, changes: unknown[], mode: 'check' | 'apply' = 'apply',
+): ApplyResult[] {
+  const preview = mode === 'apply' ? undefined : new Map<string, string>();
   const results: ApplyResult[] =
     changes.map(() => ({ ok: false, file: '', message: 'not applied' }));
   const named = (raw: unknown) => {
-    type Named = { file?: unknown; item?: { id?: unknown } };
+    type Named = { type?: unknown; file?: unknown };
     const r = raw && typeof raw === 'object' ? (raw as Named) : {};
-    if (typeof r.file === 'string') return r.file;
-    return typeof r.item?.id === 'string' ? `board ${r.item.id}` : '';
+    if (r.type === 'board') return BOARD;
+    return typeof r.file === 'string' ? r.file : '';
   };
   const fail = (i: number, error: unknown) => {
     results[i] = { ok: false, file: named(changes[i]), message: (error as Error).message };
@@ -1580,7 +1587,7 @@ export function applyChanges(repo: string, changes: unknown[]): ApplyResult[] {
   changes.forEach((raw, i) => {
     try {
       const c = checkChange(raw);
-      if (c.type !== 'string') return void later.push(i);
+      if (c.type !== 'string' || c.base === undefined) return void later.push(i);
       const { rel, path } = editablePath(repo, c.file, writableLore, 'lore file');
       const group = groups.get(path) ?? { rel, edits: [] };
       group.edits.push({ i, c });
@@ -1590,16 +1597,19 @@ export function applyChanges(repo: string, changes: unknown[]): ApplyResult[] {
     }
   });
   for (const [path, { rel, edits }] of groups) {
-    const source = read(path);
+    let source: string;
+    try {
+      source = read(path);
+    } catch (error) {
+      for (const { i } of edits) fail(i, error);
+      continue;
+    }
     const hash = textHash(lf(source));
     const all = scanStrings(source);
     const hits: { s: LoreString; text: string; i: number }[] = [];
     for (const { i, c } of edits) {
-      if (c.base !== hash) {
-        later.push(i);
-        continue;
-      }
       try {
+        checkStringBase(all, hash, c.old, c.text, c.base);
         const s = locate(source, all, c.line, c.old, true);
         if (hits.some((h) => h.s.start === s.start)) {
           throw new Error('Same text edited twice in this batch: edit it once');
@@ -1611,7 +1621,7 @@ export function applyChanges(repo: string, changes: unknown[]): ApplyResult[] {
     }
     if (hits.length === 0) continue;
     try {
-      writeFileSync(path, splice(source, hits));
+      saveProposal(path, splice(source, hits), preview);
       for (const h of hits) results[h.i] = { ok: true, file: rel, message: '' };
     } catch (error) {
       for (const h of hits) fail(h.i, error);
@@ -1619,7 +1629,8 @@ export function applyChanges(repo: string, changes: unknown[]): ApplyResult[] {
   }
   for (const i of later.sort((a, b) => a - b)) {
     try {
-      results[i] = { ok: true, file: applyChange(repo, changes[i] as Change), message: '' };
+      const file = applyChange(repo, changes[i] as Change, preview);
+      results[i] = { ok: true, file, message: '' };
     } catch (error) {
       fail(i, error);
     }
@@ -1691,12 +1702,20 @@ if (import.meta.main) {
     } finally {
       await server.close();
     }
-  } else if (command === 'apply' && arg) {
+  } else if ((command === 'check' || command === 'apply') && arg) {
+    if (command === 'apply') {
+      const branch = git(options.repo, ['branch', '--show-current']);
+      if (!branch || branch === 'main') {
+        process.stderr.write('Switch to a topic branch before applying a proposal for review.\n');
+        process.exit(2);
+      }
+    }
     let parsed: unknown;
     let problem = '';
     try {
       parsed = JSON.parse(read(arg).replace(/^\uFEFF/, ''));
       if (!Array.isArray(parsed)) problem = 'expected a JSON array of changes';
+      else if (parsed.length === 0) problem = 'expected at least one change';
     } catch (error) {
       problem = (error as Error).message;
     }
@@ -1705,7 +1724,7 @@ if (import.meta.main) {
       process.stdout.write(`error ${arg}: ${problem}\n`);
       process.exitCode = 2;
     } else {
-      const results = applyChanges(options.repo, changes);
+      const results = applyChanges(options.repo, changes, command);
       results.forEach((r, i) => {
         const raw = changes[i] as { type?: unknown } | null;
         const type = raw && typeof raw === 'object' && typeof raw.type === 'string'
@@ -1716,7 +1735,8 @@ if (import.meta.main) {
       process.exitCode = results.every((r) => r.ok) ? 0 : 1;
     }
   } else {
-    process.stdout.write('usage: node scripts/cde.ts index | story | apply <changes.json>\n');
+    process.stdout.write('usage: node scripts/cde.ts index | story | '
+      + 'check <changes.json> | apply <changes.json>\n');
     process.exitCode = 2;
   }
 }

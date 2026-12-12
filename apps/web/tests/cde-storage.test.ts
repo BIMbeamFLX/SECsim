@@ -21,7 +21,7 @@ it.each(['secsim.cde', 'cde.secsim-editor'])('opens and clears drafts from %s', 
   expect(api.pending()).toEqual([draft]);
   expect(api.author()).toBe('user:editor');
   await api.loadIndex();
-  await api.submit({ ...draft, type: 'doc', text: 'Revised' });
+  await api.submit({ ...draft, type: 'doc', text: 'Revised', base: await api.textHash(draft.text) });
   expect(api.pending()).toEqual([{ ...draft, text: 'Revised' }]);
   api.clearPending();
   vi.resetModules();
