@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>SECsim · Sign the guide</title>
+<style>body{max-width:780px;margin:6vh auto;padding:1rem;color:#ffefcb;background:#102836;font:17px/1.5 system-ui}pre{white-space:pre-wrap;word-break:break-word;font:14px/1.4 monospace;background:#061a25;padding:1rem}h1,b,a{color:#ffcc46}input,button{padding:.8rem;font:inherit}input{width:90%}button{background:#ff783c;border:0;font-weight:bold;cursor:pointer}label,a{display:block;margin:1rem 0}</style>
+<h1>Sign the Adventure Guide</h1>
+<p>This helper runs locally. Upload only <b>site/index.html</b> to your Blossom server. Compare the file hash with the path below. This named site will replace any existing <b>secsim-guide</b> for the signing key when published.</p>
+<label>Blossom server URL after upload <input id="server" type="url" required placeholder="https://…"></label>
+<pre id="preview"></pre>
+<button id="sign">Sign with my Nostr extension</button>
+<p id="message" role="status">No upload or relay connection. You control publication.</p>
+<div id="out"></div>
+<script>
+const base=/*TEMPLATE*/;
+const get=id=>document.getElementById(id);
+let url;
+function draw(){
+  get('out').replaceChildren();
+  if(url) URL.revokeObjectURL(url);
+  get('preview').textContent=JSON.stringify({...base,tags:[...base.tags,['server',get('server').value.trim()]]},null,2);
+}
+get('server').oninput=draw;draw();
+get('sign').onclick=async()=>{
+  const msg=get('message'), input=get('server');
+  draw();
+  try{
+    if(!window.nostr?.signEvent)throw Error('Enable your NIP-07 signer on this loopback page.');
+    if (!input.reportValidity())return;
+    const s=new URL(input.value.trim());
+    if(s.protocol!=='https:'||s.username||s.password||s.search||s.hash)throw Error('Use a public HTTPS server URL without credentials, query or fragment.');
+    const tmpl={...base,tags:[...base.tags,['server',s.href]],created_at:Math.floor(Date.now()/1000)};
+    get('preview').textContent=JSON.stringify(tmpl,null,2);
+    input.disabled=get('sign').disabled=true;
+    const before=JSON.stringify(tmpl.tags);
+    const e=await window.nostr.signEvent(tmpl);
+    if(!e||e.kind!==35128||e.content!==''||JSON.stringify(e.tags)!==before||e.created_at!==tmpl.created_at||
+      !/^[0-9a-f]{64}$/.test(e.id)||!/^[0-9a-f]{64}$/.test(e.pubkey)||!/^[0-9a-f]{128}$/.test(e.sig))throw Error('Unexpected signer response. Nothing saved.');
+    const link=document.createElement('a');
+    link.href=url=URL.createObjectURL(new Blob([JSON.stringify(e,null,2)],{type:'application/json'}));
+    link.download='secsim-guide-signed.json';link.textContent='Download signed manifest';
+    get('out').append(link);msg.textContent='Signed for '+e.pubkey.slice(0,12)+'… · Not published.';
+  }catch(e){msg.textContent=e.message}finally{input.disabled=get('sign').disabled=false}
+};
+</script></html>
