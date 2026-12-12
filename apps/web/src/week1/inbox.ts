@@ -6,7 +6,8 @@ const KEY = 'secsim.messages.v1';
 type Status = 'new' | 'read' | 'replied';
 interface Message {
   step: string;
-  from: 'Scarf' | 'BrainOrb' | 'Franchovy';
+  from: 'Scarf' | 'BrainOrb' | 'Franchovy' | 'Shadrach' | 'Jin' | 'LGTM' | 'Fátima';
+  note?: boolean;
   text: string;
   reply?: [you: string, answer: string];
 }
@@ -20,12 +21,18 @@ function letters(flags: Pick<W1Flags, 'has'>): Message[] {
       reply: ['How’s the view?', 'It’s looking down on the interns.'],
     },
     {
+      step: 'dinner', from: 'LGTM', note: true,
+      text: 'First night in Funchal. The new flatmate passed the human test. They said “ow”.',
+      reply: ['You dropped a fork on me.', 'I have removed forks from the test suite.'],
+    },
+    {
       step: 'sleep', from: 'Franchovy',
-      text: 'Top shelf is yours. The jar marked “starter” moved in before any of us.',
+      text: 'Taxi from Monday. Get off by a road, press P, pick a number. Tó takes sats.',
+      reply: ['Can he pick me up at the flat?', 'Yes. The car. The boat charges by the wave.'],
     },
     {
       step: 'go-to-cowork', from: 'BrainOrb',
-      text: 'Found three of the four alarms. If your bag starts vibrating, call me.',
+      text: 'LGTM set four alarms. Found three. If your bag starts vibrating, call me.',
     },
     {
       step: 'hear-kickoff', from: 'Franchovy',
@@ -41,10 +48,33 @@ function letters(flags: Pick<W1Flags, 'has'>): Message[] {
       reply: ['Save me a seat.', 'Your mug is already in it.'],
     },
     {
+      step: 'rent-kick', from: 'Shadrach', note: true,
+      text: 'I put a tracker on the rabbit. I now have a live map of the underside of a bench.',
+      reply: ['Where’s the rabbit?', 'Reading this over your shoulder.'],
+    },
+    {
+      step: 'follow-rabbit', from: 'LGTM', note: true,
+      text: 'Today’s build. One bell on a scooter. One signed note per ring. The rabbit has muted me.',
+    },
+    {
+      step: 'follow-smoke', from: 'Franchovy', note: true,
+      text: 'Look for smoke above the fishing boats. If you can see the grill, the wind has changed.',
+      reply: ['Are we late?', 'You’re just in time to hold the plate.'],
+    },
+    {
+      step: 'pay-poncha', from: 'Jin', note: true,
+      text: 'I gave the old bell a relay. Somewhere in Funchal a door just said “gm”.',
+    },
+    {
       step: 'taxi-home', from: 'BrainOrb',
       text: flags.has('poncha-story')
         ? 'You paid for poncha with a story? LGTM wants to know the exchange rate.'
         : 'Zé gave me the poncha recipe. Step one is “get a bigger lemon”.',
+    },
+    {
+      step: 'sleep-mon', from: 'LGTM', note: true,
+      text: 'Tonight’s Nostr experiment. Send the same signed note to two relays. Unplug one.',
+      reply: ['I still see your note.', 'Good. Does anyone know which plug was the freezer?'],
     },
     {
       step: 'market-coffee', from: 'Franchovy',
@@ -56,14 +86,37 @@ function letters(flags: Pick<W1Flags, 'has'>): Message[] {
       text: 'The tin and the bakery both disagree with your phone? Put the slips together.',
     },
     {
+      step: 'notices-0600', from: 'Fátima', note: true,
+      text: flags.has('ofen')
+        ? 'Your kitchen sent a temperature reading to my flowers. The basil wants to come over.'
+        : flags.has('coffee-box')
+          ? 'Your scooter dropped off a note on its way past. First time a parcel waved back.'
+          : 'My nephew delivered the coffee. His shoes have better range than my sardine tin.',
+      reply: ['How’s the tin?', 'Still sealed. Wish I could say the same for the coffee.'],
+    },
+    {
       step: 'harbour-crate', from: 'BrainOrb',
       text: 'Fine. I faked the notice. Can we still play on Friday?',
       reply: ['Only if you bring the ball.', 'I’ve just ordered one. Singular. I checked.'],
     },
     {
+      step: 'sleep-wed', from: 'Shadrach', note: true,
+      text: flags.has('adapters-bica')
+        ? 'One coffee for a spare code. I finally got paid for carrying two copies of everything.'
+        : 'Our little bell just got its first reply. No profile, no picture. Six fathoms of cable.',
+      reply: ['Did you answer?', 'Twice. Habit.'],
+    },
+    {
       step: 'bank-ticket', from: 'Franchovy',
       text: 'FIAT LUX? Take a number and a book.',
       reply: ['A long book?', 'Bring the author. You’ll have time for questions.'],
+    },
+    {
+      step: 'sleep-thu', from: 'Franchovy', note: true,
+      text: flags.has('bank-swap')
+        ? 'Graça sent a receipt for the fee on the fee. We’re framing it over the tip jar.'
+        : 'The bank bell still works after hours. Its entire staff has been a spring since 1987.',
+      reply: ['Can we borrow it?', 'Jin’s already got it talking to the kettle.'],
     },
     {
       step: 'lock-in', from: 'BrainOrb',
@@ -72,6 +125,11 @@ function letters(flags: Pick<W1Flags, 'has'>): Message[] {
     {
       step: 'play-match', from: 'Franchovy',
       text: 'The coffee escaped. My good teaspoon is still missing.',
+    },
+    {
+      step: 'demo-w1', from: 'Jin', note: true,
+      text: 'The bell is live. Two taps send “coffee?” to both relays. One tap back lights the kitchen.',
+      reply: ['Tap tap.', 'One tap back. Nine doors just opened in the Old Town.'],
     },
     {
       step: 'bbq-friday', from: 'Scarf',
@@ -140,7 +198,9 @@ export function createInbox(flags: Pick<W1Flags, 'has'>, storage: StorageLike | 
     unread: (): number =>
       visible.reduce((n, item) => n + Number(saved.get(item.step) === 'new'), 0),
     preview: (): { from: string; text: string } | null =>
-      pending && { from: pending.from, text: pending.text },
+      pending && {
+        from: pending.note ? pending.from + ' · Nostr' : pending.from, text: pending.text,
+      },
     dismiss(): void { pending = null; },
     open() {
       refresh();

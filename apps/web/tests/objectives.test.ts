@@ -187,9 +187,9 @@ describe('story content', () => {
     for (const def of OBJECTIVES) {
       if (def.leash) expect(GUARD_LINES[def.leash]?.length, def.id).toBeGreaterThan(0);
     }
-    // Short beats: the first hour wastes no time on cutscenes (Space skips them anyway).
-    for (const beat of BEATS) expect(beat.endS, beat.id).toBeLessThanOrEqual(15);
+    // Dinner gets half a minute for the taxi lesson. Space still skips every beat.
     for (const beat of BEATS) {
+      expect(beat.endS, beat.id).toBeLessThanOrEqual(beat.id === 'dinner' ? 30 : 15);
       for (const step of beat.steps) expect(step.atS).toBeLessThan(beat.endS);
     }
   });
@@ -665,21 +665,22 @@ describe('story director', () => {
     run(story, 0.2, { ...entry, speed: 0, riding: false });
     expect(story.state().beat).toBe('dinner');
     expect(world.log).toContain('act housewarming');
-    run(story, 15, { ...entry, speed: 0, riding: false });
+    const dinner = BEATS.find(beat => beat.id === 'dinner')!;
+    run(story, dinner.endS, { ...entry, speed: 0, riding: false });
     expect(world.log.filter(line => line === 'act housewarming')).toHaveLength(1);
-    expect(world.said.some((line) => line.includes('Cruise ship Tuesday'))).toBe(true);
+    expect(world.said.some((line) => line.includes('Press P to call a taxi'))).toBe(true);
     expect(world.said.some((line) => line.includes('Kick-off tomorrow at nine'))).toBe(true);
 
     // The bed: E only works at the door, and walking up does not end the day by itself.
     expect(story.state().objective).toBe('sleep');
-    expect(story.usePrompt()).toBe('E: go to bed');
+    expect(story.usePrompt()).toBe('E: Join the flatmates');
     run(story, 0.2, street);
     expect(story.usePrompt()).toBeNull();
     expect(story.use()).toBe(false);
     const bed = doorOffset(door, 1.2);
     run(story, 1, { ...bed, speed: 0, riding: false });
     expect(story.state().objective).toBe('sleep');
-    expect(story.usePrompt()).toBe('E: go to bed');
+    expect(story.usePrompt()).toBe('E: Join the flatmates');
     expect(story.use()).toBe(true);
     expect(story.state().beat).toBe('sleep');
     expect(world.log).not.toContain('act sleep');

@@ -20,6 +20,7 @@ const CATCH_DELAY_S = 0.4;
 /** What the flat needs from the game. */
 export interface FlatOptions {
   dinnerPlaying(): boolean;
+  hasOfen?(): boolean;
   goToBed(step: string): void;
   cue(speaker: string): void;
   atBedDoor(): boolean;
@@ -86,7 +87,7 @@ export function createFlat(options: FlatOptions): Flat {
       home = openHome(options.container, () => {
         closeHome();
         if (options.objective() === step) finish();
-      }, true, undefined, { day, cue: options.cue });
+      }, true, undefined, { day, cue: options.cue, ofen: options.hasOfen?.() });
       visiting = step;
       talking = dinner;
       if (!dinner) home.ready();

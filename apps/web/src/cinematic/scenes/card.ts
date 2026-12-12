@@ -84,6 +84,13 @@ export const createScene: SceneFactory = (): CinematicScene => {
       const ledger = part(page, 'ledger');
       ledger.setAttribute('aria-hidden', 'true');
       ledger.style.setProperty('--phase', (TICK_PHASE_S - 1) + 's');
+      // The playable cut ends on the invitation. Keep the ledger in the archival cut.
+      if (!ctx.shots[0].sfx?.some(sound => sound.name === 'stamp')) {
+        ledger.style.gridTemplateColumns = 'var(--dial)';
+        ledger.style.justifyContent = 'center';
+        clock(ledger, duration);
+        return;
+      }
       account(ledger, duration, false);
       clock(ledger, duration);
       const recipient = account(ledger, duration, true);

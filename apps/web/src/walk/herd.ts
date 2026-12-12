@@ -17,7 +17,7 @@ import {
   WALK_ROUTE,
   type WalkRoute,
 } from './route';
-import { HERD_TIMEOUT_S } from './walk';
+import { HERD_TIMEOUT_S, RABBIT_LEAD_M } from './walk';
 
 /** Tunables of the herd. */
 export const HERD = {
@@ -131,6 +131,8 @@ export interface HerdState {
 
 /** What the herd needs each frame. */
 export interface HerdInput {
+  /** Forward progress this frame. At speed the bell clears a lane for the rabbit. */
+  speedMps?: number;
   /** The player's progress along the route, metres. */
   playerM: number;
   /** The player's distance from the route line, metres; default 0. */
@@ -265,7 +267,9 @@ export function stepHerd(s: HerdState, dt: number, input: HerdInput): HerdOutput
   }
   if (s.phase === 'block') {
     if (near) s.heldS += dt;
-    if (input.bell && near) {
+    const rolling = (input.speedMps ?? 0) >= 4 && (input.offsetM ?? 0) <= HERD.ringM;
+    const autoRing = rolling && input.playerM >= HERD_FRONT_M - RABBIT_LEAD_M - HERD.ringM;
+    if ((input.bell && near) || autoRing) {
       s.phase = 'part';
       s.openedBy = 'bell';
       events.push('bell');

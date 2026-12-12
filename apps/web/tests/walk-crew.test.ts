@@ -1,15 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { releaseCrew, stageCrew } from '../src/walk/crew';
-import { WALK_START } from '../src/walk/route';
+import { PICKUP } from '../src/walk/route';
 import { WALK_CREW } from '../src/walk/walk.data';
 import { stageNpcs } from './stage-npcs';
 
-/** Facing from a point towards the gate, radians (0 looks +z). */
-const toGate = (at: { x: number; z: number }) =>
-  Math.atan2(WALK_START.x - at.x, WALK_START.z - at.z);
+/** Facing from a point towards the pickup, radians (0 looks +z). */
+const toPickup = (at: { x: number; z: number }) =>
+  Math.atan2(PICKUP.x - at.x, PICKUP.z - at.z);
 
 describe("the Walk's crew at the rental", () => {
-  it('stands Gigi, BitBlitBoi and Shadrach by the row, turned to the gate and shown', () => {
+  it('stands Gigi, BitBlitBoi and Shadrach by the row, turned to the pickup and shown', () => {
     // bitblitboi is figure 1 of the stand-in: hidden before the rental.
     const npcs = stageNpcs(['gigi', 'bitblitboi', 'shadrach', 'pablo']);
     const holds = stageCrew(npcs.npcs);
@@ -17,7 +17,7 @@ describe("the Walk's crew at the rental", () => {
     for (const { id, at } of WALK_CREW) {
       const npc = npcs.at(id);
       expect([npc.x, npc.z]).toEqual([at.x, at.z]);
-      expect(npc.facing).toBeCloseTo(toGate(at), 9);
+      expect(npc.facing).toBeCloseTo(toPickup(at), 9);
       expect(npc.visible).toBe(true);
     }
     expect(npcs.calls).not.toContain('move pablo');

@@ -6,6 +6,8 @@ import {
   CUT_AT_M,
   HERD_AT_M,
   makeWalkRoute,
+  PICKUP,
+  PICKUP_M,
   PORTAL,
   PORTAL_MOUTH_M,
   routeHeading,
@@ -75,10 +77,10 @@ describe('Walk route', () => {
     expect(SUNBURN_AT_M).toBeGreaterThan(SELFIE_AT_M);
   });
 
-  it('starts the cut at 981 m, 0.8 s before the mouth at the kick top speed', () => {
+  it('starts the cut at 981 m, two thirds of a second before the mouth at full speed', () => {
     expect(CUT_AT_M).toBe(981);
     const leadS = (PORTAL_MOUTH_M - CUT_AT_M) / RIDEABLES.kickScooter.maxSpeedMps;
-    expect(leadS).toBeCloseTo(0.8, 5);
+    expect(leadS).toBeCloseTo(2 / 3, 5);
   });
 
   it("keeps the rabbit's lead at most 12 m, also when the player stops and goes on", () => {
@@ -99,12 +101,12 @@ describe('Walk route', () => {
       const at = routePoint(playerM);
       if (!stepRabbit(rabbit, dt, { playerM, playerX: at.x, playerZ: at.z }).visible) break;
       maxLead = Math.max(maxLead, rabbit.alongM - playerM);
-      // Up to the last sharp bend, where it slows on purpose (RABBIT.slow).
-      const open = playerM > 100 && playerM < RABBIT.slow.fromM - RABBIT.leadM;
-      if (speed === 10 && open) ridingLead = Math.min(ridingLead, rabbit.alongM - playerM);
+      if (speed === RIDEABLES.kickScooter.maxSpeedMps && playerM > 100) {
+        ridingLead = Math.min(ridingLead, rabbit.alongM - playerM);
+      }
     }
     expect(maxLead).toBeLessThanOrEqual(12 + 1e-9);
-    // It leads: at full speed it stays well ahead of the player, before the bend.
+    // It leads: at full speed it stays well ahead of the player, including the bend.
     expect(ridingLead).toBeGreaterThan(9);
     expect(rabbit.mode).toBe('gone');
   });
@@ -236,27 +238,28 @@ describe('Walk route, wired to the ride', () => {
     expect(goneAtM).toBeGreaterThan(PORTAL_MOUTH_M - 2 * RIDEABLES.kickScooter.maxSpeedMps);
   });
 
-  it('parks the rental row and the crew beside the ramp at the gate, off the line', () => {
+  it('parks the rental row and the crew by the promenade pickup, off the line', () => {
     const spots = [...rentalSpots(), RENTAL_ROW.stand, ...WALK_CREW.map((member) => member.at)];
     expect(rentalSpots()).toHaveLength(RENTAL_ROW.count);
     for (const spot of spots) {
-      expect(Math.hypot(spot.x - WALK_START.x, spot.z - WALK_START.z)).toBeLessThan(6);
-      expect(routeLocate(spot.x, spot.z, WALK_ROUTE, 0, 40).offsetM).toBeGreaterThan(1.5);
+      expect(Math.hypot(spot.x - PICKUP.x, spot.z - PICKUP.z)).toBeLessThan(6);
+      const fix = routeLocate(spot.x, spot.z, WALK_ROUTE, PICKUP_M - 10, PICKUP_M + 10);
+      expect(fix.offsetM).toBeGreaterThan(1.5);
     }
-    // The cut lands the player at the gate, within reach of the first kick.
+    // The cut lands the player on the promenade, within reach of the first kick.
     const first = rentalSpots()[0];
-    expect(Math.hypot(first.x - WALK_START.x, first.z - WALK_START.z)).toBeLessThan(
+    expect(Math.hypot(first.x - PICKUP.x, first.z - PICKUP.z)).toBeLessThan(
       RENTAL_ROW.reachM,
     );
     expect(WALK_CREW.map((member) => member.id).sort()).toEqual(
       ['bitblitboi', 'gigi', 'shadrach'],
     );
-    // From the gate the rabbit waiting down the ramp shows: no figure stands in the line.
-    const rabbit = routePoint(RABBIT.leadM);
-    const view = { x: rabbit.x - WALK_START.x, z: rabbit.z - WALK_START.z };
+    // The rabbit is visible from pickup: no figure stands in the line.
+    const rabbit = routePoint(PICKUP_M + RABBIT.leadM);
+    const view = { x: rabbit.x - PICKUP.x, z: rabbit.z - PICKUP.z };
     const length = Math.hypot(view.x, view.z);
     for (const { at } of WALK_CREW) {
-      const rel = { x: at.x - WALK_START.x, z: at.z - WALK_START.z };
+      const rel = { x: at.x - PICKUP.x, z: at.z - PICKUP.z };
       const across = Math.abs(rel.x * view.z - rel.z * view.x) / length;
       expect(across).toBeGreaterThan(0.8);
     }

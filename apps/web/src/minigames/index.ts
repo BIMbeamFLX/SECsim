@@ -377,7 +377,9 @@ export function createMinigames(options: MinigamesOptions): Minigames {
     if (event.code === 'Escape') leaveQueued = true;
     else if (event.code === 'KeyM') toggleSound();
     else if (event.code === 'Space') {
-      if (phase === 'lobby' || phase === 'over') startQueued = true;
+      // A story win has already unlocked Demo Day. Leave replay to the explicit button.
+      if (phase === 'over' && welcoming && match?.state.winner === 'player') leaveQueued = true;
+      else if (phase === 'lobby' || phase === 'over') startQueued = true;
       else serveQueued = true;
     } else if (phase === 'lobby' && event.code.startsWith('Digit')) {
       const difficulty = DIFFICULTIES[Number(event.code.slice(5)) - 1];

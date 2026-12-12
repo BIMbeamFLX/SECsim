@@ -1,5 +1,6 @@
 import { openHome } from '../flat/home';
 import { inspectEncounter } from './encounters';
+import { howtoNeeded, openHowtoCard } from '../ui/howto';
 import { INTERIORS, type Interior } from './rooms';
 import { createInteriorView } from './view';
 import type { InteriorEntrance } from './doors';
@@ -66,6 +67,10 @@ export function openChapterInterior(week: number, host: HTMLElement, onExit: () 
       status.textContent = '3D view unavailable. Select a station to inspect it.';
     }
     title.focus({preventScroll: true});
+    // Explain the two checks before opening the board starts LGTM’s one-minute timer.
+    if (room.id === 'dawn-courtyard' && howtoNeeded('notices')) {
+      openHowtoCard('notices', { container: document.body });
+    }
   }
   function list() {
     release();

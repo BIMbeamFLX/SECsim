@@ -19,6 +19,25 @@ const halfW = TABLE.widthM / 2;
 const still = { ...AI.chill, maxSpeedMps: 0, errorM: 0, outChance: 0 };
 
 describe('orange table tape', () => {
+  it('accepts an immediate tap on the practice cue', () => {
+    const match = createMatch({ difficulty: 'chill', tape: 'centre' });
+    match.step(0.01, { ...idle, serve: true });
+    expect(match.state.waiting).toBe(false);
+    match.step(0.15, idle);
+    expect(match.state.phase).toBe('rally');
+  });
+
+  it('lets players practise moving until they explicitly serve the first taped ball', () => {
+    const match = createMatch({ difficulty: 'chill', tape: 'centre' });
+    for (let i = 0; i < 100; i++) {
+      match.step(0.1, { ...idle, move: 1, targetX: i / 100 });
+    }
+    expect(match.state.waiting).toBe(true);
+    expect(match.state.player.x).toBeGreaterThan(0);
+    match.step(0.1, { ...idle, serve: true });
+    expect(match.state.phase).toBe('rally');
+  });
+
   it.each(['left', 'centre', 'right'] as const)('guides the first serve onto %s', (tape) => {
     const match = createMatch({ difficulty: 'chill', tape });
     match.step(0.2, { ...idle, move: 1, serve: true });

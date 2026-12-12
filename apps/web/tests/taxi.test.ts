@@ -296,13 +296,23 @@ describe('the taxi model and its hooks', () => {
     geometry.dispose();
   });
 
-  it('uses a free call key and marks every hook in game.ts', () => {
+  it('reserves the call key in the open world and marks every hook in game.ts', () => {
     const src = (path: string): string =>
       readFileSync(new URL(`../src/${path}`, import.meta.url), 'utf8');
-    const files = ['game.ts', 'mesh/index.ts', 'lockin/index.ts', 'talks/index.ts',
-      'player/input.ts', 'ui/controls.ts', 'vehicles/config.ts', 'npc/data.ts'];
+    const files = ['game.ts', 'mesh/index.ts', 'player/input.ts', 'ui/controls.ts',
+      'vehicles/config.ts', 'npc/data.ts'];
     for (const file of files) {
       expect(src(file).includes(`'${TAXI.callKey}'`), file).toBe(false);
+    }
+    // P controls playback inside the two overlays. Capture must stop it before the taxi
+    // can queue a ride, then release it when the overlay closes.
+    expect(src('taxi/index.ts')).toContain("window.addEventListener('keydown', onCallKey)");
+    for (const file of ['lockin/index.ts', 'talks/index.ts']) {
+      const overlay = src(file);
+      expect(overlay, file).toContain("window.addEventListener('keydown', onKeyDown, true)");
+      expect(overlay, file).toContain("window.removeEventListener('keydown', onKeyDown, true)");
+      const handler = overlay.slice(overlay.indexOf('function onKeyDown('));
+      expect(handler.split(`'${TAXI.callKey}'`)[0], file).toContain('event.stopImmediatePropagation()');
     }
     // The taxi's calls in the frame loop, the prompt line and the menu carry the mark.
     const game = src('game.ts');

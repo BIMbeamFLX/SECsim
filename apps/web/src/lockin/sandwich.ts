@@ -7,6 +7,7 @@ export interface Shot {
   sound: string;
   speaker: string;
   text: string;
+  lesson: string;
   actions: Action[];
 }
 
@@ -18,35 +19,45 @@ const use = (item: ItemId, target: HotspotId): Action => ({
 export function takeover(room: RoomState): Shot[] {
   if (room.brewed) return [];
   const shots: Shot[] = [];
-  function cut(wall: Wall, seconds: number, sound: string, speaker: string,
-    text: string, ...actions: Action[]) {
-    shots.push({ wall, seconds, sound, speaker, text, actions });
+  function cut(wall: Wall, sound: string, speaker: string, text: string,
+    lesson: string, ...actions: Action[]) {
+    // The joke and its explanation share the frame. The last cut just runs the brew action.
+    const seconds = text ? Math.max(3, 0.8 + (text.length + lesson.length) / 21) : 0;
+    shots.push({ wall, seconds, sound, speaker, text, lesson, actions });
   }
-  cut('north', 1.6, 'WHOOOSH', 'YOU', 'Which button do I… Hey! My mouse!');
-  if (!room.box) cut('west', 0.85, 'CLACK', 'SANDWICH', 'Fob. Box. Slip.', use('fob', 'box-you'));
+  cut('north', 'WHOOOSH', 'YOU', 'Which button do I… Hey! My mouse!',
+    'Sandwich has the mouse. Watch the three lamps above.');
+  if (!room.box) cut('west', 'CLACK', 'SANDWICH', 'Fob. Box. Slip.',
+    'Your fob unlocks your box. Inside is a blank payment slip.', use('fob', 'box-you'));
   if (!room.solved.key) {
-    cut('east', 1.2, 'THWACK', 'SANDWICH', 'Check D against the captain’s card.',
+    cut('east', 'THWACK', 'SANDWICH', 'Check D against the captain’s card.',
+      'Order D matches the captain’s signature. The order is for 21 coffees.',
       { type: 'examine', target: 'note-d' },
       { type: 'combine', a: 'note-d', b: 'slip' },
       { type: 'dial', lock: 'checker', code: 'captain' },
       use('slip', 'checker'));
-    cut('north', 0.9, 'STAMP', 'YOU', 'That was my thumb.',
+    cut('north', 'STAMP', 'YOU', 'That was my thumb.',
+      'KEY · Your fob signs this exact payment. Change the amount and the seal fails.',
       { type: 'combine', a: 'fob', b: 'slip' }, use('slip', 'machine'));
   }
   if (!room.solved.ledger) {
-    cut('west', 1.25, 'FLIP', 'SHADRACH', 'Page three. Take my copy.',
+    cut('west', 'FLIP', 'SHADRACH', 'Page three. Take my copy.',
+      'LEDGER · The bank rewrote page three. The spare copy fits the next page.',
       { type: 'press', page: 3 }, { type: 'examine', target: 'shadrach' },
       use('shadrach-page', 'book'));
   }
   if (!room.solved.coins) {
-    cut('south', 0.85, 'CLICK', 'SANDWICH', 'Real rules in.',
+    cut('south', 'CLICK', 'SANDWICH', 'Real rules in.',
+      'The machine now checks each page. At most three new coins per page.',
       { type: 'dial', lock: 'glass', code: CODES.glass }, use('real-card', 'machine'));
-    cut('north', 1.2, 'PTOOEY', 'YOU', 'It spat out a thousand coins!',
+    cut('north', 'PTOOEY', 'YOU', 'It spat out a thousand coins!',
+      'COINS · The bank printed 1,000. Your node rejected the page.',
       { type: 'examine', target: 'printer' }, use('printed', 'machine'));
   }
-  cut('north', 1.65, 'PSSSHT', 'YOU', 'Who ordered espresso in your sunglasses?');
-  cut('north', 1.9, '', 'SANDWICH', 'It’s a agent.');
-  cut('north', 0, '', '', '', { type: 'brew' });
+  cut('north', 'PSSSHT', 'YOU', 'Who ordered espresso in your sunglasses?',
+    'Three green lights. The coffee machine accepts your payment.');
+  cut('north', '', 'SANDWICH', 'It’s a agent.', 'You have your mouse back. It smells of espresso.');
+  cut('north', '', '', '', '', { type: 'brew' });
   return shots;
 }
 

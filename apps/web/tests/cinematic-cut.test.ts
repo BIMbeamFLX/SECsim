@@ -12,8 +12,8 @@ describe('the playable intro cut', () => {
   it('cuts about a third by editing the film, keeping the opening and every play window', () => {
     // Full auto-advance, including the four-second handover. No loading holds or early inputs.
     expect(Math.abs(cut.durationS - full.durationS * 2 / 3)).toBeLessThan(4);
-    expect(cut.shots[0]).toEqual(full.shots[0]);
-    expect(cut.shots[0].durationS).toBe(21);
+    expect(cut.shots[0].id).toBe('c00');
+    expect(cut.shots[0].durationS).toBe(full.shots[0].durationS + 3);
     expect(INTRO_CUT.filter((s) => s.kind === 'play' || s.kind === 'prompt')).toEqual(
       INTRO_SHOTS.filter((s) => s.kind === 'play' || s.kind === 'prompt'),
     );

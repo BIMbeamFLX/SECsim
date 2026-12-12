@@ -229,8 +229,6 @@ export interface Intro {
   readonly api: IntroDebugApi;
   /** Resolves once the player has control (natural end or skip). */
   readonly finished: Promise<{ skipped: boolean }>;
-  /** Start loading on the gate gesture. An early skip builds directly on the game's tier. */
-  readonly worldDue: Promise<{ skipped: boolean }>;
   /** Show the start screen, or start at once without one. */
   start(): void;
   /** The game is loaded: world sets build now and the handover becomes possible. */
@@ -341,10 +339,6 @@ export function createIntro(options: IntroOptions): Intro {
   const finished = new Promise<{ skipped: boolean }>((resolve) => {
     resolveFinished = resolve;
   });
-  let resolveWorldDue: (value: { skipped: boolean }) => void = () => {};
-  const worldDue = new Promise<{ skipped: boolean }>((resolve) => {
-    resolveWorldDue = resolve;
-  });
   /** The game should take its own tier (set before the host may be there), and has. */
   let tierDue = false;
   let tierTaken = false;
@@ -412,7 +406,7 @@ export function createIntro(options: IntroOptions): Intro {
         if (shot.holdArt && host) tierPaintFrames = TIER_PAINT_FRAMES;
         else takeTier();
       }
-      if (shot.chapter >= 2) reels?.warmFlight();
+      reels?.warm(shot.index);
       if (shot.ambience) ambience?.setBed(shot.ambience);
       ambience?.setMusic(
         placeholderMusic(theme?.available === true, musicAt(timeline, shot.index)),
@@ -660,11 +654,6 @@ export function createIntro(options: IntroOptions): Intro {
     const spot = options.handover;
     host.placeRider(spot.x, spot.z, spot.heading);
     host.setTime(spot.hours);
-  }
-
-  /** The world may load now (once): at the start of the film, or at a skip. */
-  function worldMayLoad(): void {
-    resolveWorldDue({ skipped: core.skipped });
   }
 
   /** Advance the hold counters by one frame (readiness.ts, stepHolds). */
@@ -1434,7 +1423,7 @@ export function createIntro(options: IntroOptions): Intro {
       holding &&
       !playHold &&
       presented !== null &&
-      presented.studio &&
+      presented.studio && !presented.film &&
       !presented.shot.realTime && presented.shot.id !== shot.id &&
       !core.handedOver;
     const running = !holding && !gate;
@@ -1470,7 +1459,8 @@ export function createIntro(options: IntroOptions): Intro {
         if (shot.id !== 'c00' && !tierTaken) host?.prepareTier?.();
       }
       studioOnScreen = true;
-      comicPage = shot.id === 'c00';
+      // The office reels already include the comic panels and lettering.
+      comicPage = isComicShot(shot);
       overlay.setStudioVisible(false);
       control.render = false;
       control.camera = null;
@@ -1489,7 +1479,7 @@ export function createIntro(options: IntroOptions): Intro {
         control.camera = null;
         if (presented && presented.shot.id !== shot.id && drawing) {
           const leaving = leavingTransition(presented.shot);
-          if (presented.studio && leaving !== 'cut') {
+          if (presented.studio && !presented.film && leaving !== 'cut') {
             page?.leave(leaving, reducedMotion, snapshot());
           }
         }
@@ -1513,7 +1503,7 @@ export function createIntro(options: IntroOptions): Intro {
         comicPage = comicShot;
       } else {
         // A studio page that leaves into the world turns, grows or fades over the world.
-        if (presented && presented.studio && presented.shot.id !== shot.id && running) {
+        if (presented?.studio && !presented.film && presented.shot.id !== shot.id && running) {
           const out = leavingTransition(presented.shot);
           if (out !== 'cut') page?.leave(out, reducedMotion, snapshot());
         }
@@ -1545,6 +1535,23 @@ export function createIntro(options: IntroOptions): Intro {
     } else ambience?.setClock(null);
     seeked = false;
     const warming = warmWorld(dt, studioOnScreen && running);
+    // Upload the approach to the playable street behind film, not on the tunnel frame.
+    if (film && !warming && host && !host.busy?.() && tierTaken && setsReady('world')) {
+      const view = tierViews[tierView];
+      const set = view && sets.get(view.shot.scene);
+      if (view && set) {
+        // The arrival set owns its camera. Pose it at the future cut before rendering.
+        tierView += 1;
+        try {
+          set.scene.update(view.shot.startS + view.localS, 0);
+          control.camera = cameraFor(set, view.shot, view.localS);
+          control.render = true;
+        } catch {
+          // A failed speculative view must not interrupt playback.
+          control.render = false;
+        }
+      }
+    }
     if (warming && holding && !frozen && !playHold) overlay.setStudioVisible(false);
     const still = frozen || playHold;
     const black = holding && !still;
@@ -1553,7 +1560,7 @@ export function createIntro(options: IntroOptions): Intro {
     overlay.setLetterbox(comicPage || domOnlyShown ? 0 : letterboxAt(timeline, timeS));
     overlay.setSubtitleLift(lift);
     const subtitle =
-      holding || gate || (film && shot.id === 'c00')
+      holding || gate || (film && comicPage)
         ? null
         : subtitleAt(timeline, timeS, comicOn, variantOf(shot), gameKeys(shot));
     subtitleOn = subtitle !== null;
@@ -1576,7 +1583,7 @@ export function createIntro(options: IntroOptions): Intro {
     overlay.setNextVisible(!gate && !core.handedOver && shot.chapter < lastChapter);
     overlay.setSkipGameVisible(!gate && !holding && shot.kind === 'play');
     overlay.setSlate(
-      entry?.placeholder && !gate && !core.handedOver
+      entry?.placeholder && !film && !gate && !core.handedOver
         ? `${shot.id} · ${shot.place} · ${lineText('ui.slate.placeholder')}`
         : null,
     );
@@ -1660,7 +1667,6 @@ export function createIntro(options: IntroOptions): Intro {
     overlay?.setGate(false);
     core.start();
     reels?.start(muted);
-    worldMayLoad();
   }
 
   function nextChapter(): boolean {
@@ -1681,7 +1687,6 @@ export function createIntro(options: IntroOptions): Intro {
     leaving = 'default';
     core.skip();
     leaving = null;
-    worldMayLoad();
   }
 
   /** A button of the overlay the keyboard put the focus on (Tab): Enter presses it. */
@@ -1817,7 +1822,7 @@ export function createIntro(options: IntroOptions): Intro {
       },
     });
     overlay.setMuted(muted);
-    if (options.reels && !reducedMotion) reels = createReels(overlay.stage);
+    if (options.reels && !reducedMotion) reels = createReels(overlay.stage, timeline.shots);
     // The page layer also serves ?comic=0: its DOM pages and insets carry lessons.
     page = createPage(overlay.stage);
     lettering = comicOn ? createLettering(overlay.stage) : null;
@@ -1896,7 +1901,6 @@ export function createIntro(options: IntroOptions): Intro {
 
   function teardown(): void {
     running = false;
-    worldMayLoad();
     spaceHeldS = null;
     window.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('keyup', onKeyUp, true);
@@ -2039,7 +2043,6 @@ export function createIntro(options: IntroOptions): Intro {
   return {
     api,
     finished,
-    worldDue,
     start(): void {
       if (running || core.phase !== 'idle') return;
       setup();
@@ -2053,7 +2056,7 @@ export function createIntro(options: IntroOptions): Intro {
       if (host) return;
       host = world;
       // A skip asked for the game's tier before the world was there.
-      if (tierDue) takeTier();
+      if (tierDue || reels) takeTier();
       if (core.phase === 'done') return;
       world.setTime(options.handover.hours);
       // The game linked its own programs before it attached; the world sets link theirs.

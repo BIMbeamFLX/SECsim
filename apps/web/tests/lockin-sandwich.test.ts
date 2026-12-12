@@ -19,7 +19,7 @@ afterEach(() => {
   drawn.length = 0;
 });
 
-function enter() {
+function enter(choice = 'Enter', matchDue = true) {
   const host = new EventTarget();
   vi.stubGlobal('window', host);
   vi.stubGlobal('document', { pointerLockElement: null });
@@ -27,12 +27,12 @@ function enter() {
   const award = vi.fn(() => true);
   const time = vi.fn();
   const lockin = createLockin({
-    container: {} as HTMLElement, award, setTime: time, matchDue: () => true,
+    container: {} as HTMLElement, award, setTime: time, matchDue: () => matchDue,
   });
   const wall = { x: 148.5, z: 736 };
   const tick = (seconds: number) => lockin.update(seconds, wall, false, false);
   lockin.update(0.1, wall, true, false);
-  key('Enter');
+  if (choice) key(choice);
   tick(0.1);
   return { lockin, key, tick, award, time };
 }
@@ -40,9 +40,11 @@ function enter() {
 describe('Sandwich at the coffee machine', () => {
   it('lets the player look, then lights three lamps, brews once and exits for Pablo', () => {
     const { lockin, tick, key, award, time } = enter();
-    expect(drawn.at(-1)?.arriving).toBe(true);
+    expect(drawn.at(-1)?.shot?.sound).toBe('WHOOOSH');
     expect(lockin.debug.state().room.brewed).toBe(false);
-    for (let i = 0; i < 200; i++) tick(0.1);
+    for (let i = 0; i < 150; i++) tick(0.1);
+    expect(award).not.toHaveBeenCalled();
+    for (let i = 0; i < 450; i++) tick(0.1);
     const cuts = drawn.flatMap((m) => m.shot ? [m] : []);
     expect(cuts.at(-1)?.shot?.text).toBe('It’s a agent.');
     const lit = cuts.map((m) => Object.values(m.room.solved).filter(Boolean).length);
@@ -52,6 +54,66 @@ describe('Sandwich at the coffee machine', () => {
     expect(time).toHaveBeenCalledWith(13);
     key('KeyE');
     expect(lockin.active).toBe(false);
+  });
+
+  it('waits for a choice and leaves the mouse alone in manual mode', () => {
+    const { lockin, key, tick, award } = enter('');
+    tick(80);
+    expect(lockin.debug.state().mode).toBe('title');
+    key('KeyS');
+    tick(80);
+    expect(lockin.debug.state().mode).toBe('room');
+    expect(drawn.at(-1)?.shot).toBeUndefined();
+    expect(award).not.toHaveBeenCalled();
+    lockin.dispose();
+  });
+
+  it('pauses the clock, lets me step through one move and resumes from there', () => {
+    const { lockin, key, tick, award } = enter();
+    key('KeyP');
+    const clock = lockin.debug.state().clock;
+    tick(75);
+    expect(lockin.debug.state().clock).toBe(clock);
+    expect(drawn.at(-1)?.paused).toBe(true);
+    key('Enter');
+    tick(75);
+    expect(drawn.at(-1)?.shot?.lesson).toContain('blank payment slip');
+    expect(award).not.toHaveBeenCalled();
+    key('KeyP');
+    tick(7);
+    expect(drawn.at(-1)?.shot?.lesson).toContain('Order D');
+    lockin.dispose();
+  });
+
+  it('keeps a courtyard exit after dismissing the brew card and freezes the clock', () => {
+    const { lockin, key, tick } = enter();
+    key('Space');
+    tick(0.1);
+    key('Escape');
+    tick(0.1);
+    expect(drawn.at(-1)?.confirm).toBeNull();
+    expect(drawn.at(-1)?.departure).toContain('Courtyard');
+    const clock = lockin.debug.state().clock;
+    tick(90);
+    expect(lockin.debug.state().clock).toBe(clock);
+    key('KeyE');
+    expect(lockin.active).toBe(false);
+  });
+
+  it.each(['Space', 'KeyE', 'Enter', 'Escape', 'KeyR'])('requires explicit replay (%s)', (code) => {
+    const { lockin, key, tick } = enter('Enter', false);
+    key('Space');
+    tick(0.1);
+    key('KeyE');
+    for (let i = 0; i < 20 && lockin.debug.state().show?.step !== 'result'; i++) key('Space');
+    expect(lockin.debug.state().show?.step).toBe('result');
+    key('Digit1');
+    expect(lockin.debug.state().show?.step).toBe('result');
+    key(code);
+    expect(lockin.debug.state().shows).toBe(1);
+    expect(lockin.active).toBe(code === 'KeyR');
+    if (code === 'KeyR') expect(lockin.debug.state().show?.step).toBe('order');
+    lockin.dispose();
   });
 
   it('yields the controls on S, even halfway through', () => {

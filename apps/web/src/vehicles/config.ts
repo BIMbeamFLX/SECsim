@@ -193,8 +193,8 @@ export const TRAILER_KEY_LABEL = 'G';
 export const RIDEABLES = {
   kickScooter: {
     model: 'kick_scooter',
-    maxSpeedMps: 10,
-    accelMps2: 3,
+    maxSpeedMps: 12,
+    accelMps2: 4,
     brakeMps2: 6,
     /** Height of the deck the rider stands on, metres. */
     deckM: 0.1,
@@ -239,8 +239,8 @@ export interface KickStance {
 
 /**
  * The rental kick e-scooter of the Monday Walk (TECH-WALK section 3): RIDEABLES.kickScooter's
- * 10 m/s and accelerations, no boost, and the same top speed up the Passeio's 20 % ramps (the
- * motor holds it: no slope pull) and on footways. 100 s for the 997 m route.
+ * 12 m/s and accelerations, no boost, and the same top speed up the Passeio's 20 % ramps (the
+ * motor holds it: no slope pull) and on footways.
  */
 export const KICK = {
   wheelbaseM: 0.78,

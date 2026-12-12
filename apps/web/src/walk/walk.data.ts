@@ -1,10 +1,10 @@
 /**
  * Monday Walk lines (docs/ARRIVAL-V3.md section 6, V3-5; W1-DEMO-SPEC row 10): the kick ride
- * west along the Passeio from the Lido gate to the rabbit hole. Every line the ride says lives
+ * west along the Passeio from the rental stand to the rabbit hole. Every line the ride says lives
  * here, in one editable file; the beats around it (Gigi at the door, the Lido cut, the rental,
  * the cut to Câmara) are objectives/week1/monday-walk.data.ts. Banter primes, never defines:
  * terms belong to week 1. Distances are metres along WALK_ROUTE (walk/route.ts); the rental row
- * and the crew's spots at the Lido gate are here too.
+ * and the crew's spots on the promenade are here too.
  *
  * Nobody here speaks as Gigi: his release covers his own talk in the kick-off only. He rides at
  * the front and lets the rabbit lead; Shadrach, who keeps old copies of every map, calls the
@@ -12,7 +12,7 @@
  * none is about a real person.
  */
 import { RIDEABLES } from '../vehicles/config';
-import { HERD_AT_M, SELFIE_AT_M, SUNBURN_AT_M } from './route';
+import { HERD_AT_M, PICKUP_M, routeHeading, routeSide, SELFIE_AT_M, SUNBURN_AT_M } from './route';
 
 /** Who talks on the ride: the player, the two flatmates and the tourists on the Passeio. */
 export type WalkSpeaker = 'you' | 'bitblitboi' | 'shadrach' | 'tourist' | 'sound';
@@ -24,7 +24,7 @@ export interface WalkLine {
 
 /** The rental kick on the Walk: KICK in vehicles/config.ts rides it; the price is PRICES. */
 export const KICK_SCOOTER = {
-  /** RIDEABLES' 10 m/s: 100 s for the route (TECH-WALK section 3). */
+  /** Keep the estimate in sync with the vehicle. */
   topSpeedMps: RIDEABLES.kickScooter.maxSpeedMps,
 } as const;
 
@@ -53,33 +53,22 @@ export interface RentalRowDef {
   readonly reachM: number;
 }
 
-/**
- * The rental row at the Lido gate (TECH-WALK section 3): parked kicks side by side in the 4 m
- * passage between the Lido's west wall and the ticket office, noses to the wall, clear of the
- * courier hatch at (-1665, 2356). The stand (Felix, 2026-12-11: "build a stand in front of
- * it") closes the passage's north mouth beside the first kick, west of it: its counter looks
- * north at the route's start, 1.1 m off the ticket office, 1.5 m off the route and clear of
- * both Lido doors. The crew waits behind and beside it, turned to the gate.
- */
+/** The kiosk faces inland. Kicks line up behind the player, leaving the lane clear. */
+const facing = routeHeading(PICKUP_M) - Math.PI / 2;
 export const RENTAL_ROW: RentalRowDef = {
-  // The others follow southwards; the kicks look east, at the wall.
-  first: { x: -1659.7, z: 2350.1 },
-  yaw: Math.PI / 2,
+  first: routeSide(PICKUP_M - 1.8, -1.7),
+  yaw: facing,
   count: 4,
   spacingM: 0.8,
-  stand: { x: -1661.45, z: 2349.75, yaw: Math.PI },
+  stand: { ...routeSide(PICKUP_M, -1.7), yaw: facing },
   reachM: 2.6,
 };
 
-/**
- * Who waits at the rental row: the two flatmates who talk on the ride, and Gigi, who leads it
- * without a word. They stand off the ramp, so nobody blocks the way down, and south of the view
- * from the gate down the ramp, so nobody hides the rabbit waiting there.
- */
+/** The cohort waits across the lane, leaving a clear view of the rabbit. */
 export const WALK_CREW: readonly { readonly id: string; readonly at: WalkPoint }[] = [
-  { id: 'bitblitboi', at: { x: -1661.5, z: 2350.6 } },
-  { id: 'shadrach', at: { x: -1661.7, z: 2351.9 } },
-  { id: 'gigi', at: { x: -1661.6, z: 2353.0 } },
+  { id: 'bitblitboi', at: routeSide(PICKUP_M - 0.8, 1.7) },
+  { id: 'shadrach', at: routeSide(PICKUP_M + 0.6, 1.7) },
+  { id: 'gigi', at: routeSide(PICKUP_M + 2, 1.7) },
 ];
 
 /**
@@ -93,7 +82,7 @@ export const TURN_CALLS: readonly { readonly atM: number; readonly text: string 
   { atM: 750, text: 'Left, onto the headland. Sea on your left. Sea on your right means stop.' },
   {
     atM: 852,
-    text: 'Hard left at the rock. The rental brakes for you. Not a bug: a business model.',
+    text: 'Hard left. Braking is included.',
   },
 ];
 
@@ -102,13 +91,13 @@ export const TURN_CALLS: readonly { readonly atM: number; readonly text: string 
  * top speed an exchange ends before the next call (walk/lines.ts lets a call go first anyway).
  * The hint for Tuesday plays after the last call, before the tunnel.
  */
-export const BANTER_AT_M: readonly number[] = [60, 320, 910];
+export const BANTER_AT_M: readonly number[] = [60, 320, 897];
 
 /** Ride banter: exchanges that prime week 1, never define a term. */
 export const WALK_BANTER: readonly (readonly WalkLine[])[] = [
   [
-    { who: 'bitblitboi', text: 'The rental settled before my foot left the ground. I traced it.' },
-    { who: 'you', text: 'You traced a scooter rental?' },
+    { who: 'bitblitboi', text: 'Rent paid. Traced it.' },
+    { who: 'you', text: 'A scooter rental?' },
     { who: 'bitblitboi', text: 'I trace everything. Ask my toaster.' },
   ],
   [
@@ -150,8 +139,8 @@ export const TOURIST_GAGS: readonly TouristGag[] = [
     atM: SELFIE_AT_M,
     blocks: false,
     lines: [
-      { who: 'tourist', text: 'Wait, wait, one more with the sea. And one with me. And the sea.' },
-      { who: 'bitblitboi', text: 'Forty photos of one wave. Full backup.' },
+      { who: 'tourist', text: 'One more with the sea. And me. And the sea.' },
+      { who: 'bitblitboi', text: 'Forty backups. One wave.' },
     ],
   },
   {
@@ -159,8 +148,8 @@ export const TOURIST_GAGS: readonly TouristGag[] = [
     atM: SUNBURN_AT_M,
     blocks: false,
     lines: [
-      { who: 'tourist', text: 'It is cloudy, I do not need cream.' },
-      { who: 'bitblitboi', text: 'Clouds let the UV through. I checked. Lobster by dinner.' },
+      { who: 'tourist', text: 'Cloudy. No sunscreen.' },
+      { who: 'bitblitboi', text: 'Clouds leak UV. Lobster by dinner.' },
     ],
   },
 ];

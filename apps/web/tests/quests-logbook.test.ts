@@ -110,7 +110,7 @@ describe('this week', () => {
     expect(walk).toMatchObject({ status: 'now', title: 'Follow the white rabbit' });
     expect(walk.text).toBe(text('to-lido'));
     // A step line that says more than the title stays as it is; rows ahead stay bare.
-    expect(model(logOf('sleep')).chain[0].text).toBe('Sleep · E at the door');
+    expect(model(logOf('sleep')).chain[0].text).toBe('Poncha with the flatmates · E at the door');
     for (const state of [EMPTY_LOG, logOf('sleep'), logOf('lock-in'), logOf('free-time', 3)]) {
       for (const row of model(state).chain) {
         if (row.text !== null) expect(row.text.startsWith(row.title), row.id).toBe(false);
@@ -121,7 +121,7 @@ describe('this week', () => {
 
   it('reads the where-and-key line from the step data', () => {
     const def = (id: string) => OBJECTIVES.find((item) => item.id === id)!;
-    expect(whereText(def('sleep'))).toBe('Bed beacon · E: go to bed');
+    expect(whereText(def('sleep'))).toBe('Poncha beacon · E: Join the flatmates');
     expect(whereText(def('dinner'))).toBe('Dinner beacon · walk in');
     // The cowork is a short walk from the flat: no taxi on its chip (docs/W1-DEMO-SPEC.md 1.1).
     expect(whereText(def('go-to-cowork'))).toBe('Cowork beacon · walk in');

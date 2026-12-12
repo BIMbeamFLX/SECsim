@@ -30,6 +30,8 @@
   border: 1px solid var(--ui-line);
 }
 
+.msg-note .msg-from strong { color: #d8b9ff; }
+.msg-note .msg-bubble:not(.msg-you) { background: #3c3050; }
 .msg-thread { flex: 1; min-width: 0; }
 .msg-from { display: flex; align-items: baseline; gap: 8px; }
 .msg-from span { font-size: 12px; color: var(--ui-dim); }

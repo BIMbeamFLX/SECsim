@@ -147,7 +147,8 @@ function checkSpeakersInFrame(arrival: GroundPoint): number {
   for (let t = 0; t < 16; t += dt) step(arrival);
   expect(story.state().objective).toBe('dinner');
   const entry = doorOffset(world.door, 1.55);
-  for (let t = 0; t < 16; t += dt) step(entry);
+  const dinner = BEATS.find(beat => beat.id === 'dinner')!;
+  for (let t = 0; t < dinner.endS + 1; t += dt) step(entry);
   expect(story.state().objective).toBe('sleep');
   step(doorOffset(world.door, 1.2));
   expect(story.use()).toBe(true);

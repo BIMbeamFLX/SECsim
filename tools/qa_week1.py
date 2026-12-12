@@ -769,7 +769,8 @@ def coffee_to_grill(page: Page) -> str:
         raise AssertionError("no teleport to the annex wall")
     page.locator(".hud-prompt", has_text="Proof of Coffee").wait_for(timeout=STEP_MS)
     page.keyboard.press("e")
-    until(page, "s.lockin.state().room.brewed")
+    page.locator(".li-title [data-title]").click(timeout=STEP_MS)
+    until(page, "s.lockin.state().room.brewed", timeout_ms=2 * STEP_MS)
     if call(page, "s.lockin.state().room.solved.key") != "sandwich":
         raise AssertionError("Sandwich never took the mouse")
     page.locator('.li-confirm [data-confirm="0"]').click(timeout=STEP_MS)

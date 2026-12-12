@@ -10,15 +10,15 @@ import { readStored } from '../collectibles/store';
 import { stations } from './home.data';
 import { homePath } from './path';
 import { DAY_NAME, type Day } from '../calendar/days';
-import { LINE_AT, PONCHA } from './evening';
-import { createPoncha } from './poncha';
+import { LINE_AT, ponchaLines } from './evening';
+import { createPoncha, LANDINGS, limeTarget } from './poncha';
 import './home.css';
 
 /** Shared by the Sunday story and return visits from the Old Town doorway. */
 export function openHome(
   host: HTMLElement, leave: () => void, party = false,
   planter?: (host: HTMLElement, refresh: () => void) => void,
-  night?: { day: Day; cue: (sound: string) => void },
+  night?: { day: Day; cue: (sound: string) => void; ofen?: boolean },
 ) {
   const renderer = new WebGLRenderer({alpha: true, antialias: true, powerPreference: 'low-power'});
   const root = document.createElement('section');
@@ -54,6 +54,7 @@ export function openHome(
   const pos = player.position;
   const drink = night && createPoncha(scene, night.day);
   const hits = drink?.hits ?? [];
+  const script = night && ponchaLines(night.day, night.ofen);
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let mixing = false, focus = 0, seconds = -1, hit = 0, caption = -1;
   pos.set(0, 0, 3.3);
@@ -108,14 +109,16 @@ export function openHome(
     last = i;
     const lines = stations[i].lines;
     line.textContent = lines[turn++ % lines.length];
-    next.textContent = party && i === 2 ? finish : 'Next line';
+    next.textContent = party && i === 2 && turn === lines.length ? finish : 'E · Next line';
   }
   function use() {
     if (intro) return;
     if (mixing) { advance(); return; }
     const near = stations.findIndex(s => Math.hypot(pos.x - s.x, pos.z - s.z) < 1.25);
     if (near < 0) { line.textContent = 'Choose a room below or walk up to the table.'; return; }
-    if (party && near === 2 && last === 2) { leave(); return; }
+    if (party && near === 2 && last === 2 && turn === stations[2].lines.length) {
+      leave(); return;
+    }
     inspect(near);
   }
   const next = button('E · Inspect', use);
@@ -132,8 +135,37 @@ export function openHome(
   const action = button('E · Stir poncha', use);
   const round = document.createElement('nav');
   const skip = button(finish, leave);
+  const hint = document.createElement('div');
+  hint.className = 'poncha-hint';
+  hint.setAttribute('role', 'status');
+  const guesses = document.createElement('div');
+  guesses.className = 'poncha-guesses';
+  let pick = -1;
+  function choose(i: number) {
+    if (!mixing || seconds >= 0) return;
+    pick = i;
+    predictions.forEach((b, j) => b.setAttribute('aria-pressed', String(j === i)));
+    hint.textContent = `You picked the ${LANDINGS[i].toLowerCase()}. Press E or tap Stir.`;
+  }
+  const predictions = LANDINGS.map((target, i) => button(`${i + 1} · ${target}`, () => choose(i)));
+  guesses.append(...predictions);
+  function describe() {
+    if (!night || !script) return;
+    line.textContent = script[caption + 1];
+    guesses.hidden = caption >= 0;
+    if (caption < 0) {
+      hint.textContent = 'Where will the lime stop? Pick 1–3 or tap a target, then stir with E.';
+      if (pick >= 0) choose(pick);
+    } else if (caption < 2) {
+      hint.textContent = 'Watch the lime. Press E to advance at any time.';
+    } else {
+      const target = limeTarget(night.day);
+      const verdict = pick < 0 ? 'Lime landed' : pick === target ? 'You called it!' : 'Close!';
+      hint.textContent = `${verdict} · ${LANDINGS[target]} · ${caption + 1} / ${LINE_AT.length}`;
+    }
+  }
   round.hidden = true;
-  round.append(skip, action);
+  round.append(hint, guesses, skip, action);
   bar.append(round);
   function advance() {
     if (caption === LINE_AT.length - 1) { leave(); return; }
@@ -143,23 +175,24 @@ export function openHome(
   }
   function play(dt: number) {
     if (!night || !drink || seconds < 0) return;
-    const animate = seconds <= 5.25;
+    const animate = seconds <= LINE_AT[2];
     seconds += dt;
-    while (hit < hits.length && seconds >= hits[hit]) {
+    const motion = seconds * .68;
+    while (hit < hits.length && motion >= hits[hit]) {
       night.cue('GLASS');
       hit++;
     }
     if (caption + 1 < LINE_AT.length && seconds >= LINE_AT[caption + 1]) {
       caption++;
-      line.textContent = PONCHA[night.day][caption + 1];
+      describe();
       const ended = caption === LINE_AT.length - 1;
       action.textContent = ended ? 'E · ' + finish : 'E · Next';
       skip.hidden = ended;
     }
     if (animate || !dt) {
-      const t = Math.max(0, Math.min(1, seconds / .86, (5.2 - seconds) / .95));
+      const t = Math.max(0, Math.min(1, motion / .86, (5.2 - motion) / .95));
       focus = reduced ? 0 : t * t * (3 - 2 * t);
-      drink.step(reduced ? 6 : seconds);
+      drink.step(reduced ? 6 : motion);
       resize();
     }
   }
@@ -172,17 +205,23 @@ export function openHome(
       header.firstChild!.textContent = 'OLD TOWN   /   ' + DAY_NAME[night.day] + ' night';
       lens.hidden = true;
       const roam = button('Look around', () => {
-        mixing = false;
-        round.hidden = true;
-        controls.hidden = lens.hidden = false;
-        roam.remove();
-        line.textContent = 'Walk with WASD or tap a room. Stay as long as you like.';
+        mixing = !mixing;
+        round.hidden = !mixing;
+        controls.hidden = lens.hidden = mixing;
+        roam.textContent = mixing ? 'Look around' : 'Back to poncha';
+        keys.clear();
+        path = [];
+        if (mixing) {
+          pos.set(1.37, 0, .82);
+          player.rotation.y = -2.1;
+          describe();
+        } else line.textContent = 'Walk with WASD or tap a room. Stay as long as you like.';
         resize();
       });
       header.append(roam);
       controls.hidden = true;
       round.hidden = false;
-      line.textContent = PONCHA[night.day][0];
+      describe();
       resize();
       return;
     }
@@ -220,7 +259,8 @@ export function openHome(
     if (e.type === 'keyup') { keys.delete(e.code); return; }
     e.stopImmediatePropagation(); e.preventDefault();
     if (e.repeat) return;
-    if ((e.code === 'Escape' || e.code === 'Space') && !intro) leave();
+    if (mixing && /^(Digit|Numpad)[123]$/.test(e.code)) choose(Number(e.code.at(-1)) - 1);
+    else if ((e.code === 'Escape' || e.code === 'Space') && !intro) leave();
     else if (e.code === 'KeyE' || e.code === 'Enter') use();
     else keys.add(e.code);
   }

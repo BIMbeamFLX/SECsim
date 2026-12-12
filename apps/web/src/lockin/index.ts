@@ -339,7 +339,7 @@ export function createLockin(options: LockinOptions): Lockin {
   /** "Show it again" in a row: the first show keeps Thursday's icons, a re-run reshuffles (§7). */
   let again = 0;
   let near = false;
-  let titleS = 0;
+  let paused = false;
   let dirty = true;
 
   function store(): void {
@@ -395,7 +395,10 @@ export function createLockin(options: LockinOptions): Lockin {
       panel,
       confirm: confirm?.model ?? null,
       shot: shots?.[0],
-      arriving: guestS > 0 && shots === null,
+      paused,
+      departure: room.brewed && mode === 'room'
+        ? (options.matchDue?.() ? 'E · Courtyard for table tennis' : 'E · Demo Day')
+        : undefined,
       lines: visibleLines(),
       pinned: pinned(),
       toast,
@@ -532,29 +535,36 @@ export function createLockin(options: LockinOptions): Lockin {
     if (event.repeat && event.code !== 'ArrowUp' && event.code !== 'ArrowDown') return;
     const code = event.code;
     if (mode === 'title') {
-      if (code === 'KeyE' || code === 'Enter' || code === 'Space' || code === 'Escape') toRoom();
+      if (code === 'KeyE' || code === 'Enter' || code === 'Space') watchAgent();
+      else if (code === 'KeyS') selfPlay();
+      else if (code === 'Escape') close();
       return;
     }
     if (mode === 'show') {
       const result = show?.step === 'result';
-      if (code === 'Escape') close();
-      else if (code.startsWith('Digit')) choose(Number(code.slice(5)) - 1);
-      else if (code === 'Space') choose(0);
-      else if (code === 'KeyE' || code === 'Enter') choose(result ? 1 : 0);
-      return;
-    }
-    if (code === 'KeyS' && (guestS > 0 || shots)) {
-      selfPlay();
+      if (code === 'Escape') back();
+      else if (result && (code === 'ArrowDown' || code === 'ArrowUp')) {
+        view?.root.querySelector('.li-finale')?.scrollBy(0, code === 'ArrowDown' ? 80 : -80);
+      } else if (result && code === 'KeyR') choose(0);
+      else if (!result && code.startsWith('Digit')) choose(Number(code.slice(5)) - 1);
+      else if (code === 'Space' || code === 'KeyE' || code === 'Enter') choose(result ? 1 : 0);
       return;
     }
     if (shots) {
       if (code === 'Escape') close();
+      else if (code === 'KeyS') selfPlay();
+      else if (code === 'KeyP') pauseAgent();
+      else if (code === 'Enter' || code === 'KeyE') nextShot();
       else if (code === 'Space') fastForward();
       return;
     }
     if (confirm?.kind === 'friday' && (code === 'KeyE' || code === 'Enter')) {
       const focused = (document.activeElement as HTMLElement | null)?.dataset?.confirm;
       onConfirm(focused === '1' ? 1 : 0);
+      return;
+    }
+    if (room.brewed && !confirm && !panel && (code === 'KeyE' || code === 'Enter')) {
+      startShow();
       return;
     }
     if (code === 'KeyA' || code === 'ArrowLeft') turn(-1);
@@ -606,6 +616,11 @@ export function createLockin(options: LockinOptions): Lockin {
 
   /** Back: confirm card, close-up, selection, then the courtyard (state kept). */
   function back(): void {
+    // Leaving a completed result should count as having played the show.
+    if (mode === 'show' && show?.step === 'result') {
+      choose(1);
+      return;
+    }
     if (confirm) confirm = null;
     else if (panel) panel = null;
     else if (selected) selected = null;
@@ -665,12 +680,19 @@ export function createLockin(options: LockinOptions): Lockin {
     else if (kind === 'friday') startShow();
   }
 
-  function toRoom(): void {
+  function watchAgent(): void {
     mode = 'room';
+    nextShot();
+  }
+
+  function pauseAgent(): void {
+    paused = !paused;
     dirty = true;
   }
 
   function selfPlay(): void {
+    mode = 'room';
+    paused = false;
     manual = true;
     guestS = 0;
     shots = null;
@@ -715,7 +737,10 @@ export function createLockin(options: LockinOptions): Lockin {
       onTurn: turn,
       onConfirm,
       onChoice: choose,
-      onTitle: toRoom,
+      onTitle: watchAgent,
+      onPause: pauseAgent,
+      onNext: nextShot,
+      onDepart: startShow,
       onSelf: selfPlay,
       onSkip: fastForward,
     });
@@ -738,10 +763,9 @@ export function createLockin(options: LockinOptions): Lockin {
     // Demo Day is due with an unbrewed room (a skip or a cheat): on stage at once, never stuck.
     if (room.brewed || options.demoDue?.()) startShow();
     else {
-      mode = title ? 'title' : 'room';
-      titleS = 2.6;
-      // Opening via the debug API deliberately leaves the player in charge.
-      guestS = title && !manual ? 4 : 0;
+      // Let the player decide who gets the mouse. Debug sessions keep manual control.
+      mode = title && !manual ? 'title' : 'room';
+      paused = false;
     }
     dirty = true;
     render();
@@ -782,15 +806,11 @@ export function createLockin(options: LockinOptions): Lockin {
       }
       return false;
     }
-    if (mode === 'room' && guestS > 0 && !confirm) {
+    if (mode === 'room' && shots && !paused) {
       guestS -= step;
       if (guestS <= 0) nextShot();
     }
-    if (mode === 'title') {
-      titleS -= step;
-      if (titleS <= 0) toRoom();
-    }
-    if (mode === 'room') {
+    if (mode === 'room' && !paused && !room.brewed) {
       const clockWas = clockText();
       clockS += step;
       if (clockText() !== clockWas)

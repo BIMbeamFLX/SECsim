@@ -18,6 +18,7 @@ import {
   stepSwap,
   swap,
   type SwapFlow,
+  type SwapReceipt,
   type SwapVia,
   type WalletState,
 } from './logic';
@@ -72,6 +73,8 @@ export interface Wallet {
    */
   arrive(day: string): boolean;
   pay(what: string, sats: number): PayOutcome;
+  /** Confirm one full game-rate quote without opening a second overlay over a room. */
+  exchange(): SwapReceipt | null;
   readonly debug: WalletDebugApi;
   dispose(): void;
 }
@@ -184,6 +187,14 @@ export function createWallet(options: WalletOptions): Wallet {
       return true;
     },
     pay: payNow,
+    exchange() {
+      if (flow.phase !== 'closed') return null;
+      const next = swap(wallet, PRICES.swap.value, day(), 'phone');
+      // A smaller swap would differ from the amount the player just accepted.
+      if (next.receipt?.eurCents !== PRICES.swap.value * 100) return null;
+      set(next.state);
+      return next.receipt;
+    },
     debug: {
       state: () => ({ ...wallet, stripShown: view.stripShown, swap: flow.phase }),
       show: (visible = true) => view.showStrip(visible),

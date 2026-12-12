@@ -6,6 +6,7 @@
  * kick-off (CLAUDE.md, "Gigi's release"), so the rabbit and the cohort hand the Walk over.
  */
 import { hoursOf } from '../../calendar/days';
+import { PICKUP, PICKUP_M, routeHeading } from '../../walk/route';
 import { rentalCounter } from '../../walk/rental';
 import { RENTAL_ROW } from '../../walk/walk.data';
 import type { BeatDef, ObjectiveDef } from '../logic';
@@ -15,15 +16,9 @@ import { facing } from './steps';
 const GIGI_AT_DOOR = { x: 174.04 - 2.6, z: 728.02 + 0.4 } as const;
 /** Where the player waits in the courtyard after a reload, facing Gigi. */
 const COURTYARD = { x: 167.5, z: 731 } as const;
-/** The Lido gate: the start of the 997 m route, where the cut puts the player. */
-const LIDO_GATE = { x: -1657.5, z: 2349.5 } as const;
-/**
- * In front of the rental stand's counter (walk.data.ts RENTAL_ROW): the beacon's ring, clear of
- * the Lido's walls (Felix, 2026-12-11), and where a jump to the rental puts the player.
- */
+/** The cut lands at the counter. A resumed ride looks down the same lane. */
 const RENTAL = rentalCounter();
-/** At the gate, looking west along the route: the ride starts here. */
-const AT_GATE = { x: LIDO_GATE.x, z: LIDO_GATE.z, yaw: Math.PI / 2 } as const;
+const ON_PROMENADE = { ...PICKUP, yaw: routeHeading(PICKUP_M) + Math.PI } as const;
 /** The route's end at the bay's west edge; the portal mouth is at 989 m. */
 const WEST_EDGE = { x: -2343, z: 2459.5 } as const;
 
@@ -80,11 +75,8 @@ export const objectives: readonly ObjectiveDef[] = [
     guide: 'beacon',
     day: 'monday',
     hours: hoursOf('16:35'),
-    // A jump lands at the gate; lido.ts puts the player on a kick there.
-    startAt: AT_GATE,
-    // The ride takes 100 to 122 s and the Leash lines call back a player who strays: the help
-    // waits past a slow ride, so it never nags one who follows the rabbit.
-    help: { by: 'SHADRACH', line: 'Stay behind the rabbit. West, through the rock.', afterS: 180 },
+    startAt: ON_PROMENADE,
+    help: { by: 'SHADRACH', line: 'Stay behind the rabbit. West, through the rock.', afterS: 90 },
   },
 ];
 
@@ -112,15 +104,11 @@ export const beats: readonly BeatDef[] = [
     ],
   },
   {
+    // At cruising speed the tour group is just three seconds away.
     id: 'kick',
-    endS: 9,
+    endS: 3,
     steps: [
-      {
-        atS: 0.3,
-        speaker: 'BITBLITBOI',
-        text: '500 sats, one tap. The bank would still be printing a form.',
-      },
-      { atS: 5, speaker: 'SHADRACH', text: 'West, through the rock. I keep a copy, in case.' },
+      { atS: 0, speaker: 'BITBLITBOI', text: '500 sats. No form. I checked.' },
     ],
   },
   {

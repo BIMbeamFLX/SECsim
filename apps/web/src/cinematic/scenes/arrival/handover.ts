@@ -1,11 +1,10 @@
 /**
  * End of the intro and start of play (storyboard docs/INTRO.md section 5): the player sits on
- * the scooter on the seafront, Avenida do Mar, about 0.8 km by road before the flat (moved
- * from Avenida Santiago Menor, 2.4 km, to shorten the start; docs/FIRST-HOUR.md 4.1), the
- * empty trailer behind it, the goal beacon over the flat. The player rides alone (arrival v3,
- * docs/ARRIVAL-V3.md A8): no passenger, no line, only the hint and the route guide. Skip lands
- * in exactly this state. Pure functions.
+ * the scooter on Rua Ivens with the empty trailer behind it. The flat is a few blocks away.
+ * Sunday starts with just the hint and the route guide, no passenger. Skip lands in the
+ * same state as playing the scene through.
  */
+import { FIRST_RIDE } from './ride';
 import { CONFIG } from '../../../config';
 import { lineText } from '../../script/text';
 import type { OrbitView, PhotoPose } from '../../../player/camera';
@@ -16,7 +15,7 @@ import type { Road, WorldLocation } from '../../../world/format';
 /** Tunables of the handover. */
 export const HANDOVER = {
   /** Wanted spawn, local metres; snapped onto the nearest road for vehicles. */
-  spawnHint: { x: 612, z: 1118 },
+  spawnHint: FIRST_RIDE,
   /** Road kinds the scooter may start on. */
   roadKinds: ['trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential'],
   searchRadiusM: 40,
@@ -98,7 +97,7 @@ export function arrivalHandover(world: HandoverWorld): ArrivalHandover {
   if (!road) throw new Error('arrival handover: no road near the spawn hint');
   const goalLocation = world.locations.find((location) => location.nr === HANDOVER.goalNr);
   if (!goalLocation) throw new Error(`arrival handover: location ${HANDOVER.goalNr} missing`);
-  // Face the direction of the segment that points towards the goal (downhill into the bay).
+  // Face the direction of the segment that points towards the flat.
   const toGoalX = goalLocation.x - road.x;
   const toGoalZ = goalLocation.z - road.z;
   const sign = road.dx * toGoalX + road.dz * toGoalZ >= 0 ? 1 : -1;
@@ -171,25 +170,25 @@ function smooth(t: number): number {
 }
 
 /**
- * Shot 26: crane from high over the east edge of the bay down to the follow camera.
+ * Shot 26: descend along the street centreline before swinging out to the follow camera.
  * u runs from 0 to 1 over the shot; at u = 1 the pose equals followCameraPose.
  */
 export function bayRevealPose(handover: ArrivalHandover, u: number): PhotoPose {
   const end = followCameraPose(handover);
-  const { scooter, goal } = handover;
+  const { scooter } = handover;
   const backX = -Math.sin(scooter.heading);
   const backZ = -Math.cos(scooter.heading);
   const k = smooth(u);
   const ease = 1 - (1 - k) * (1 - k);
   const start = {
-    x: scooter.x + backX * 26 - backZ * 6,
-    y: scooter.y + 34,
-    z: scooter.z + backZ * 26 + backX * 6,
+    x: scooter.x + backX * 10,
+    y: scooter.y + 38,
+    z: scooter.z + backZ * 10,
   };
   const far = {
-    x: scooter.x + (goal.x - scooter.x) * 0.45,
-    y: goal.y + 40,
-    z: scooter.z + (goal.z - scooter.z) * 0.45 + 120,
+    x: scooter.x - backX * 13,
+    y: scooter.y + 2,
+    z: scooter.z - backZ * 13,
   };
   const mix = (a: number, b: number, w: number): number => a + (b - a) * w;
   return {

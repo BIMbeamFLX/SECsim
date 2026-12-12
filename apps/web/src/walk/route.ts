@@ -6,7 +6,7 @@
  *
  * The 106 points are baked from the measured polyline ride-path.json of the TECH-WALK study
  * (2026-12-09, bay world at b3493ec): the shortest rideable path without steps over roads.json,
- * Passeio ways preferred, with the Lido climb moved inland; 997.4 m, 100 s at the kick's 10 m/s.
+ * Passeio ways preferred, with the Lido climb inland. 997.4 m including the old approach.
  */
 import { LIDO_BEND, LIDO_EXIT, LIDO_LANDING } from './lidoRamp';
 import { locateOnRoute } from '../navigation/navigator';
@@ -74,25 +74,27 @@ export function makeWalkRoute(path: readonly (readonly [number, number])[]): Wal
 export const WALK_ROUTE: WalkRoute = makeWalkRoute(RIDE_PATH);
 /** Its length, metres: the Lido gate to the west edge. */
 export const WALK_ROUTE_LENGTH_M = WALK_ROUTE.length;
-/** The Lido gate, where the rental row stands. */
+/** The original Lido gate, still reachable in the open world. */
 export const WALK_START: NavPoint = { ...WALK_ROUTE.points[0] };
 /** The bay world's west edge, inside the portal's bore. */
 export const WALK_END: NavPoint = { ...WALK_ROUTE.points[WALK_ROUTE.points.length - 1] };
 
 /** The cruise herd blocks the flat, straight cliff top here, metres along. */
 export const HERD_AT_M = 450;
+/** The story joins the promenade here, on the straight just before the tour group. */
+export const PICKUP_M = HERD_AT_M - 43;
+export const PICKUP = routePoint(PICKUP_M);
 /** The selfie-stick gag, metres along. */
 export const SELFIE_AT_M = 560;
 /** The sunburn gag, metres along. */
 export const SUNBURN_AT_M = 650;
-/** The tunnel cut starts here, 0.8 s before the mouth at 10 m/s, metres along. */
+/** The tunnel cut starts here, 8 m before the mouth, metres along. */
 export const CUT_AT_M = 981;
 /** The portal's mouth, inside the 4 m walkable margin of the edge, metres along. */
 export const PORTAL_MOUTH_M = 989;
 /**
  * The last sharp bend (about 100 degrees at 895 m, 2 m wide, a house wall on its outside and
- * the steps down to the beach beyond): from fromM to toM the rabbit slows and the rental's slow
- * zone holds the kick at kickMps, so a full-throttle ride still makes the turn.
+ * the steps down to the beach beyond). The kick slows here so a rider can make the turn.
  */
 export const SLOW_ZONE = { fromM: 860, toM: 903, kickMps: 6 } as const;
 

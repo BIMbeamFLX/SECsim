@@ -66,7 +66,7 @@ export const objectives: readonly ObjectiveDef[] = [
   // The bed is behind the door; E there ends Sunday (B6).
   sleepStep('sleep', 'sunday', '22:00', 'go-to-cowork', {
     by: 'BRAINORB',
-    line: 'Bed is behind the door. E at the door. LGTM set the alarms already.',
+    line: 'E at the flat door for poncha. You can head straight to bed if you want.',
   }),
 ];
 
@@ -109,7 +109,7 @@ export const beats: readonly BeatDef[] = [
   {
     // B4 and B5: dinner at the table, then tomorrow's plan. Tourist vein: behaviour only.
     id: 'dinner',
-    endS: 14.9,
+    endS: 29.6,
     steps: [
       { atS: 0, action: 'housewarming' },
       {
@@ -117,15 +117,21 @@ export const beats: readonly BeatDef[] = [
         speaker: 'FRANCHOVY',
         text: "I cook. If your agent says dinner's ready, ask me first.",
       },
+      { atS: 5, speaker: 'LGTM', text: 'Dinner is ready.' },
+      { atS: 7.7, speaker: 'FRANCHOVY', text: 'That was the smoke alarm.' },
+      { atS: 10.6, speaker: 'LGTM', text: 'I gave it five stars. Very responsive.' },
       {
-        atS: 4.9,
-        speaker: 'BRAINORB',
-        text: 'Enjoy the quiet. Cruise ship Tuesday. Then the lane is a queue.',
+        atS: 14.4, speaker: 'BRAINORB',
+        text: 'From Monday, get off the scooter by a road. Press P to call a taxi.',
       },
       {
-        atS: 9.6,
+        atS: 19.7, speaker: 'FRANCHOVY',
+        text: 'Pick a number for a place you know. He takes sats. I tried garlic.',
+      },
+      {
+        atS: 24.9,
         speaker: 'BRAINORB',
-        text: 'Kick-off tomorrow at nine. Gigi, the annex. LGTM set four alarms.',
+        text: 'Kick-off tomorrow at nine. Gigi in the annex.',
       },
     ],
   },

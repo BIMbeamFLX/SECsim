@@ -39,8 +39,10 @@ import {
   MARKET,
   servingLine,
   SHIPPING,
+  TUTOR,
   VENDOR,
 } from '../src/week1/heist/lines.data';
+import { createWalletState, swap } from '../src/wallet/logic';
 import { BAG_DAYS } from '../src/week1/heist/market';
 import { createDawnBoard, DAWN_CARDS } from '../src/week1/heist/notices';
 import {
@@ -735,7 +737,7 @@ describe('the coffee at the Market Hall', () => {
     world.start('market-coffee');
     world.at(AT_COUNTER.x, AT_COUNTER.z);
     world.e();
-    expect(parseHints(MARKET.choice).map((hint) => hint.key)).toEqual(['1 / E', '2']);
+    expect(parseHints(MARKET.choice).map((hint) => hint.key)).toEqual(['1 / E', '2', '3']);
     expect(world.press('Digit1').defaultPrevented).toBe(true);
     expect(world.flags.list()).toEqual(['coffee', 'coffee-nephew']);
     world.run(20);
@@ -749,6 +751,22 @@ describe('the coffee at the Market Hall', () => {
       VENDOR_ART.approving,
       VENDOR_ART.approving,
     ]);
+    expect(world.completed).toEqual(['market-coffee']);
+  });
+
+  it('charges one combined order only on the optional third basket', () => {
+    const world = heist();
+    world.start('market-coffee');
+    world.at(AT_COUNTER.x, AT_COUNTER.z);
+    world.e();
+    expect(world.part.prompt()).toContain('11,000 sats');
+    expect(world.press('Digit3').defaultPrevented).toBe(true);
+    world.press('Digit3');
+    expect(world.paid).toEqual([['coffee + Ofen', 11_000]]);
+    expect(world.flags.has('ofen')).toBe(true);
+    expect(world.flags.has('coffee-nephew')).toBe(true);
+    expect(world.said.at(-1)).toContain('Ofen');
+    world.run(20);
     expect(world.completed).toEqual(['market-coffee']);
   });
 
@@ -1126,6 +1144,20 @@ describe('the dawn courtyard’s encounter', () => {
     expect(events).toEqual([['notice-checked', { lgtm: false }], ['shipping-read', undefined]]);
   });
 
+  it('offers a direct return to BrainOrb only after a forged seal is found', () => {
+    vi.useFakeTimers();
+    const room = openRoom('dawn-courtyard', 1);
+    const check = (index: number) => room.cards()[index].all().find((node) =>
+      node.tag === 'button' && node.textContent.startsWith('Check'))?.click();
+    check(0);
+    expect(room.cards()[0].dataset.seal).toBe('valid');
+    expect(room.has('Back to BrainOrb')).toBe(false);
+    check(2);
+    expect(room.cards()[2].dataset.seal).toBe('invalid');
+    room.button('Back to BrainOrb').click();
+    expect(room.left()).toBe(1);
+  });
+
   it('lets LGTM check the seals after a minute at the board, not after the visitor left', () => {
     vi.useFakeTimers();
     const events: unknown[] = [];
@@ -1314,6 +1346,64 @@ describe('the ticket at FIAT LUX', () => {
 });
 
 describe('the FIAT LUX room’s encounter', () => {
+  it('quotes fees before the ticket, accepts a decline and never charges twice', () => {
+    vi.useFakeTimers();
+    const world = heist();
+    const purchase = vi.fn(() => swap(createWalletState(), 100, 'thursday', 'phone').receipt);
+    world.ctx.wallet.exchange = purchase;
+    world.start('bank-ticket');
+    const room = openRoom('fiat-bank', 0);
+    expect(room.host.textContent).toContain('Let there be light');
+    room.button(TUTOR.why).click();
+    expect(room.message()).toContain('Lightning');
+    room.button(TUTOR.offer).click();
+    expect(room.host.textContent).toContain('€ 102.96');
+    room.button(TUTOR.decline).click();
+    expect(purchase).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(60_000);
+    expect(room.has(BANK.take)).toBe(true);
+    room.button(TUTOR.offer).click();
+    room.button(TUTOR.buy).click();
+    expect(room.message()).toBe(TUTOR.sold);
+    expect(world.flags.list()).toEqual(['bank-swap']);
+    room.show(1);
+    room.show(0);
+    room.button(TUTOR.offer).click();
+    room.button(TUTOR.buy).click();
+    expect(room.message()).toBe(TUTOR.used);
+    expect(purchase).toHaveBeenCalledTimes(1);
+    room.button(BANK.take).click();
+    expect(room.has(TUTOR.offer)).toBe(false);
+    room.button(BANK.keep).click();
+    world.run(0.1);
+    expect(world.completed).toEqual(['bank-ticket']);
+  });
+
+  it('explains when the exchange opens on a visit outside the bank story', () => {
+    const world = heist();
+    const purchase = vi.fn(() => null);
+    world.ctx.wallet.exchange = purchase;
+    const room = openRoom('fiat-bank', 0);
+    room.button(TUTOR.offer).click();
+    room.button(TUTOR.buy).click();
+    expect(room.message()).toBe(TUTOR.closed);
+    expect(purchase).not.toHaveBeenCalled();
+    room.exit();
+  });
+
+  it('leaves the story and wallet alone when the full quote is unavailable', () => {
+    const world = heist();
+    world.start('bank-ticket');
+    world.ctx.wallet.exchange = () => null;
+    const room = openRoom('fiat-bank', 0);
+    room.button(TUTOR.offer).click();
+    room.button(TUTOR.buy).click();
+    expect(room.message()).toBe(TUTOR.short);
+    expect(world.flags.list()).toEqual([]);
+    expect(room.has(BANK.take)).toBe(true);
+    room.exit();
+  });
+
   it('opens drawers by hand and finds the stamped slip after an empty envelope', () => {
     vi.useFakeTimers();
     const events = hear('ticket-taken', 'bank-left');
@@ -1373,7 +1463,7 @@ describe('the FIAT LUX room’s encounter', () => {
     vi.useFakeTimers();
     const events = hear('ticket-taken', 'bank-left');
     const room = openRoom('fiat-bank', 0);
-    expect(room.cards().map((card) => card.children[0]?.textContent)).toEqual([BANK.machine]);
+    expect(room.cards().map((card) => card.children[0]?.textContent)).toEqual([TUTOR.name, BANK.machine]);
     room.button(BANK.take).click();
     expect(events).toEqual([['ticket-taken', { photo: false }]]);
     expect(room.cards().map((card) => card.children[0]?.textContent)).toEqual([

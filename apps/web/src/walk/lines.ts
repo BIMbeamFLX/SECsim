@@ -17,6 +17,8 @@ import {
 
 /** Pause between two lines, seconds. */
 export const LINE_GAP_S = 0.3;
+/** A bell is a short cue. Leave room for the tour guide as the riders pass. */
+export const BELL_CAPTION_S = 0.85;
 
 /** Lines waiting for the box, and the seconds until the next may show. */
 export interface LineQueue {
@@ -74,7 +76,7 @@ export function nextLine(q: LineQueue, dt: number, playerM = -Infinity): WalkLin
   while (line && (callAt(line) ?? Infinity) < playerM - CALL_STALE_M) {
     line = q.waiting.shift() ?? null;
   }
-  if (line) q.busyS = lineSeconds(line.text) + LINE_GAP_S;
+  if (line) q.busyS = line.who === 'sound' ? BELL_CAPTION_S : lineSeconds(line.text) + LINE_GAP_S;
   return line;
 }
 

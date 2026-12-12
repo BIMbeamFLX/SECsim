@@ -12,6 +12,12 @@ const shots: Record<Day, number[]> = {
 };
 const pi = Math.PI, launch = 1.2, flight = .9;
 
+/** Prediction buttons run left to right, including the whisk in the middle. */
+export const LANDINGS = ['Left glass', 'Whisk', 'Right glass'] as const;
+export function limeTarget(day: Day): number {
+  return shots[day].at(-1)! + 1;
+}
+
 /** Set the three plates in table.ts. Time is absolute so a skipped frame never loses the lime. */
 export function createPoncha(scene: Group | Scene, day: Day) {
   const route = shots[day];

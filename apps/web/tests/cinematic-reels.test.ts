@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createReels } from '../src/cinematic/engine/reels';
+import { createReels, fixedShot } from '../src/cinematic/engine/reels';
+import { INTRO_CUT } from '../src/cinematic/shots';
 
 vi.mock('../src/assets', () => ({ APP_BASE: 'https://preview.invalid/game/' }));
 
@@ -15,7 +16,7 @@ function fixture() {
     }),
   });
   const stage = { after: (clip: HTMLVideoElement) => videos.push(clip) };
-  const reels = createReels(stage as unknown as HTMLElement);
+  const reels = createReels(stage as unknown as HTMLElement, INTRO_CUT);
   return { reels, videos, opening: videos[0]! };
 }
 
@@ -46,14 +47,23 @@ describe('local intro films', () => {
     expect(reels.show('c00', 0, false, false)).toBe(false);
   });
 
-  it('warms the four landing clips once and releases a stalled clip', () => {
-    const { reels, videos } = fixture();
-    reels.warmFlight();
-    reels.warmFlight();
-    expect(videos).toHaveLength(5);
-    expect(videos[1]!.src).toBe('https://preview.invalid/game/films/s15.mp4');
+  it('never replaces player choices, earned flowers, results or the first ride', () => {
+    expect(INTRO_CUT.filter(s => !fixedShot(s)).map(s => s.id)).toEqual([
+      'mg1', 'mg1r', 's07', 's08', 's08b', 's14a', 'mg4', 'mg4r', 'swap', 's24', 's27',
+    ]);
+  });
+
+  it('buffers four clips, releases old videos on jumps and drops stalled clips', () => {
+    const { reels, videos, opening } = fixture();
+    expect(videos).toHaveLength(4);
+    const landing = INTRO_CUT.findIndex(s => s.id === 's15');
+    reels.warm(landing);
+    reels.warm(landing);
+    expect(opening.remove).toHaveBeenCalledOnce();
+    expect(videos).toHaveLength(8);
+    expect(videos[4]!.src).toBe('https://preview.invalid/game/films/s15.mp4');
     expect(reels.show('s15', 0, false, false)).toBe(true);
-    expect(videos[1]!.muted).toBe(true);
+    expect(videos[4]!.muted).toBe(true);
     for (let i = 0; i < 25; i++) reels.step('s15', 0, 8.5, 0.1);
     expect(reels.ready('s15')).toBe(false);
     reels.dispose();

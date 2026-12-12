@@ -4,9 +4,9 @@ import { createCourier } from './courier';
 import { paintNoticeCard, paintRudiNote, stampRudiNote } from './papers';
 import { emitW1 } from '../week1/events';
 import { readW1 } from '../week1/flags';
-import { type BankCounter, createBankCounter } from '../week1/heist/bank';
+import { type BankCounter, type BankExchange, createBankCounter } from '../week1/heist/bank';
 import '../week1/heist/heist.css';
-import { BANK, BEDSIDE, DAWN } from '../week1/heist/lines.data';
+import { BANK, BEDSIDE, DAWN, TUTOR } from '../week1/heist/lines.data';
 import { createDawnBoard, DAWN_CARDS } from '../week1/heist/notices';
 
 const courier = createCourier();
@@ -228,15 +228,26 @@ export function inspectEncounter(host: HTMLElement, id: string, station: number,
     // The 06:00 board (week1/heist/notices.ts): what is found here reaches the heist as events.
     // Each card shows under his name and picture; its words are marked where they are written.
     const board = createDawnBoard();
+    const result = document.createElement('div');
+    const verdict = (card: HTMLElement, lines: string[]) => {
+      tell(card, lines.join(' '));
+      if (!board.found) return;
+      card.append(result);
+      reveal(result);
+    };
+    action('Back to BrainOrb', () => leaveRoom(host), result);
     // Keep the signed evidence intact and distinguish it from the current timetable.
     const update = document.createElement('p');
     update.textContent = 'Archive. The match has since moved to Friday at 13:00.';
     host.append(update);
     DAWN_CARDS.forEach((note, i) => {
       const card = paper(note.label, note.text);
-      action('Compare name and picture', () => tell(card, board.compare(i).join(' ')), card);
+      action('Compare name and picture', () => verdict(card, board.compare(i)), card);
       // needs Gigi's release
-      action('Check Gigi’s seal', () => tell(card, board.seal(i).join(' ')), card);
+      action('Check Gigi’s seal', () => {
+        card.dataset.seal = note.id === 'gigi' || note.id === 'shipping' ? 'valid' : 'invalid';
+        verdict(card, board.seal(i));
+      }, card);
       paintNoticeCard(card, note.signer);
     });
     // A minute at the board, and LGTM checks the seals; not once the visitor has left it.
@@ -244,12 +255,37 @@ export function inspectEncounter(host: HTMLElement, id: string, station: number,
       if (!message.isConnected || board.found) return;
       say(board.wait().join(' '));
       reveal(message);
+      message.parentElement?.append(result);
+      reveal(result);
     }, DAWN.lgtmS * 1000);
   } else if (id === 'fiat-bank' && station === 0) {
     // Thursday's number (week1/heist/bank.ts): the ticket and the wait reach the heist as events.
     const visit = bankVisit(host);
     const { counter } = visit;
     if (counter.phase === 'machine') {
+      const tutor = paper(TUTOR.name, TUTOR.hello);
+      const quote = document.createElement('div');
+      action(TUTOR.why, () => tell(tutor, TUTOR.lesson), tutor);
+      action(TUTOR.offer, () => {
+        message.remove();
+        quote.replaceChildren(TUTOR.quote);
+        action(TUTOR.buy, () => {
+          if (!quote.isConnected || counter.phase !== 'machine') return;
+          const reply: BankExchange = (receipt) => {
+            quote.replaceChildren();
+            if (receipt === 'closed') return tell(tutor, TUTOR.closed);
+            if (receipt === 'already') return tell(tutor, TUTOR.used);
+            tell(tutor, receipt ? TUTOR.sold : TUTOR.short);
+          };
+          emitW1('bank-exchange', reply);
+        }, quote);
+        action(TUTOR.decline, () => {
+          quote.replaceChildren();
+          tell(tutor, TUTOR.kept);
+        }, quote);
+        reveal(quote);
+      }, tutor);
+      tutor.append(quote);
       const machine = paper(BANK.machine, BANK.machineWords);
       action(BANK.take, () => {
         const lines = counter.take();

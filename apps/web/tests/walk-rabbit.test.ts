@@ -23,6 +23,7 @@ import {
   PORTAL_MOUTH_M,
   routePoint,
   routeSide,
+  SLOW_ZONE,
   WALK_ROUTE_LENGTH_M,
   walkWidth,
 } from '../src/walk/route';
@@ -178,36 +179,16 @@ describe('white rabbit guide', () => {
     expect(rabbit.mode).toBe('gone');
   });
 
-  it('slows into the last sharp bend ahead of a player, so one who follows it brakes', () => {
-    const { slow } = RABBIT;
-    const rabbit = createRabbit({ playerM: slow.fromM - 40 });
-    let playerM = slow.fromM - 40;
-    let fastest = 0;
-    let rode = 0;
-    // A player who copies the rabbit: never more than its pace, never past it.
-    for (let t = 0; t < 30 && playerM < slow.toM; t += DT) {
-      const before = rabbit.alongM;
+  it('keeps the lead through the bend even when the rider gets ahead', () => {
+    const rabbit = createRabbit({ playerM: SLOW_ZONE.fromM });
+    let playerM = SLOW_ZONE.fromM + 14;
+    for (let t = 0; t < 1; t += DT) step(rabbit, playerM);
+    expect(rabbit.alongM - playerM).toBeGreaterThan(11);
+    while (playerM < SLOW_ZONE.toM) {
+      playerM += 12 * DT;
       step(rabbit, playerM);
-      const pace = (rabbit.alongM - before) / DT;
-      if (rabbit.alongM > slow.fromM + 1 && rabbit.alongM < slow.toM - 1) {
-        fastest = Math.max(fastest, pace);
-        rode += DT;
-      }
-      playerM = Math.min(playerM + 10 * DT, rabbit.alongM - slow.passM - 0.5);
+      expect(rabbit.alongM - playerM).toBeGreaterThan(11);
     }
-    expect(rode).toBeGreaterThan(0);
-    expect(fastest).toBeLessThanOrEqual(slow.mps + 1e-6);
-    // The bend at 895 m lies inside the slow stretch.
-    expect(slow.fromM).toBeLessThan(880);
-    expect(slow.toM).toBeGreaterThan(898);
-  });
-
-  it('gets its full pace back behind a player who passes it in the bend', () => {
-    const { slow } = RABBIT;
-    const rabbit = createRabbit({ playerM: slow.fromM });
-    for (let t = 0; t < 1; t += DT) step(rabbit, slow.fromM + 14);
-    // More than the slow pace would have carried it in that second.
-    expect(rabbit.alongM - (slow.fromM + RABBIT.leadM)).toBeGreaterThan(slow.mps * 1.5);
   });
 
   it('leads right of the line, inside the way, off Gigi\'s side', () => {
