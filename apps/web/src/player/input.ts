@@ -1,3 +1,5 @@
+import { consumePadAnalog } from './gamepad';
+
 /** Movement intent in camera space plus accumulated look and zoom deltas. */
 export interface InputState {
   /** Strafe axis: -1 = left, 1 = right. */
@@ -104,13 +106,16 @@ export function createInput(canvas: HTMLCanvasElement, canLock?: () => boolean):
         moveX += axis[0];
         moveY += axis[1];
       }
+      // A controller's left stick steers by degrees; its keys (gamepad.ts) set the direction.
+      const pad = consumePadAnalog();
+      const analog = pad.moveX !== 0 || pad.moveY !== 0;
       const state: InputState = {
-        moveX: Math.sign(moveX),
-        moveY: Math.sign(moveY),
+        moveX: analog ? pad.moveX : Math.sign(moveX),
+        moveY: analog ? pad.moveY : Math.sign(moveY),
         sprint: pressed.has('ShiftLeft') || pressed.has('ShiftRight'),
-        lookX,
-        lookY,
-        zoom,
+        lookX: lookX + pad.lookX,
+        lookY: lookY + pad.lookY,
+        zoom: zoom + pad.zoom,
         interact,
       };
       interact = false;

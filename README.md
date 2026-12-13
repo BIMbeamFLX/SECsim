@@ -101,6 +101,12 @@ the current goal. The wallet and payments are simulated.
 | **Esc** / **M** | Open the phone / map. |
 | **J** or **Esc → Messages** | Read optional messages from Scarf and the flatmates. Replies stay in the game. |
 
+A controller works too (standard layout). The left stick walks or rides, the right stick looks
+and zooms while **LT** is held. **A** interacts, **B** or **Start** opens the phone or goes back,
+**X** talks, **Y** is Space, **LB** / **RB** / **R3** pick reply 1 / 2 / 3, **RT** sprints and
+**View** opens the map. In a menu the d-pad moves the focus and **A** presses. Click or press a
+key once first so the browser lets the sound start.
+
 Go home each evening. Your flatmates have made another adjustment to the poncha mixer.
 Press **E** to stir, then advance through the conversation. **Look around** lets you explore
 the flat. On Friday, join Sandwich for Proof of Coffee, win one table tennis match against

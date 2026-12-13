@@ -8,6 +8,8 @@ import { installDebugApi, parseUrlOptions } from './debug';
 import { installUiFonts, within } from './fonts';
 import { replaySession } from './util/gameStorage';
 import { createGame } from './game';
+import { installGamepad } from './player/gamepad';
+import { installPadNotice } from './ui/padNotice';
 import { detectGpu } from './render/gpu';
 import { planQuality, type QualityPlan, takeGameTier } from './render/introQuality';
 import { storeAutoTier, storedAutoTier, storedQuality } from './ui/menu';
@@ -22,6 +24,9 @@ function requireElement<T extends HTMLElement>(id: string): T {
 
 async function start(): Promise<void> {
   const overlay = requireElement<HTMLDivElement>('overlay');
+  // Controllers press the game's keys from the first screen on (player/gamepad.ts).
+  installGamepad();
+  installPadNotice();
   void useLoadingArt(overlay);
   // Inter and Chakra Petch, preloaded from the asset base; the system font stands in until then.
   const fonts = installUiFonts(document, ASSET_BASE);
