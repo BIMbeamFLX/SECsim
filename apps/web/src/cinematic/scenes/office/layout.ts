@@ -138,7 +138,7 @@ export function colleagues(): Colleague[] {
       desk,
       tone: rng.range(0.28, 0.62),
       size: rng.range(0.93, 1.07),
-      popDelay: rng.range(0, 0.06),
+      popDelay: rng.range(0, 0.38),
       phase: rng.range(0, Math.PI * 2),
     });
   }
@@ -355,7 +355,8 @@ export function maxFlashesPerSecond(
 export function headLift(shot: string, t: number, delay = 0): number {
   if (shot !== 's03') return 0;
   const start = HEAD_POP_S + delay;
-  return 0.34 * smooth(start, start + 0.12, t);
+  // People notice the lift in a ripple, then settle back against the partition.
+  return 0.36 * smooth(start, start + 0.43, t) - 0.04 * smooth(start + 0.43, start + 0.7, t);
 }
 
 /** Density of the cold grey haze under the ceiling, 0 to 1: it thickens shot by shot. */

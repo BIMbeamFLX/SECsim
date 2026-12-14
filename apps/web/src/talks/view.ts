@@ -13,6 +13,7 @@ import { UI } from './talks.data';
 import type { ArtId, AudioCaption, LineBeat, TalkDef, TalkId } from './types';
 
 export interface TalkViewModel {
+  autoplay: boolean;
   /** True while the talk's recording may play here (audioPlayable): its button and R. */
   audioAvailable: boolean;
   /** "Slide 3 / 8". */
@@ -41,6 +42,8 @@ export interface TalkViewHandlers {
   onNextSlide(): void;
   onChoose(index: number): void;
   onBuilder(): void;
+  onAutoplay(): void;
+  onHighlights(): void;
   onSkip(): void;
   onLeave(): void;
   /** The talk's recording starts (R or its button): a voice clip must not play under it. */
@@ -153,7 +156,9 @@ export function createTalkView(
   };
   const prev = navButton('‹ Slide', () => on.onPrev());
   const next = navButton('Slide ›', () => on.onNextSlide());
-  const skip = navButton('Skip', () => on.onSkip());
+  const play = navButton('Play full talk · P', on.onAutoplay);
+  const highlights = navButton('Highlights', on.onHighlights);
+  const skip = navButton(talk.id === 'kickoff' ? 'Skip talk · S' : 'Skip', on.onSkip);
   const leave = navButton('Leave', () => on.onLeave());
   const audio = talk.audio ?? null;
   let recording: HTMLAudioElement | null = null;
@@ -213,7 +218,9 @@ export function createTalkView(
   }
   const listen = navButton(audio?.label.play ?? '', toggleAudio);
   listen.hidden = true;
-  nav.append(listen, prev, next, skip, leave);
+  nav.append(listen, prev, next);
+  if (talk.id === 'kickoff') nav.append(play, highlights);
+  nav.append(skip, leave);
 
   const keys = el('div', 'tk-keys');
   for (const [cap, label] of UI.keys) {
@@ -237,6 +244,8 @@ export function createTalkView(
       if (recording) stopAudio();
     },
     render(model: TalkViewModel): void {
+      play.textContent = model.autoplay ? 'Manual · P' : 'Play full talk · P';
+      play.setAttribute('aria-pressed', String(model.autoplay));
       listen.hidden = !audio || !model.audioAvailable;
       if (listen.hidden && recording) stopAudio();
       // The skip card is no slide: no slide counter over it.

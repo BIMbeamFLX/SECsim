@@ -1,6 +1,6 @@
 /**
- * The Walk's crew at the Lido gate (W1-DEMO-SPEC rule 5 and 6.1, "Order and release"): when the
- * rental starts, WALK_CREW stands at its spots by the row, turned to the gate; once a step the
+ * The Walk's crew at the Lido row (W1-DEMO-SPEC rule 5 and 6.1, "Order and release"): when the
+ * rental starts, WALK_CREW stands at its spots by the row, turned to the pickup; once a step the
  * Walk does not own starts, each figure goes back to where it stood before, as it was. Like
  * kickoff/stage.ts it releases only figures still shown at the spot it gave them: one another
  * part has moved or hidden since stays with that part. The riders (world/walk/riders.ts) leave
@@ -9,7 +9,7 @@
  * The kick-off's staging lets go of the cohort when `to-lido` starts, before the Walk's
  * steps, and the hub runs its listener first: so it never moves a figure the Walk has placed.
  */
-import { WALK_START } from './route';
+import { PICKUP } from './route';
 import { WALK_CREW, type WalkPoint } from './walk.data';
 
 /** One NPC as the crew reads it; NpcSystem.list() gives these fields and more. */
@@ -47,13 +47,13 @@ function towards(from: WalkPoint, to: WalkPoint): number {
 }
 
 /**
- * Stand the crew at their spots, turned to `face` (the gate), shown. Figures that do not exist
+ * Stand the crew at their spots, turned to `face` (the pickup), shown. Figures that do not exist
  * or cannot move are skipped. Returns the holds by id, for releaseCrew.
  */
 export function stageCrew(
   npcs: CrewNpcs,
   crew: readonly { readonly id: string; readonly at: WalkPoint }[] = WALK_CREW,
-  face: WalkPoint = WALK_START,
+  face: WalkPoint = PICKUP,
 ): Map<string, CrewHold> {
   const holds = new Map<string, CrewHold>();
   const now = new Map(npcs.list().map((npc) => [npc.id, npc]));
@@ -73,7 +73,7 @@ export function stageCrew(
 }
 
 /**
- * Hold figures as they are now, shown, for a ride that starts without the gate's staging (a jump
+ * Hold figures as they are now, shown, for a ride that starts without the pickup's staging (a jump
  * into the ride): returnRiders puts them back. Figures already held keep their hold.
  */
 export function holdAsIs(
@@ -97,7 +97,7 @@ function stillHeld(npc: CrewNpc | undefined, hold: CrewHold): npc is CrewNpc {
 
 /**
  * Put back the riders the Walk took off their kicks (world/walk/riders.ts stop): wherever they
- * rode to, each goes back as it was before the crew stood at the gate. Their holds go; returns
+ * rode to, each goes back as it was before the crew stood at the pickup. Their holds go; returns
  * the ids put back. A rider another part took off first is not in `ids` and keeps its hold for
  * releaseCrew, which leaves a moved figure alone.
  */

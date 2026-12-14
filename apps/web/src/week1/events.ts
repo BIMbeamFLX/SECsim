@@ -4,10 +4,11 @@
  * through the HUD and the menu. A listener that throws does not stop the others.
  */
 
-/** Every event of week 1; only "seal-checked" carries data: { i, valid } of message i. */
+/** Events shared by Week 1 rooms and the live game. */
 export const W1_EVENTS = [
   'notice-checked',
   'shipping-read',
+  'bank-exchange',
   'ticket-taken',
   'bank-left',
   'seal-checked',

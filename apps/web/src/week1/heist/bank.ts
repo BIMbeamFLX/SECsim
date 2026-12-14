@@ -2,7 +2,7 @@
  * Thursday at the FIAT LUX branch (docs/W1-DEMO-SPEC.md row 20, section 3.6): take a number,
  * ticket 9999, free; the fee is your time. The display moves a number now and then, and the wait
  * ends by itself after 20 s with the counter's lunch, or at once with "Keep the ticket and go".
- * Nobody pays: the game knows no card, and the ticket costs no sats either.
+ * A separate, optional exchange uses the simulated card before the player takes a ticket.
  *
  * The room (interiors/encounters.ts) runs a counter of its own while the island stands still;
  * the debug calls run one here on game time. Both tell the heist through the week's events:
@@ -10,6 +10,7 @@
  * true when the wait ran out). With the ticket in hand and the island running again, the
  * player is out on the street and the step ends.
  */
+import type { SwapReceipt } from '../../wallet/logic';
 import type { Week1Context } from '../types';
 import { BANK, servingLine } from './lines.data';
 import type { LineQueue } from './talk';
@@ -20,6 +21,9 @@ export const BANK_STEP = 'bank-ticket';
 
 /** Where a visit stands: at the machine, the ticket waiting, or gone (kept, or lunch). */
 export type CounterPhase = 'machine' | 'waiting' | 'gone';
+
+/** A room asks for a simulated exchange and receives the actual result synchronously. */
+export type BankExchange = (outcome: SwapReceipt | 'already' | 'closed' | null) => void;
 
 /** What "ticket-taken" carries: true if the bank showed the player's photograph. */
 export interface TicketTaken {
@@ -142,6 +146,14 @@ export function createBank(ctx: Week1Context, queue: LineQueue): Bank {
   const active = (): boolean => ctx.story.objective() === BANK_STEP;
 
   const offs = [
+    ctx.events.on('bank-exchange', (reply) => {
+      if (typeof reply !== 'function') return;
+      if (!active() || done || ctx.flags.has('ticket')) return reply('closed');
+      if (ctx.flags.has('bank-swap')) return reply('already');
+      const receipt = ctx.wallet.exchange?.() ?? null;
+      if (receipt) ctx.flags.set('bank-swap');
+      reply(receipt);
+    }),
     // In the room or from the debug calls: the ticket is an item for Friday's grey desk.
     ctx.events.on('ticket-taken', (data) => {
       ctx.flags.set('ticket');

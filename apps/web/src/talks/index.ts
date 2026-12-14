@@ -5,8 +5,8 @@
  * open. The quest log reads how a talk ended, and seen or skipped both count: learning stays
  * optional. The game asks update() each frame whether the talk takes the input, like the
  * lock-in. A line with a voice clip plays the speaker's own recorded words under it (voice.ts,
- * voice.data.ts): one clip at a time, never over the slide's recording, and the talk still
- * waits for the player; the line always shows as text. The skip card speaks its voiced lines
+ * voice.data.ts): one clip at a time, never over the slide's recording, and always with subtitles.
+ * Gigi's full deck can play automatically. The skip card speaks its voiced lines
  * one after another.
  */
 import { readStored, writeStored } from '../collectibles/store';
@@ -212,6 +212,8 @@ export function createTalks(options: TalksOptions): Talks {
    * skip card, how far its lines have spoken.
    */
   let voicedAt = '';
+  let autoplay = false;
+  let elapsedS = 0;
   /** On the skip card: its lines before this index have spoken (their clip played to the end). */
   let bestFrom = 0;
 
@@ -263,6 +265,7 @@ export function createTalks(options: TalksOptions): Talks {
     const at = [mode, state.talk, slide, beat, ...answer, bestFrom].join(':');
     if (at === voicedAt) return;
     voicedAt = at;
+    elapsedS = 0;
     const { clip, ahead } = voiceAt(state);
     if (voice.play(clip)) view?.stopAudio();
     voice.preload(ahead);
@@ -318,6 +321,7 @@ export function createTalks(options: TalksOptions): Talks {
     const screen = screenOf(state);
     const choice = openChoice(state);
     view.render({
+      autoplay,
       audioAvailable: audioPlayable(state.talk, state.slide, mode, options.muted?.() ?? false),
       count: `${UI.slide} ${state.slide + 1} / ${talk.slides.length}`,
       screen,
@@ -339,7 +343,7 @@ export function createTalks(options: TalksOptions): Talks {
     });
   }
 
-  function finish(): void {
+  function finish(highlights: boolean): void {
     if (!state?.done) return;
     const id = state.talk;
     if (state.done === 'seen') save.seen[id] = true;
@@ -347,19 +351,31 @@ export function createTalks(options: TalksOptions): Talks {
     delete save.resume[id];
     store();
     swapPool();
-    if (state.done === 'skipped') {
+    if (state.done === 'skipped' && highlights) {
       mode = 'skipped';
       render();
     } else close(false);
   }
 
-  function dispatch(action: TalkAction): void {
+  function dispatch(action: TalkAction, highlights = true): void {
     if (!state || mode !== 'talk') return;
     const before = state;
     state = skipDrafts(reduceTalk(state, action));
     if (state === before) return;
-    if (state.done) finish();
+    if (state.done) finish(highlights);
     else render();
+  }
+
+  function toggleAutoplay(): void {
+    if (state?.talk !== 'kickoff' || mode !== 'talk') return;
+    autoplay = !autoplay;
+    paint();
+  }
+
+  /** S goes straight to the next objective. The highlights are a separate option. */
+  function skip(): void {
+    if (mode === 'skipped') close(false);
+    else dispatch({ type: 'skip' }, state?.talk !== 'kickoff');
   }
 
   function onKeyDown(event: KeyboardEvent): void {
@@ -369,6 +385,7 @@ export function createTalks(options: TalksOptions): Talks {
     event.stopImmediatePropagation();
     if (event.repeat) return;
     const code = event.code;
+    if (code === 'KeyS') return skip();
     if (mode === 'skipped') {
       if (code === 'Space' || code === 'Enter' || code === 'Escape' || code === 'KeyE') {
         close(false);
@@ -381,7 +398,7 @@ export function createTalks(options: TalksOptions): Talks {
     else if (code === 'ArrowLeft' || code === 'KeyA') dispatch({ type: 'prevSlide' });
     else if (/^Digit[1-3]$/.test(code)) dispatch({ type: 'choose', index: Number(code.slice(5)) - 1 });
     else if (code === 'KeyB') dispatch({ type: 'builder' });
-    else if (code === 'KeyS') dispatch({ type: 'skip' });
+    else if (code === 'KeyP') toggleAutoplay();
     else if (code === 'Escape') close(true);
   }
 
@@ -398,7 +415,9 @@ export function createTalks(options: TalksOptions): Talks {
         onNextSlide: () => dispatch({ type: 'nextSlide' }),
         onChoose: (index) => dispatch({ type: 'choose', index }),
         onBuilder: () => dispatch({ type: 'builder' }),
-        onSkip: () => dispatch({ type: 'skip' }),
+        onAutoplay: toggleAutoplay,
+        onHighlights: () => dispatch({ type: 'skip' }),
+        onSkip: skip,
         onLeave: () => close(true),
         onRecording: () => voice.stop(),
       },
@@ -420,6 +439,7 @@ export function createTalks(options: TalksOptions): Talks {
       store();
     }
     mode = 'closed';
+    autoplay = false;
     window.removeEventListener('keydown', onKeyDown, true);
     document.removeEventListener('visibilitychange', onVisibility);
     view?.dispose();
@@ -446,7 +466,18 @@ export function createTalks(options: TalksOptions): Talks {
       }
       return false;
     }
-    dispatch({ type: 'tick', dt });
+    if (mode === 'talk' && state && document.visibilityState !== 'hidden') {
+      if (!autoplay || openChoice(state)) {
+        dispatch({ type: 'tick', dt });
+      } else if (!state.builder) {
+        const text = currentLine(state)?.text ?? '';
+        elapsedS += dt;
+        // Silent and unvoiced lines get reading time. A clip always runs to its end.
+        if (elapsedS >= Math.max(2.4, text.length / 16) && !voice.current()) {
+          dispatch({ type: 'next' });
+        }
+      }
+    }
     // A clip that may no longer play stops at once (the sound switched off).
     if (voice.current() !== null && voiceSilent()) voice.stop();
     return true;

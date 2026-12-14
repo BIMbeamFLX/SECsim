@@ -164,6 +164,66 @@
   background: rgb(247 147 26 / 22%);
 }
 
+.pp-tape-cue {
+  display: none;
+}
+
+.pp-root[data-phase='match'].pp-taped.pp-waiting .pp-tape-cue {
+  position: absolute;
+  display: grid;
+  gap: .6em;
+  top: 14%;
+  right: 2vw;
+  width: min(22em, 29vw);
+  padding: .9em;
+  border: 3px solid #f7e8cb;
+  border-radius: 0;
+  box-shadow: 5px 5px #e98536;
+  background: #222326;
+  color: #f7e8cb;
+  font: 600 clamp(15px, 1.2vw, 27px)/1.35 var(--ui-font);
+  text-align: left;
+}
+
+.pp-tape-cue strong {
+  color: #ff983e;
+  font-size: 1.3em;
+  text-transform: uppercase;
+}
+
+.pp-tape-cue b {
+  padding: .25em .5em;
+  color: #211e1d;
+  background: #ff983e;
+}
+
+.pp-tape-cue:hover b,
+.pp-tape-cue:focus-visible b {
+  background: #f7e8cb;
+}
+
+@media (max-width: 760px), (max-height: 520px) {
+  .pp-root[data-phase='match'].pp-taped.pp-waiting .pp-tape-cue {
+    top: 54px;
+    width: min(52vw, 18em);
+    padding: .45em;
+    gap: .25em;
+    font-size: 13px;
+  }
+}
+
+@media (min-width: 1500px) and (min-height: 840px) {
+  .pp-root[data-phase='over'] .pp-card {
+    width: min(32em, 90vw);
+    font-size: clamp(18px, 1.2vw, 30px);
+  }
+
+  .pp-root[data-phase='over'] :is(.pp-small, .pp-loan),
+  .pp-root :is(.pp-hint, .pp-rules) {
+    font-size: clamp(15px, 1vw, 24px);
+  }
+}
+
 .pp-sound {
   position: absolute;
   top: 14px;

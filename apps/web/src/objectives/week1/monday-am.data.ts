@@ -54,7 +54,7 @@ export const objectives: readonly ObjectiveDef[] = [
     day: 'monday',
     hours: hoursOf('09:00'),
     startAt: facing(KICKOFF_SEAT, KICKOFF_STAGE),
-    help: { by: 'LGTM', line: 'Gigi talks in the annex. E at Gigi, Space for the next slide.' },
+    help: { by: 'LGTM', line: 'E at Gigi in the annex. P plays the full talk. S skips it.' },
   },
 ];
 

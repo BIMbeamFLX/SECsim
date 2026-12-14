@@ -57,7 +57,10 @@ function pingpong(l: Readonly<Record<string, string>>): string {
     '<path class="hd-ink hd-thin" d="M70 56H170M120 8V104"/>' +
     '<rect class="hd-paddle" x="96" y="96" width="30" height="7" rx="3"/>' +
     '<rect class="hd-paddle is-pablo" x="104" y="9" width="30" height="7" rx="3"/>' +
-    '<path class="hd-draw hd-good hd-dash" pathLength="1" d="M124 95L162 18" data-at="0.4"/>' +
+    '<rect class="hd-paddle" x="110" y="28" width="20" height="8" rx="1"/>' +
+    '<path class="hd-ink hd-thin" d="M114 29l4 3-4 3M121 29l4 3-4 3"/>' +
+    '<path class="hd-draw hd-good hd-dash" pathLength="1" ' +
+    'd="M124 95L120 32L162 18" data-at="0.4"/>' +
     '<circle class="hd-ball hd-move-ping" r="4" cx="0" cy="0"/>' +
     `<text class="hd-label is-dim" x="40" y="104">${esc(l.you ?? '')}</text>` +
     `<text class="hd-label is-dim" x="40" y="16">${esc(l.pablo ?? '')}</text>` +
@@ -161,6 +164,7 @@ const DRAW: Record<DiagramId, (labels: Readonly<Record<string, string>>) => stri
     '<path class="hd-good hd-draw" pathLength="1" data-at="1.7" d="M143 66q17 0 29 25h45"/>',
   mesh,
   pingpong,
+  notices: seal,
   lockin,
   bench,
   decline,

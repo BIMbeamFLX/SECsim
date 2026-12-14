@@ -8,6 +8,8 @@ import { installDebugApi, parseUrlOptions } from './debug';
 import { installUiFonts, within } from './fonts';
 import { replaySession } from './util/gameStorage';
 import { createGame } from './game';
+import { installGamepad } from './player/gamepad';
+import { installPadNotice } from './ui/padNotice';
 import { detectGpu } from './render/gpu';
 import { planQuality, type QualityPlan, takeGameTier } from './render/introQuality';
 import { storeAutoTier, storedAutoTier, storedQuality } from './ui/menu';
@@ -22,6 +24,9 @@ function requireElement<T extends HTMLElement>(id: string): T {
 
 async function start(): Promise<void> {
   const overlay = requireElement<HTMLDivElement>('overlay');
+  // Controllers press the game's keys from the first screen on (player/gamepad.ts).
+  installGamepad();
+  installPadNotice();
   void useLoadingArt(overlay);
   // Inter and Chakra Petch, preloaded from the asset base; the system font stands in until then.
   const fonts = installUiFonts(document, ASSET_BASE);
@@ -31,10 +36,16 @@ async function start(): Promise<void> {
     overlay.textContent = 'Reopen this mission from the logbook.';
     return;
   }
+  // Firefox's secondary click also reaches the menus over the canvas.
+  document.addEventListener('contextmenu', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element) || target.closest('a, input, textarea, [contenteditable]')) return;
+    if (target.closest('#scene, #hud, .cin, .howto-root')) event.preventDefault();
+  });
   const options = parseUrlOptions(window.location.search);
   // The address wins, then the tier chosen in the menu. With neither the game decides: it
   // starts on the tier that fits the GPU (or the one it settled on last time) and adapts.
-  // The intro always plays on high with nothing adapting; the game takes its tier after it.
+  // Films and studio sets keep their detail independently of the playable island.
   const gpu = detectGpu().gpu;
   const planNow = (): QualityPlan =>
     planQuality({
@@ -54,6 +65,10 @@ async function start(): Promise<void> {
     muted: params.get('audio') === '0',
   });
   (window as unknown as { __secsimTheme?: unknown }).__secsimTheme = theme;
+  // Fetch the world in parallel with the opening modules, even at the start prompt.
+  // Observe failures immediately so the regular retry screen can handle them after setup.
+  const world = loadWorld(worldBaseUrl(window.location.search, ASSET_BASE, APP_BASE))
+    .then((data) => ({ data }), (error: unknown) => ({ error }));
   const intro = replaySession ? null : await startIntro({
     search: window.location.search,
     assetBaseUrl: ASSET_BASE,
@@ -61,20 +76,15 @@ async function start(): Promise<void> {
     theme,
   }).catch(() => null);
   if (intro) overlay.classList.add('hidden');
-  // Load behind the fixed 21 s opening and the office. The first minigame waits for warm-up.
-  const due = intro ? await intro.worldDue : { skipped: true };
   try {
-    const data = await loadWorld(worldBaseUrl(window.location.search, ASSET_BASE, APP_BASE));
+    const loaded = await world;
+    if ('error' in loaded) throw loaded.error;
+    const { data } = loaded;
     // Name tags and place labels are drawn once onto canvases: give the fonts a moment first.
     await within(fonts, 1500);
-    // While the intro plays, the world it borrows renders on the intro's tier at full scale. A
-    // skip before the build starts (Esc on the riddle card while the world downloads, the
-    // common case) builds it once, straight on the game's own tier: the tier is chosen here,
-    // not at the key. A skip during the build still rebuilds once for the game's tier.
-    const skipped = intro === null || due.skipped || intro.api.state().skipped;
-    const onIntroTier = !skipped;
-    const gamePlan = onIntroTier ? plan.game : planNow().game;
-    const quality = onIntroTier ? plan.intro : gamePlan.quality;
+    // Build the island once, on the tier the player will ride on.
+    const gamePlan = planNow().game;
+    const quality = gamePlan.quality;
     const game = await createGame(
       requireElement<HTMLCanvasElement>('scene'),
       requireElement<HTMLDivElement>('hud'),
@@ -90,7 +100,7 @@ async function start(): Promise<void> {
         assetBaseUrl: ASSET_BASE,
         appBaseUrl: APP_BASE,
         onProgress: createLoadingProgress(overlay),
-        autoQuality: onIntroTier ? false : gamePlan.auto,
+        autoQuality: gamePlan.auto,
         renderScale: options.renderScale ?? undefined,
         onAutoTier: (tier) => storeAutoTier(`${gpu}:${tier}`),
         theme,
@@ -112,9 +122,7 @@ async function start(): Promise<void> {
     }
     if (options.hideHud) game.hideHud(true);
     installDebugApi(game, intro?.api);
-    // The game takes its own tier in the tunnel's black before the bay, or when a skip is asked
-    // for; the intro holds on the black until it is built, so no stall reaches the player. It
-    // gets that tier ready ahead from the arrival on.
+    // Only a preference changed during loading can still require a tier change.
     intro?.attachWorld({
       ...game.cinematicHost(),
       prepareTier: () => void game.prepareQuality(planNow().game.quality),

@@ -21,13 +21,9 @@ import type {
 } from './engine/types';
 import { READING } from './script/reading';
 import { lineWithCredit, pageReadS } from './script/text';
+import { FIRST_RIDE as SPAWN } from './scenes/arrival/ride';
 
-/**
- * First playable second (INTRO.md section 7), also the target of a skip: on the seafront,
- * Avenida do Mar, about 0.8 km by road before the flat (Felix 2026-11-26: "avoid long walking
- * and riding"; docs/FIRST-HOUR.md 4.1). Equal to HANDOVER.spawnHint snapped onto the road.
- */
-const SPAWN = { x: 612, z: 1117.7, heading: -1.427 } as const;
+/** Both a skip and a normal handover start on the last stretch to the flat. */
 export const INTRO_HANDOVER: HandoverSpec = {
   x: SPAWN.x,
   z: SPAWN.z,
@@ -245,6 +241,7 @@ const CHAPTER_1: readonly ShotSpec[] = [
     place: 'Kitchen, pizza',
     camera: OFFICE_TRACK,
     saturation: 0,
+    keepOrange: true,
     palette: 'noir',
     panels: [
       { id: 'main', rect: 'full' },
@@ -1357,8 +1354,7 @@ const CHAPTER_7: readonly ShotSpec[] = [
     // Out of the tunnel the eyes adapt: up from black over 1.4 s, no white flash.
     fadeIn: { color: 'black', seconds: 1.4 },
     stageRider: true,
-    // The game drops from the intro's high to its own tier here, in the tunnel: while it
-    // rebuilds, the ride goes on through the tunnel's lamps (a CSS picture), not on black.
+    // A live cut waits here only if a quality change is still pending.
     gameTier: true,
     hold: 'hold.tunnel',
     holdArt: 'tunnel',
@@ -1396,7 +1392,7 @@ const CHAPTER_7: readonly ShotSpec[] = [
     durationS: 4,
     scene: 'arrival',
     stage: 'world',
-    place: 'Avenida do Mar',
+    place: 'Rua Ivens',
     camera: null,
     saturation: 1,
     letterbox: false,

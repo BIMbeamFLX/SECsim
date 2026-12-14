@@ -73,7 +73,8 @@ describe('the W1 inbox', () => {
     for (const goal of OBJECTIVES) inbox.start(goal.id);
     const mail = inbox.open();
     expect(new Set(mail.map((m) => m.day)).size).toBe(6);
-    expect(mail).toHaveLength(14);
+    expect(mail).toHaveLength(24);
+    expect(mail.filter(m => m.note)).toHaveLength(10);
     const text = (step: string) => mail.find((item) => item.step === step)?.text;
     expect(text('hear-kickoff')).toContain('Two bolos');
     expect(text('taxi-home')).toContain('story');
@@ -81,6 +82,26 @@ describe('the W1 inbox', () => {
     expect(text('bbq-friday')).toContain('printer');
     expect(mail[0].step).toBe('bedside-notes');
     expect(mail.at(-1)?.step).toBe('catch-key');
+  });
+
+  it('renders local Nostr notes, responds once and follows optional purchases', () => {
+    vi.stubGlobal('document', { createElement: () => new Node() });
+    const { inbox, flags, load } = setup();
+    flags.set('ofen');
+    flags.set('bank-swap');
+    inbox.start('notices-0600');
+    expect(inbox.preview()?.from).toContain('Nostr');
+    const app = createMessages(inbox);
+    app.show();
+    const texts = (app.page as unknown as Node).all().map(n => n.textContent);
+    expect(texts).toContain('Nostr note · simulated');
+    expect(texts.join(' ')).toContain('basil');
+    expect(inbox.reply('notices-0600')).toBe(true);
+    const resumed = load();
+    resumed.start('sleep-thu');
+    expect(resumed.preview()?.text).toContain('fee on the fee');
+    expect(resumed.reply('notices-0600')).toBe(false);
+    expect(resumed.open().find(m => m.step === 'notices-0600')?.status).toBe('replied');
   });
 
   it('keeps the other choices and works without usable storage', () => {

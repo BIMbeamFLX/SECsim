@@ -160,6 +160,12 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
   subtitle.hidden = true;
   const hint = element('div', 'pp-hint', root);
   hint.textContent = 'A / D or mouse: move · Space or click: serve · Esc: leave';
+  const tapeCue = button(root, '', handlers.onServe);
+  tapeCue.classList.add('pp-tape-cue');
+  element('strong', '', tapeCue).textContent = 'Orange tape   ›››';
+  element('span', '', tapeCue).textContent =
+    'The first bounce kicks right. Try A / D or move your mouse. Your paddle hits automatically.';
+  element('b', '', tapeCue).textContent = 'Space or click to serve';
   const sound = button(root, '', handlers.onToggleSound);
   sound.classList.add('pp-sound');
   const card = element('div', 'pp-card', root);
@@ -533,8 +539,14 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
       }
       if (result.note) element('p', 'pp-small', card).textContent = result.note;
       const row = element('div', 'pp-row', card);
-      button(row, 'Space · Rematch', handlers.onRematch);
-      button(row, 'E · Back to the island', handlers.onLeave);
+      if (result.consoleSync) {
+        const next = button(row, 'Space / E · Continue to Demo Day', handlers.onLeave);
+        next.classList.add('pp-selected');
+        button(row, 'Rematch', handlers.onRematch);
+      } else {
+        button(row, 'Space · Rematch', handlers.onRematch);
+        button(row, 'E · Back to the island', handlers.onLeave);
+      }
       card.hidden = false;
       root.dataset.phase = 'over';
     },
@@ -545,6 +557,7 @@ export function createPingPongView(container: HTMLElement, handlers: ViewHandler
     setWelcome(on): void {
       welcoming = on;
       rules.classList.toggle('pp-rules-welcome', on);
+      root.classList.toggle('pp-taped', on);
     },
     setSubtitle(line): void {
       subtitle.hidden = line === null;

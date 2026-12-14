@@ -202,7 +202,7 @@
 
 .cin-page[data-palette='noir'] ~ .cl-root .cl-sfx .cl-text,
 .cin-page[data-palette='pack'] ~ .cl-root .cl-sfx .cl-text {
-  color: #efebe3;
+  color: #ffa52b;
 }
 
 .cl-sfx.cl-orange .cl-text {

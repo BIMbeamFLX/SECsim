@@ -97,8 +97,19 @@ describe('how-to data', () => {
     expect(card.goal).not.toMatch(/7/);
     expect(card.steps[0].keys).toEqual(['Space']);
     expect(card.steps[0].text).toMatch(/first serve waits/);
+    expect(card.steps[0].text).toMatch(/orange tape/);
+    expect(card.steps[1].text).toMatch(/automatically/);
     // The rematch rule comes last: the first match has no levels to pick.
     expect(card.steps[2].text).toMatch(/^Rematches go to 7/);
+  });
+
+  it('teaches notice verification independently of the intro and honours skip-all', () => {
+    const state = closeHowto(emptyHowto(), 'seal', 'play');
+    expect(needsHowto(state, 'notices')).toBe(true);
+    expect(needsHowto(closeHowto(state, 'notices', 'play'), 'notices')).toBe(false);
+    expect(needsHowto(closeHowto(state, 'lockin', 'skip'), 'notices')).toBe(false);
+    expect(HOWTO.notices.diagram).toEqual({ seal: '18:00', broken: '06:00' });
+    expect(HOWTO.lockin.steps[2].text).toContain('Sandwich');
   });
 
   it('shows the same one-letter change and prints at the press and in the tutorial', () => {
@@ -123,7 +134,10 @@ describe('how-to data', () => {
 
   it('the live games are wired; SEAL! and Bench Day are data for now', () => {
     const wired = HOWTO_IDS.filter((id) => HOWTO[id].wired);
-    expect(wired.sort()).toEqual(['bench', 'catch', 'convince', 'decline', 'levada', 'lockin', 'mesh', 'pingpong', 'seal']);
+    expect(wired.sort()).toEqual([
+      'bench', 'catch', 'convince', 'decline', 'levada', 'lockin', 'mesh', 'notices',
+      'pingpong', 'seal',
+    ]);
   });
 
   it('names the levada row by the game, not by a phone the player may have replaced', () => {

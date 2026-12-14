@@ -111,7 +111,7 @@ export const LINES = [
     text: 'BZZZT',
     note: 's01 Floor 4. Monday.: sound word drawn in the picture.' },
   { key: 'office.s01.cap', type: 'caption', speaker: null,
-    text: 'Floor 4. Monday. Again.',
+    text: 'Monday. Someone saved me a coffee.',
     note: 's01 Floor 4. Monday.: narrator box.' },
   { key: 'hold.clockin', type: 'hold', speaker: null, mode: 'glance',
     text: 'Clocking in ...',
@@ -191,14 +191,14 @@ export const LINES = [
     text: 'Q3 BONUS POOL',
     note: 's05c Pizza Monday: text on a prop, read at a glance.' },
   { key: 'office.s05c.manager', type: 'balloon', speaker: 'MANAGER',
-    text: 'Good news: more slices for everyone!',
+    text: 'We doubled your bonus!',
     note: 's05c Pizza Monday: speech balloon.' },
   { key: 'office.s05c.sfx', type: 'sfx', speaker: null, mode: 'glance',
     text: 'BRRRRR',
     note: 's05c Pizza Monday: sound word drawn in the picture. Unexplained nod for OGs (money '
           + 'printer meme). Never explained.' },
   { key: 'office.s05c.colleague', type: 'balloon', speaker: 'COLLEAGUE',
-    text: 'Mine is see-through.',
+    text: 'Same pizza, though.',
     note: 's05c Pizza Monday: speech balloon.' },
 
   // mg1 · DECLINE! (play)

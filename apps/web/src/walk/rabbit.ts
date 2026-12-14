@@ -10,7 +10,6 @@ import {
   routeHeading,
   routePoint,
   routeSide,
-  SLOW_ZONE,
   WALK_ROUTE,
   type WalkRoute,
   walkWidth,
@@ -22,13 +21,13 @@ export const RABBIT = {
   /** Most it runs ahead of the player's best progress, metres. */
   leadM: RABBIT_LEAD_M,
   /** Speed cap, so it never jumps when its spot moves at once, m/s. */
-  maxSpeedMps: 14,
+  maxSpeedMps: 20,
   /** Time constant of closing on its spot, seconds. */
-  followS: 0.15,
+  followS: 0.06,
   /** Slower than this it lands and sits, m/s. */
   sitMps: 0.4,
   /** Sitting, it stays put until its spot is this far away, so a creeping player gets hops. */
-  startGapM: 0.5,
+  startGapM: 0.15,
   /** Hops per second when slow and at running pace. */
   hopsSlow: 2,
   hopsRun: 4,
@@ -61,12 +60,6 @@ export const RABBIT = {
   weaveWaveM: 2.4,
   /** Gone once its body is this far past the portal's mouth, metres. */
   holeM: 0.6,
-  /**
-   * The last sharp bend (route.ts SLOW_ZONE): the rabbit runs at most mps there while it is
-   * more than passM ahead of the player, so a player who follows it brakes into the bend. One
-   * who passes it anyway gets the full pace back behind them.
-   */
-  slow: { fromM: SLOW_ZONE.fromM, toM: SLOW_ZONE.toM, mps: 4.5, passM: 2 },
   /**
    * On the ride it leads right of the line, metres: Gigi rides ahead on the left
    * (walk/riders.ts RIDER_SLOTS), and from the chase camera 12 m behind it the player's own
@@ -301,10 +294,7 @@ export function stepRabbit(s: RabbitState, dt: number, input: RabbitInput): Rabb
   const target = clamp(input.astray ? s.bestM : s.bestM + RABBIT.leadM, 0, capM);
   // Close on it without overshoot and never faster than the cap, so the lead holds.
   const eased = target + (s.alongM - target) * Math.exp(-dt / RABBIT.followS);
-  const { slow } = RABBIT;
-  const braking =
-    s.alongM >= slow.fromM && s.alongM < slow.toM && s.alongM - input.playerM > slow.passM;
-  const reach = (braking ? slow.mps : RABBIT.maxSpeedMps) * dt;
+  const reach = RABBIT.maxSpeedMps * dt;
   const settled = s.mode === 'wait' && Math.abs(target - s.alongM) < RABBIT.startGapM;
   const step = settled ? 0 : clamp(eased - s.alongM, -reach, reach);
   s.alongM += step;

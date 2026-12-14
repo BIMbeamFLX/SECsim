@@ -56,11 +56,11 @@ function arrivalHost(calls: string[]): WorldHost {
     kind: 'secondary',
     name: 'Test avenue',
     points: [
-      [812, 1117.7],
-      [412, 1117.7],
+      [342, 999.9],
+      [142, 999.9],
     ],
   } as Road;
-  const goal = { nr: 3, name: 'Flat', x: 300, z: 900 } as WorldLocation;
+  const goal = { nr: 3, name: 'Flat', x: 0, z: 885 } as WorldLocation;
   return {
     ...bareHost(),
     data: { roads: [road], locations: [goal] },

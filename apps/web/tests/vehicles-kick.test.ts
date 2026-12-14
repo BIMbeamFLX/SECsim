@@ -22,6 +22,7 @@ import {
   provideKickRental,
 } from '../src/vehicles/kick';
 import { SCOOTER_NODES } from '../src/vehicles/model';
+import { CUT_AT_M, PICKUP_M } from '../src/walk/route';
 import { makeGrid } from './helpers';
 
 const FLAT: ScooterEnv = { heightAt: () => 0, isWalkable: () => true };
@@ -52,25 +53,25 @@ function triangles(geometry: { getAttribute(name: string): { count: number } }):
 }
 
 describe('the rental kick (TECH-WALK section 3)', () => {
-  it("keeps RIDEABLES' 10 m/s, with no boost", () => {
+  it("keeps RIDEABLES' 12 m/s, with no boost", () => {
     expect(topSpeed(false, true, KICK)).toBe(RIDEABLES.kickScooter.maxSpeedMps);
-    expect(topSpeed(true, true, KICK)).toBe(10);
+    expect(topSpeed(true, true, KICK)).toBe(12);
     const flat = ride(FLAT, 12, true);
-    expect(flat.speed).toBeGreaterThan(9.5);
-    expect(flat.speed).toBeLessThanOrEqual(10.05);
+    expect(flat.speed).toBeGreaterThan(11.5);
+    expect(flat.speed).toBeLessThanOrEqual(12.05);
     // The orange scooter is untouched by the second kind.
     expect(topSpeed(false)).toBe(SCOOTER.drive.maxSpeedMps);
   });
 
   it('holds its top speed up the Passeio ramps and on footways', () => {
-    expect(ride(ramp(0.2), 12).speed).toBeGreaterThan(9.5);
+    expect(ride(ramp(0.2), 12).speed).toBeGreaterThan(11.5);
     const footway: ScooterEnv = { ...FLAT, isRoad: () => false };
-    expect(topSpeed(false, false, KICK)).toBe(10);
-    expect(ride(footway, 12).speed).toBeGreaterThan(9.5);
+    expect(topSpeed(false, false, KICK)).toBe(12);
+    expect(ride(footway, 12).speed).toBeGreaterThan(11.5);
   });
 
-  it('crosses the 997 m route in about 100 s at top speed', () => {
-    expect(997.5 / KICK.drive.maxSpeedMps).toBeCloseTo(100, 0);
+  it('crosses the story route in about 48 s at top speed', () => {
+    expect((CUT_AT_M - PICKUP_M) / KICK.drive.maxSpeedMps).toBeCloseTo(48, 0);
   });
 
   it('is built with every node the fleet and the rider rig drive', () => {
