@@ -85,10 +85,10 @@ const CANOPY = outline(
   STAND.canopy.outM - STAND.canopy.depthM / 2,
   STAND.canopy.outM + STAND.canopy.depthM / 2,
 );
-const ROUTE: Ring = WALK_ROUTE.points.slice(0, 8).map((p) => [p.x, p.z] as const);
+const ROUTE: Ring = WALK_ROUTE.points.map((p) => [p.x, p.z] as const);
 const rentKick = OBJECTIVES.find((def) => def.id === 'rent-kick');
 
-describe('the rental stand at the Lido gate', () => {
+describe('the rental stand on the promenade', () => {
   it('stands clear of the Lido, the ticket office, the route and both doors', () => {
     for (const p of COUNTER) {
       expect(inside(p, TICKET_OFFICE)).toBe(false);
@@ -197,7 +197,7 @@ describe.skipIf(!hasWorld)('the rental in the baked world', () => {
     ) as { buildings: { id: string; ring: [number, number][] }[] };
     const counter = rentalCounter();
     const near = buildings.filter((b) => b.ring.some(([x, z]) => Math.hypot(x - counter.x, z - counter.z) < 60));
-    expect(near.map((b) => b.id)).toEqual(expect.arrayContaining(['w1470235859', 'w404317118']));
+    expect(near.map((b) => b.id)).toEqual(expect.arrayContaining(['w116520620', 'w166692339']));
     for (const b of near) {
       expect(inside(counter, b.ring), b.id).toBe(false);
       expect(ringM(counter, b.ring), b.id).toBeGreaterThan(rentKick?.ringM ?? Infinity);

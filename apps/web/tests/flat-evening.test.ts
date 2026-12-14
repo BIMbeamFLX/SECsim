@@ -1,8 +1,8 @@
 import { Group } from 'three';
 import { describe, expect, it } from 'vitest';
 import { DAYS } from '../src/calendar/days';
-import { LINE_AT, NIGHTS, PONCHA } from '../src/flat/evening';
-import { createPoncha } from '../src/flat/poncha';
+import { LINE_AT, NIGHTS, PONCHA, ponchaLines } from '../src/flat/evening';
+import { createPoncha, limeTarget } from '../src/flat/poncha';
 import { OBJECTIVES } from '../src/objectives/data';
 
 describe('Old Town kitchen', () => {
@@ -10,11 +10,21 @@ describe('Old Town kitchen', () => {
     const nights = OBJECTIVES.filter(o => o.verb === 'sleep' || o.id === 'bedside-notes');
     expect(nights.map(o => [o.id, o.day])).toEqual([...NIGHTS]);
     expect([...NIGHTS.values()]).toEqual(DAYS);
-    expect(LINE_AT.at(-1)!).toBeLessThan(12);
+    expect(LINE_AT.at(-1)!).toBeGreaterThan(20);
+    expect(LINE_AT.at(-1)!).toBeLessThan(60);
+    expect(nights.slice(0, 5).every(o => o.label === 'Poncha')).toBe(true);
+    LINE_AT.slice(1).forEach((at, i) => expect(at - LINE_AT[i]).toBeGreaterThanOrEqual(3));
     expect(new Set(DAYS.map(day => PONCHA[day][4])).size).toBe(DAYS.length);
     for (const day of DAYS) {
       expect(PONCHA[day]).toHaveLength(LINE_AT.length + 1);
       expect(PONCHA[day].every(line => line.length < 85)).toBe(true);
+    }
+  });
+
+  it('only opens the after-hours bag for the optional Tuesday basket', () => {
+    for (const day of DAYS) {
+      expect(ponchaLines(day).join(' ')).not.toContain('Ofen');
+      expect(ponchaLines(day, true).join(' ').includes('Ofen')).toBe(day === 'tuesday');
     }
   });
 
@@ -26,6 +36,7 @@ describe('Old Town kitchen', () => {
       const lime = table.getObjectByName('poncha-lime')!;
       const start = lime.position.clone();
       expect(round.hits).toHaveLength(targets[i].length);
+      expect(limeTarget(day)).toBe(targets[i].at(-1)! + 1);
       round.hits.forEach((time, j) => {
         round.step(time);
         expect(lime.position.x).toBeCloseTo(targets[i][j] * .4);

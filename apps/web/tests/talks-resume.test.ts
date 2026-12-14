@@ -25,7 +25,7 @@ beforeEach(() => {
     getItem: (key: string) => stored.get(key) ?? null,
     setItem: (key: string, value: string) => void stored.set(key, value),
   });
-  vi.stubGlobal('window', { addEventListener() {}, removeEventListener() {} });
+  vi.stubGlobal('window', new EventTarget());
   vi.stubGlobal('document', {
     pointerLockElement: null,
     addEventListener() {},
@@ -45,6 +45,43 @@ const boot = (): Talks =>
     setLines: () => true,
     blocked: () => false,
   });
+
+function press(code: string): void {
+  window.dispatchEvent(Object.assign(new Event('keydown'), { code }));
+}
+
+describe('optional full kick-off', () => {
+  it('plays all ten slides and answers timed choices hands-free, with no audio', () => {
+    const talks = boot();
+    talks.debug.start('kickoff');
+    const tick = () => talks.update(0.5, { x: 0, z: 0 }, false, false);
+    for (let i = 0; i < 20; i++) tick();
+    expect(talks.debug.state().beat).toBe(0);
+    press('KeyP');
+    const slides = new Set<number>();
+    for (let i = 0; i < 2400 && talks.active; i++) {
+      slides.add(talks.debug.state().slide);
+      tick();
+    }
+    expect(slides.size).toBe(10);
+    expect(talks.active).toBe(false);
+    expect(talks.debug.state().save.seen.kickoff).toBe(true);
+  });
+
+  it('skips immediately from a choice without marking the talk seen', () => {
+    const talks = boot();
+    talks.debug.start('kickoff');
+    press('KeyP');
+    for (let i = 0; i < 200 && !talks.debug.state().choice; i++) {
+      talks.update(1, { x: 0, z: 0 }, false, false);
+    }
+    expect(talks.debug.state().choice).not.toBeNull();
+    press('KeyS');
+    expect(talks.active).toBe(false);
+    expect(talks.debug.state().save.skipped.kickoff).toBe(true);
+    expect(talks.debug.state().save.seen.kickoff).toBe(false);
+  });
+});
 
 /** Open a talk, go to a slide (0-based) and leave with Esc. */
 function leaveAt(talks: Talks, id: TalkId, slide: number): void {

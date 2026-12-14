@@ -440,13 +440,18 @@ export function createMatch(options: MatchOptions): Match {
       case 'serve': {
         holdBall();
         if (state.waiting) {
-          if (!touched(input)) break;
+          // Rehearse the paddle freely while reading the tape cue. Only a deliberate serve
+          // launches the first guided ball. Free matches keep the usual movement trigger.
+          const practice = guidedServe && state.server === 'player';
+          if (practice ? !input.serve : !touched(input)) break;
           state.waiting = false;
           // The serve clocks start at the first input, so nobody is served at while reading.
           if (!input.serve) state.phaseS = 0;
         }
         const wait = state.server === 'pablo' ? RULES.pabloServeDelayS : RULES.autoServeS;
-        const now = state.server === 'player' && input.serve && state.phaseS > 0.15;
+        // A quick tap on the tape cue survives the first 150 ms of the serve wind-up.
+        const requested = input.serve || guidedServe !== undefined;
+        const now = state.server === 'player' && requested && state.phaseS > 0.15;
         if (now || state.phaseS >= wait) {
           state.phase = 'rally';
           state.phaseS = 0;

@@ -275,15 +275,22 @@ function pizza(
   );
   box.position.set(PIZZA.x, COUNTER_Y, PIZZA.z);
   root.add(box);
-  const top = new MeshStandardMaterial({ map: topTex, roughness: 0.75 });
+  const top = new MeshStandardMaterial({ map: topTex, roughness: 0.92, color: 0xffaa52 });
   const disc = new CircleGeometry(PIZZA.radiusM, 48);
   disc.rotateX(-Math.PI / 2);
   const whole = new Mesh(disc, top);
-  whole.position.set(PIZZA.x, PIZZA.y, PIZZA.z);
+  // Lift the cheese clear of the lid and keep a toasted edge visible after the cut.
+  const crust = new Mesh(
+    new CylinderGeometry(PIZZA.radiusM + 0.006, PIZZA.radiusM, 0.005, 64),
+    new MeshStandardMaterial({ color: 0xb96122, roughness: 1 }),
+  );
+  crust.position.set(PIZZA.x, PIZZA.y + 0.0025, PIZZA.z);
+  root.add(crust);
+  whole.position.set(PIZZA.x, PIZZA.y + 0.006, PIZZA.z);
   whole.name = 'office-pizza-whole';
   root.add(whole);
   const sliced = new Mesh(wedges(PIZZA.slices, PIZZA.radiusM, 0.012), top);
-  sliced.position.set(PIZZA.x, PIZZA.y + 0.001, PIZZA.z);
+  sliced.position.set(PIZZA.x, PIZZA.y + 0.006, PIZZA.z);
   sliced.name = 'office-pizza-64';
   sliced.visible = false;
   root.add(sliced);
@@ -327,12 +334,12 @@ function insert(root: Group, textures: Texture[]): Object3D {
   const group = new Group();
   // See-through, but solid enough to get its ink line: it writes depth.
   const slice = new Mesh(
-    sector(0.34, 0.36),
+    sector(0.34, 0.47),
     new MeshBasicMaterial({
       map: tex,
-      color: new Color(0.78, 0.76, 0.72),
+      color: new Color(0xffac55),
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.85,
       side: DoubleSide,
     }),
   );

@@ -1,12 +1,17 @@
 import { APP_BASE } from '../../assets';
+import type { ShotSpec } from './types';
 
-/** Only fixed shots are baked. Missing or unplayable media always falls back to the live set. */
-const LANDING = ['s15', 's16', 's17', 's18'];
+/** The desk after DECLINE shows the player's earned flowers. Never bake a player's result. */
+export function fixedShot(shot: ShotSpec): boolean {
+  return !shot.handover && !shot.minigame && !shot.prompt && shot.id !== 's07';
+}
 
-export function createReels(stage: HTMLElement) {
+/** Keep a small sliding window of native video buffers, including across minigames. */
+export function createReels(stage: HTMLElement, shots: readonly ShotSpec[]) {
+  const order = shots.map((shot) => fixedShot(shot) ? shot.id : null);
   const clips = new Map<string, HTMLVideoElement>();
   let current: HTMLVideoElement | undefined;
-  let requested = false;
+  const failed = new Set<string>();
   let stalled = 0;
   function load(id: string) {
     const clip = document.createElement('video');
@@ -19,7 +24,27 @@ export function createReels(stage: HTMLElement) {
     stage.after(clip);
     clips.set(id, clip);
   }
-  load('c00');
+  function release(id: string) {
+    const clip = clips.get(id);
+    if (!clip) return;
+    if (current === clip) stop();
+    clips.delete(id);
+    clip.pause();
+    clip.removeAttribute('src');
+    clip.load();
+    clip.remove();
+  }
+
+  function warm(index: number) {
+    const ahead: string[] = [];
+    for (let i = index; i < order.length && ahead.length < 4; i++) {
+      const id = order[i];
+      if (id && !failed.has(id)) ahead.push(id);
+    }
+    for (const id of clips.keys()) if (!ahead.includes(id)) release(id);
+    for (const id of ahead) if (!clips.has(id)) load(id);
+  }
+  warm(0);
 
   function stop() {
     if (!current) return;
@@ -38,14 +63,10 @@ export function createReels(stage: HTMLElement) {
       opening.muted = muted;
       void opening.play().catch(() => { opening.muted = true; });
     },
-    warmFlight() {
-      if (requested) return;
-      requested = true;
-      for (const id of LANDING) load(id);
-    },
+    warm,
     ready(id: string) {
       const clip = clips.get(id);
-      return !!clip && !clip.error && clip.readyState >= 2;
+      return !!clip && !clip.error && (clip.readyState >= 3 || clip.ended);
     },
     /** Follow decoded audio through long GPU uploads. Never rewind speech to a late frame. */
     step(id: string, localS: number, durationS: number, dt: number) {
@@ -54,9 +75,8 @@ export function createReels(stage: HTMLElement) {
       const elapsed = current.currentTime - localS;
       stalled = elapsed > 0 || current.paused ? 0 : stalled + dt;
       if (stalled > 2) {
-        current.remove();
-        clips.delete(id);
-        stop();
+        failed.add(id);
+        release(id);
         return;
       }
       return Math.max(0, Math.min(durationS - localS, elapsed));
@@ -82,9 +102,8 @@ export function createReels(stage: HTMLElement) {
       if (clip.paused && !clip.ended) {
         void clip.play().catch(() => {
           if (clip !== current) return;
-          stop();
-          clips.delete(id);
-          clip.remove();
+          failed.add(id);
+          release(id);
         });
       }
       return true;
@@ -96,14 +115,7 @@ export function createReels(stage: HTMLElement) {
     pause() { current?.pause(); },
     stop,
     dispose() {
-      stop();
-      for (const clip of clips.values()) {
-        clip.pause();
-        clip.removeAttribute('src');
-        clip.load();
-        clip.remove();
-      }
-      clips.clear();
+      for (const id of clips.keys()) release(id);
     },
   };
 }

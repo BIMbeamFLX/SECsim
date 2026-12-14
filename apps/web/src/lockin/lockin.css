@@ -227,10 +227,51 @@
   }
 }
 
-/* Result card: the closing lines start below the card, above the bottom buttons. */
-.li-lines[data-result] {
-  bottom: 64px;
-  gap: 5px;
+/* Keep the verdict and its lesson readable beside the five closing lines. */
+.li-finale {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 28em) minmax(0, 32em);
+  place-content: safe center;
+  align-items: center;
+  gap: 1em;
+  padding: 1em;
+  overflow-y: auto;
+  background: rgb(15 12 8 / 48%);
+  font: 600 clamp(15px, 1.4vw, 32px)/1.3 var(--ui-font);
+}
+
+.li-summary {
+  container-type: inline-size;
+  padding: 1.25em 1em .5em;
+  background: var(--paper);
+  border: 4px solid var(--ink);
+  box-shadow: 5px 5px var(--ink);
+  text-align: center;
+}
+
+.li-finale .li-summary .li-stamp[data-frame] {
+  max-width: 100%;
+  margin: .2em auto;
+  font-size: 6.5cqw;
+}
+
+.li-finale .li-summary .li-stamp[data-frame='long'] {
+  font-size: 5.5cqw;
+}
+
+.li-goodbye {
+  display: grid;
+  gap: .45em;
+}
+
+.li-goodbye > :is(.li-bubble, .li-caption) {
+  font-size: inherit;
+}
+
+@media (max-width: 700px) {
+  .li-finale { grid-template-columns: minmax(0, 32em); }
 }
 
 .li-bubble,
@@ -523,7 +564,7 @@
   background: #0d0d0f;
   color: #ddd;
   text-align: center;
-  cursor: pointer;
+  overflow-y: auto;
 }
 
 .li-title-card {
@@ -547,8 +588,29 @@
     var(--li-title-art) center / cover no-repeat #0d0d0f;
 }
 
-.li-title-art .li-title p {
-  text-shadow: 0 1px 4px #000;
+.li-brief {
+  margin: 1.6em auto;
+  width: min(32em, 90vw);
+  padding: 1em;
+  box-sizing: border-box;
+  border: 4px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 6px 6px var(--ink);
+  font: 600 clamp(16px, 1.35vw, 30px)/1.4 var(--ui-font);
+}
+
+.li-brief strong {
+  font-size: 1.25em;
+}
+
+.li-brief p {
+  margin: .5em 0;
+}
+
+.li-brief .li-btn {
+  margin: .4em;
+  font-size: 1em;
 }
 
 .li-screen {
@@ -678,17 +740,6 @@
 }
 
 /* Sandwich pulls the mouse out of the player's hand, then catches the coffee. */
-.li-knock {
-  position: absolute;
-  top: 76px;
-  right: 28px;
-  padding: 6px 12px;
-  background: var(--orange);
-  border: 3px solid var(--ink);
-  font-weight: 800;
-  transform: rotate(2deg);
-}
-
 .li-guest {
   position: absolute;
   left: 3%;
@@ -734,7 +785,41 @@
 }
 
 .li-guest-line > div:first-child {
-  min-width: min(410px, 50%);
+  max-width: min(48em, 100%);
+}
+
+.li-guest-line .li-help,
+.li-choices {
+  justify-content: center;
+}
+
+.li-choices {
+  margin-bottom: 10px;
+}
+
+.li-choices .li-primary {
+  order: -1;
+}
+
+.li-guest-line :is(.li-bubble, .li-caption, .li-btn),
+.li-choices .li-btn,
+.li-confirm :is(.li-bubble, .li-caption, .li-btn),
+.li-top [data-depart] {
+  font-size: clamp(15px, 1.22vw, 29px);
+}
+
+.li-guest-line .li-caption {
+  margin-top: 5px;
+}
+
+.li-guest-line .li-help {
+  max-width: 32em;
+}
+
+@media (min-width: 1800px) {
+  .li-guest-line, .li-confirm {
+    font-size: clamp(20px, 1.22vw, 29px);
+  }
 }
 
 .li-stage:has(.li-guest) {

@@ -44,9 +44,23 @@ On approach, watch the coffee as the plane banks. After touchdown, Shadrach tell
 
 Stop at the flat. Press **E** or click when the ring glows to catch the fob. Miss it and Franchovy still lets you in. BrainOrb introduces LGTM, short for “Looks Good To Me”. The clanker tested your key by opening a photo of it.
 
-Join dinner through the front door. Explore the shared flat at your own pace. In the living room, find out what happens when you unplug a laptop to identify the music source. The balcony printer has a terrible evening. Visit the courtyard for the difference between a vinyl record and a DNS record. Choose **Go to bed** when ready.
+Join dinner through the front door. LGTM announces dinner. Franchovy points out that the smoke alarm just went off.
 
-**Idea for a later cut.** Closing one laptop could end a meeting between two bots. Everyone else left in March.
+**LGTM**  I gave it five stars. Very responsive.
+
+BrainOrb explains how to get home from Monday onwards. Get off the scooter by a road, press **P** and choose a familiar destination by number. Senhor Tó takes sats. Franchovy has already tried garlic.
+
+**Flat · Before bed.** The poncha bot serves the cook first. Predict where the lime will stop with **1** for the left glass, **2** for the whisk or **3** for the right glass. Press **E** to stir. The lime hits Franchovy’s glass. Wire a doorbell as the emergency stop. The neighbours buzz you in.
+
+**LGTM**  Welcome to the building. You are already in the building.
+
+**Look around** pauses the round. In the living room, unplug a laptop to find the music. The balcony printer goes quiet. Close the lid on two bots who’ve been in a meeting since March.
+
+**LGTM**  Meeting adjourned. Duration, 94 days. Action items, open lid.
+
+Return to the table with **Back to poncha**. Each evening’s round runs for about half a minute. **E** advances a line or sends you to bed on the last one. You can leave early.
+
+**Phone · All week.** Fourteen messages and ten local Nostr notes arrive as you play. Fifteen accept a reply. Follow the doorbell from the kitchen to two relays and back. The phone remembers what you read and how you answered.
 
 ## 04 · A walk with a rental agreement
 
@@ -58,11 +72,11 @@ At the cowork entrance, a message from Sé Bakery puts two clocks side by side. 
 
 Cancel and retry with voucher 02, or trust the till and keep the slip. The cancellation comes too late. Retry and you’ve bought two breakfasts. Both choices leave your sats alone.
 
-Your phone still says nine. **ANNEX 08:59:39 · LOCKED** flashes up. Cut straight to Jin calling the doors open. Press **E** at Gigi for the kick-off. His recording uses excerpts from *Cryptography is Not Enough*, Riga 2022. Keep the slides, audio and CC BY-SA 4.0 credits together.
+Your phone still says nine. **ANNEX 08:59:39 · LOCKED** flashes up. Cut straight to Jin calling the doors open. Press **E** at Gigi for the ten-slide kick-off. **P** plays the talk automatically. Choose **Highlights** for the short cut, **S** to skip or **Esc** to save your place. His recording uses excerpts from *Cryptography is Not Enough*, Riga 2022. Keep the slides, audio and CC BY-SA 4.0 credits together.
 
 Scarf writes after the talk. “Your phone says I’m late. Coffee Friday? Ten minutes.” Arrange a signal, two taps on Scarf’s mug and one back on yours, or ask LGTM to book a private call.
 
-Meet Gigi at the door. A white rabbit looks back. **JUROS · IF FOUND, WALK ME.** At the Lido, press **E** to rent a kick scooter for 500 sats. Follow him west.
+Meet Gigi at the door. A white rabbit looks back. **JUROS · IF FOUND, WALK ME.** Cut to the Lido promenade. Press **E** at the stand to rent a kick scooter for 500 sats. Pick up speed and the bell rings itself. Follow Juros through the tour group and round the last bend to the tunnel.
 
 **BITBLITBOI**  How many stops did Juros plan?
 
@@ -84,13 +98,15 @@ At Zé’s grill, **E** pays 3,000 sats for poncha. **2** buys it with a story. 
 
 **Flat · Before bed.** BrainOrb gave the poncha clanker the bakery’s payment code. Press **E** to stir. The lime lands in his glass. “Delivery timed out. Retry?” BrainOrb points to the walls. “Last time I pressed retry we had to repaint.”
 
-The flatmates have a new fix each night. The whole routine takes under a minute. **E** advances each line and sends you to bed on the last one. **Look around** lets you explore the flat.
+On your phone, LGTM sends the same signed note to two relays. Unplug one. Reply that you can still see the note.
+
+**LGTM**  Good. Does anyone know which plug was the freezer?
 
 ## 06 · The oldest network in Funchal
 
 **Tuesday · Market Hall**
 
-Find the coffee stall by the green awnings. Showing the fob changes the conversation. The kilo costs 10,000 sats either way. Park your scooter within 12 metres to use the cargo box. Arrive without it and the vendor sends his nephew.
+Find the coffee stall by the green awnings. Show your fob with **1** or **E**, or just buy the coffee with **2**. The kilo costs 10,000 sats either way. The optional **3** adds a bag of weed called Ofen to the order for a total of 11,000 sats (18+). Park your scooter within 12 metres to use the cargo box. Arrive without it and the vendor sends his nephew.
 
 Under Fátima’s flowers, a light blinks on an old sardine tin. The stall needs help passing a message along.
 
@@ -102,23 +118,35 @@ Press **E** or click **Relay message**. After four seconds it sends itself. The 
 
 **Flat · Before bed.** Franchovy asked for a little twist on top of the poncha. The lime lands on the wooden whisk like a green hat. The clanker wants a photo for its job application. The sardine tin needs a night shift.
 
+Wire the tin’s light to the doorbell. Green means come in. Orange means bring coffee. Both blink. Nine people are outside. One is a kettle.
+
+If you bought Ofen, Franchovy offers a smoke on the balcony instead. LGTM translates the label as “oven” and switches on the kitchen light. Fátima’s basil gets a temperature report in the morning.
+
+**LGTM**  Yes. I’m baked. The lasagne is still frozen.
+
 ## 07 · Verified by the author
 
 **Wednesday · 06:00 at the annex → harbour**
 
-BrainOrb wants a game before everyone gets good. Compare the notices. The same name and picture cover two tricks. One notice carries a different signer’s seal. Another copies a genuine seal onto changed words. Ask LGTM who independently reviewed the forgery. “Me. In a private tab. The cat abstained.”
+BrainOrb wants a game before everyone gets good. In the courtyard, learn the two checks. Does the key belong to the author? Does the seal fit these exact words? Compare the notices. The same name and picture cover two tricks. One notice carries a different signer’s seal. Another copies a genuine seal onto changed words. Ask LGTM who independently reviewed the forgery. “Me. In a private tab. The cat abstained.”
 
 Or ask whether a signed receipt can be wrong.
 
 **LGTM**  I signed “I am a dolphin”. Check the seal. Then check for fins.
 
-Read the shipping notice. At the crate on the mole, **06** is the hour BrainOrb got you out of bed. **21** opens the lock. Press **B** to buy Shadrach a bica for his spare copy. He’s still the man from seat 4B. LGTM helps after two failed attempts or a minute at the crate. Take the adapters home.
+Catch a forgery or let LGTM check the board. Return to BrainOrb. Read the shipping notice. At the crate on the mole, **06** is the hour BrainOrb got you out of bed. **21** opens the lock. Press **B** to buy Shadrach a bica for his spare copy. He’s still the man from seat 4B. LGTM helps after two failed attempts or a minute at the crate. Take the adapters home.
 
-**Flat · Before bed.** Shadrach suggested peer-to-peer poncha. The clanker follows the lime from Franchovy’s glass into BrainOrb’s. “Direct delivery. No server required.” You served. You’d quite like your lime back.
+**Flat · Before bed.** Shadrach suggested peer-to-peer poncha. The clanker follows the lime from Franchovy’s glass into BrainOrb’s. “Direct delivery. No server required.” You served. You’d quite like your lime back. The tin has sent a signed note. “I am absolutely a sardine.” The signature checks out.
+
+**FRANCHOVY**  I opened it. Two wires and a very surprised moth.
 
 ## 08 · The fee
 
 **Thursday · FIAT LUX**
+
+Dona Graça meets you at the ticket machine. FIAT LUX means “Let there be light.” The bulb only comes on when it’s your turn. Ask why everyone takes sats. Graça can pay Tó over Lightning while the bank is out to lunch. In the game each payment costs one sat.
+
+Before drawing a number, check her offer. Swap €100 for 100,000 game sats once. The bank adds €2.75, then €0.21 for charging the first fee. Confirm the €102.96 total or keep your euros. The ticket is free either way.
 
 Take ticket **9999**. The display starts at **0001**. If the bank has Monday’s photo, it has already reassigned Friday’s coffee break to a quick sync. LGTM ran John McAfee’s antivirus. It quarantined the bank.
 
@@ -126,19 +154,19 @@ Choose **Enter the matrix · scan drawers**. LGTM checks 01–20 and declares th
 
 Open **27** yourself or choose **Check the next ten**. There’s voucher 01 from Sé Bakery. The till stamped Monday’s order at **08:59:39**. It was your phone that called time. Below the slip, Atlantic branch 06 reports one peer still answering 60 metres under the sea. Leave the sender unnamed.
 
-Keep your ticket and leave whenever you like. At twenty seconds the counter closes for lunch. Check your balance. The fee was the wait.
+Keep your ticket and leave whenever you like. At twenty seconds the counter closes for lunch. Check your balance. The ticket cost you the wait.
 
-**Flat · Before bed.** The poncha clanker got a job at FIAT LUX. “Now serving ticket 9999.” The lime clips BrainOrb’s glass and drops into Franchovy’s. BrainOrb protests. “You accepted a variable rate.”
+**Flat · Before bed.** The poncha clanker got a job at FIAT LUX. “Now serving ticket 9999.” The lime clips BrainOrb’s glass and drops into Franchovy’s. BrainOrb protests. “You accepted a variable rate.” The doorbell is taped down. The bank wanted a finger as collateral. BrainOrb needs someone to get the door.
 
 ## 09 · Proof of Coffee
 
 **Friday · 08:30 escape room → 13:00 match → 14:00 demo**
 
-1. Press **E** at the annex wall. Sandwich grabs the pointer, checks a seal, repairs the Timechain and tests the coin rules. Espresso fills his sunglasses. “It’s a agent.”
-2. **Space** speeds through the takeover. Press **S** to solve the remaining puzzles yourself. Ask BrainOrb why his two bots need a third opinion.
-3. Beat Pablo in the courtyard. First to three, win by two. Watch the first serve hit the orange tape in the centre. **BOING!** The ball kicks sideways. Aim for the strip to repeat the trick. After two losses Pablo plays with his coffee hand. After three, LGTM takes the paddle.
-4. On the win screen Pablo lends you his old handheld. **TUE · TIN SYNC · 08:32:00.** Fátima set it from the sardine tin. Match the display to Tuesday’s strip.
-5. Return to the annex. Demonstrate the coffee machine you just used. When a light fails, choose a fix and see what pours out.
+1. Press **E** at the annex wall. Let Sandwich take the mouse with **E** or keep it with **S**. Follow the three lamps. The seal covers one exact order, Shadrach’s spare page repairs the ledger and the machine rejects a thousand new coins. Espresso fills Sandwich’s sunglasses. “It’s a agent.”
+2. **P** pauses the demonstration, **E** advances one move and **Space** skips ahead. Press **S** to solve the remaining puzzles yourself. Ask BrainOrb why his two bots need a third opinion.
+3. Beat Pablo in the courtyard. First to three, win by two. Move with **A/D** or the mouse before serving with **Space** or a click. Watch the first serve hit the orange tape. **BOING!** The ball kicks sideways. Aim for the strip to repeat the trick. After two losses Pablo plays with his coffee hand. After three, LGTM takes the paddle.
+4. On the win screen Pablo lends you his old handheld. **TUE · TIN SYNC · 08:32:00.** Fátima set it from the sardine tin. Match the display to Tuesday’s strip. Press **Space** to continue to Demo Day.
+5. Return to the annex. Demonstrate the coffee machine you just used. When a light fails, choose a fix and see what pours out. On the result screen, **R** replays the demo and **Space** takes you to the barbecue.
 
 ## 10 · That slot is taken
 
@@ -164,7 +192,9 @@ Open clock settings or bill the bank for 21 seconds. Both routes lead to **AIRPO
 
 **YOU**  No. We’ve got ten minutes.
 
-**Flat · Before the messages.** One last poncha. BrainOrb taught the clanker to clear the table. The lime taps Franchovy’s glass, taps BrainOrb’s and lands on the whisk. Two taps and one wobble back.
+**Flat · Before the messages.** One last poncha. BrainOrb taught the clanker to clear the table. The lime taps Franchovy’s glass, taps BrainOrb’s and lands on the whisk. Jin’s bell sends “coffee?” to both relays. One tap back lights the kitchen.
+
+**YOU**  Two taps mean someone has time for you.
 
 **LGTM**  I can save you ten minutes if you all go straight to bed.
 
@@ -182,4 +212,4 @@ Under `apps/web/src/`, check `cinematic/script/lines.ts` for the intro, `objecti
 
 **Voice playthrough.** Say the scene number and what you expect to happen before choosing. At the till, say whether you would pay again. At the market, name the two clocks. In the bank, say when you would stop looking. At the grill, say who you blame before fixing the clock. Record the first moment you understood the opening and the first joke you would cut.
 
-**Wallet check.** Start with 100,000 sats. Pay for the rental, Monday’s poncha, one 5,000 sat taxi and the coffee. Enter the crate code yourself and take Friday’s free skewer. Four one-sat fees leave **81,496 sats**. Extra rides and different choices change the total.
+**Wallet check.** Start with 100,000 sats. Pay for the rental, Monday’s poncha, one 5,000 sat taxi and the coffee. Enter the crate code yourself and take Friday’s free skewer. Four one-sat fees leave **81,496 sats**. The optional Tuesday bag costs 1,000 more sats on the same payment. Thursday’s optional exchange adds 100,000 sats and charges the simulated card €102.96. Extra rides and different choices change the total.

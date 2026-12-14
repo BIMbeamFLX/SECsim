@@ -5,8 +5,34 @@
  * package writes for Friday's. The numbers are PROPOSALs and wait for Felix's word. Each line
  * stays under 100 characters, in the house terms. A speaker of '' is a caption: nobody says it.
  */
-import { formatSats } from '../../wallet/logic';
+import { cardFees, formatEur, formatSats } from '../../wallet/logic';
 import { PRICES } from '../../wallet/prices.data';
+
+const euros = PRICES.swap.value;
+const fees = cardFees(euros * 100);
+const quoted = formatSats(euros * PRICES.satsPerEur.value);
+
+/** The kiosk owner explains the branch sign before its clock starts. All amounts are fictional. */
+export const TUTOR = {
+  name: 'Dona Graça · At the bank door',
+  hello: '“Fiat lux” means “Let there be light.” That bulb only lights up on your turn.',
+  why: 'Why does everyone take sats?',
+  lesson: 'A sat is a tiny unit of bitcoin. I sell coffee, Tó drives a taxi. We can pay each ' +
+    'other over Lightning even when this desk shuts for lunch. Here a payment costs ' +
+    PRICES.lightningFee.value + ' sat. Watch what the bank charges to change your euros.',
+  offer: 'See the exchange rate',
+  quote: `Game wallet · ${formatEur(euros * 100)} → ${quoted}. ` +
+    `Bank fee ${formatEur(fees.feeCents)}. Fee on that fee ${formatEur(fees.feeForFeeCents)}. ` +
+    `Total ${formatEur(euros * 100 + fees.totalCents)}. ` +
+    'One optional swap. No real money.',
+  buy: 'Swap for ' + quoted,
+  decline: 'Keep my euros',
+  kept: 'Your euros stay put. The ticket is free. Watch what it costs you in minutes.',
+  sold: quoted + ' in your game wallet. Ask the teller for a receipt for the receipt.',
+  used: 'One exchange this week. Your sats are already in your wallet.',
+  closed: 'I change euros on Thursday before you take a ticket. Other days I sell coffee.',
+  short: 'The card can’t cover that quote. Nothing changed. You can still take a ticket.',
+} as const;
 
 /** The Market Hall's coffee vendor; his name is open, so the subtitles say what he does. */
 export const VENDOR = 'VENDOR';
@@ -21,7 +47,9 @@ export const MARKET = {
   boxM: 12,
   /** Hint lines as the HUD reads them: "K: text", parts three spaces apart. */
   prompt: `E: Coffee · ${formatSats(PRICES.coffeeBag.value)}`,
-  choice: '1 / E: Show your fob   2: Just the coffee',
+  choice: '1 / E: Show fob   2: Coffee only   3: Coffee + weed (18+) · ' +
+    formatSats(PRICES.coffeeBag.value + PRICES.ofen.value),
+  ofen: 'The little bag is called Ofen. Your clanker thinks that means oven. Do tell it.',
   tourists: 'For the cruise ship or the live demo? For a live demo you’ll want the whole kilo.',
   fob: 'The orange key! Last year a clanker ordered the beans one at a time.',
   box: 'One kilo. It rides in the box, not in your arms.',
@@ -98,9 +126,8 @@ export const CRATE = {
 const TICKET_NUMBER = 9999;
 
 /**
- * Thursday: a number at the FIAT LUX branch (row 20, section 3.6). The ticket is free: in the
- * game nobody pays by card, and the fee is your time. The display moves now and then; the wait
- * ends by itself (rule 0.2).
+ * Thursday at FIAT LUX (row 20, section 3.6). The optional exchange is separate from
+ * the free ticket. The counter closes for lunch even if the player never leaves (rule 0.2).
  */
 export const BANK = {
   speaker: 'BANK',

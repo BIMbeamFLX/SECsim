@@ -39,7 +39,10 @@ export function createMessages(inbox: ReturnType<typeof createInbox>) {
       const thread = add(chat, 'div', 'msg-thread');
       const sender = add(thread, 'div', 'msg-from');
       add(sender, 'strong', '', item.from);
-      add(sender, 'span', '', item.from === 'Scarf' ? 'Direct' : 'Flat chat');
+      const channel = item.note ? 'Nostr note · simulated' : item.from === 'Scarf'
+        ? 'Direct' : 'Flat chat';
+      add(sender, 'span', '', channel);
+      if (item.note) chat.className += ' msg-note';
       if (item.status === 'new') add(sender, 'span', 'msg-new', 'New');
       add(thread, 'p', 'msg-bubble', item.text);
       if (!item.reply) continue;

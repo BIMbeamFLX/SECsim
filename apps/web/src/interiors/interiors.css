@@ -51,6 +51,8 @@
 }
 /* Painted papers of the week 1 rooms (papers.ts): words on the picture, buttons below it. */
 .interior-encounter article.is-painted { border-inline-start-color: transparent; }
+.interior-encounter article.is-painted[data-seal="valid"] { border-color: #75de89; }
+.interior-encounter article.is-painted[data-seal="invalid"] { border-color: #ff7759; }
 .interior-paper {
   position: relative; container-type: inline-size; margin: 0 0 .35rem;
   background: var(--paper) center / 100% 100% no-repeat; color: #2b241c;

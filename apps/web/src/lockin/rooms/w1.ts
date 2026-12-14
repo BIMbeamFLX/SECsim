@@ -436,8 +436,8 @@ export const SHOW = {
   },
   digest: room('Digest: Hours saved: 3. Hours returned: 0.'),
   pirate: room('Arr. The coffee be paid. The book be honest. The bank be grey.'),
-  again: 'Space · Show it again',
-  bbq: 'E · To the BBQ',
+  again: 'R · Show it again',
+  bbq: 'Space / E · To the BBQ',
   handover: [
     // The captain's handover, said by the room without "Captain:"; it still hands over his
     // week, so it keeps his release tag.

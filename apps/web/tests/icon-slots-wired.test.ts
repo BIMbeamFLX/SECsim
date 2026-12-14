@@ -65,6 +65,7 @@ describe('icon slots in the HUD, the phone and the cards (ORDERS-b3.md)', () => 
       levada: 'levada',
       mesh: 'firstLight',
       pingpong: 'pingpong',
+      notices: 'seal',
       lockin: 'lockin',
       bench: 'bench',
       decline: 'decline',

@@ -24,7 +24,7 @@ To test that world even when you have the full pack, open [the fixture](http://1
 
 ## The full island
 
-The optional Week 1 media pack adds 13 WebP illustrations in `apps/web/src/week1/art/` and five H.264 films in `apps/web/public/films/`. Install these before starting Vite or building. The illustrations supply the receipts, Scarf portrait and closing image. Without the pack, HTML clues and live camera shots keep the route playable. Add `&film=0` to use the live camera with the pack installed. Keep these generated files outside Git.
+The optional Week 1 media pack adds 13 WebP illustrations in `apps/web/src/week1/art/` and 29 additional H.264 films in `apps/web/public/films/`. Install these before starting Vite or building. The illustrations supply the receipts, Scarf portrait and closing image. Without the pack, HTML clues and live camera shots keep the route playable. Add `&film=0` to use the live camera with the pack installed. Keep these optional files outside Git. The opening film is already included.
 
 For an approved local asset pack, check that `apps/web/public/` contains `world/meta.json`, `world-airport/`, `assets/` and `models/`. A new Git worktree leaves out generated files. To use a separate asset server, set `VITE_ASSET_BASE` to the URL containing those directories before starting Vite or building. The fixture and `credits.json` always load from the app.
 
@@ -81,6 +81,20 @@ uv run tools/qa_week1.py http://127.0.0.1:5183 --steps all
 ```
 
 Check the report for failures and any `STUB` entries. A stub means the harness bypassed a step. For timing changes, report the route, GPU, tier, viewport and p95 frame time against the 20.8 ms target.
+
+## Opening playback
+
+The shipped `films/c00.mp4` runs for 24 seconds. The opening uses original generated
+illustrations, a procedural clock, the SECsim score and English Piper narration.
+The optional local film pack contains the fixed office, flight, airport and ride shots.
+Place it under `apps/web/public/films/` before building. Keep the bundled opening when
+installing older packs. Each clip uses its shot ID as the filename, for example `s26b.mp4`.
+
+On the normal cut the player buffers up to four clips and starts loading the island at
+the title screen. Choices, games, their results and the first ride stay interactive.
+Missing clips fall back to the live set. Add `&film=0` for the live short cut or
+`&introcut=full` for the longer original cut. For timing checks add `&introdebug` and
+inspect `window.__secsimIntro.state()` for the current shot, world readiness and holds.
 
 ## Private playtest
 

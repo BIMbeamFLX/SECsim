@@ -138,15 +138,16 @@ export function createMarket(
     stall = null;
   }
 
-  /** The vendor's question by number: "1" shows the fob (as E does), "2" just the coffee. */
+  /** A third opt-in basket includes the after-hours joke at the shared flat. */
   function onKey(event: Event): void {
     const key = event as KeyboardEvent;
     if (phase !== 'choice' || key.repeat || key.ctrlKey || key.metaKey || key.altKey) return;
     const fob = key.code === 'Digit1' || key.code === 'Numpad1';
-    if (!fob && key.code !== 'Digit2' && key.code !== 'Numpad2') return;
+    const ofen = key.code === 'Digit3' || key.code === 'Numpad3';
+    if (!fob && !ofen && key.code !== 'Digit2' && key.code !== 'Numpad2') return;
     key.preventDefault();
     key.stopImmediatePropagation();
-    sell(fob);
+    sell(fob, undefined, ofen);
   }
 
   function openChoice(): void {
@@ -164,11 +165,14 @@ export function createMarket(
    * The sale: the vendor answers the choice at once, then the bag goes where it rides. His face
    * follows the fob: approving once he has seen it, unimpressed if it stays in the pocket.
    */
-  function sell(fob: boolean, box?: boolean): void {
+  function sell(fob: boolean, box?: boolean, ofen = false): void {
     closeChoice();
     phase = 'sold';
     stall?.mill.grind();
-    ctx.wallet.pay('coffee', PRICES.coffeeBag.value);
+    if (ofen) {
+      ctx.wallet.pay('coffee + Ofen', PRICES.coffeeBag.value + PRICES.ofen.value);
+      ctx.flags.set('ofen');
+    } else ctx.wallet.pay('coffee', PRICES.coffeeBag.value);
     ctx.flags.set('coffee');
     const at = ctx.player();
     const boxed = box ?? (!at.riding && cargo.near(at.x, at.z, MARKET.boxM));
@@ -177,6 +181,7 @@ export function createMarket(
     }
     const lines: string[] = [];
     if (fob) lines.push(MARKET.fob);
+    if (ofen) lines.push(MARKET.ofen);
     if (boxed) {
       // Without a scooter in reach (a debug call), the bag goes on the first one that comes.
       // Until the next morning it stays on the scooter it was loaded onto, not the flat's.

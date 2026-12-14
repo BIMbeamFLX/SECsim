@@ -330,7 +330,7 @@ describe('intro shot list', () => {
     expect(first.startS).toBeGreaterThanOrEqual(35);
     // The bridge out of the office opens chapter 2 (after the 21 s riddle card); packing follows.
     expect(formatTime(timeline.shots.find((item) => item.id === 't10')?.startS ?? 0)).toBe('2:02');
-    expect(formatTime(timeline.shots.find((item) => item.id === 's10')?.startS ?? 0)).toBe('2:05');
+    expect(formatTime(timeline.shots.find((item) => item.id === 's10')?.startS ?? 0)).toBe('2:06');
   });
 
   it('keeps act 1 grey with orange as its only colour and reaches full colour over Madeira', () => {
@@ -367,7 +367,7 @@ describe('intro shot list', () => {
     const staged = timeline.shots.find((s) => s.stageRider) as TimedShot;
     expect(staged.startS).toBeLessThan(last.startS);
     // Westwards along the seafront, towards the flat in the old town.
-    expect(Math.sin(INTRO_HANDOVER.heading)).toBeLessThan(-0.95);
+    expect(Math.sin(INTRO_HANDOVER.heading)).toBeLessThan(-0.90);
   });
 
   it('ends the shot before the handover on the follow camera pose', () => {

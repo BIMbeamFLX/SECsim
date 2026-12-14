@@ -31,6 +31,8 @@ import { busOffsetX, coastScooterX, samplePath } from '../src/cinematic/scenes/a
 import { buildTimeline, locate } from '../src/cinematic/engine/timeline';
 import { LINE_BY_KEY } from '../src/cinematic/script/lines';
 import { INTRO_SHOTS } from '../src/cinematic/shots';
+import { buildRoadGraph } from '../src/navigation/graph';
+import { findRoute } from '../src/navigation/route';
 import { CONFIG } from '../src/config';
 import type { WorldData } from '../src/world/format';
 import { gridFromWorld, heightAt } from '../src/world/heightfield';
@@ -165,21 +167,21 @@ describe.skipIf(!hasWorld)('arrival handover in the baked world', () => {
     });
   });
 
-  it('starts on the seafront, Avenida do Mar, facing west towards the old town', () => {
+  it('starts on Rua Ivens, facing west towards the flat', () => {
     const { scooter } = handover;
-    expect(Math.hypot(scooter.x - 612, scooter.z - 1118)).toBeLessThan(5);
+    expect(Math.hypot(scooter.x - 242, scooter.z - 999.9)).toBeLessThan(5);
     expect(scooter.y).toBeGreaterThan(0);
-    expect(scooter.y).toBeLessThan(25);
-    expect(Math.sin(scooter.heading)).toBeLessThan(-0.95);
+    expect(scooter.y).toBeLessThan(55);
+    expect(Math.sin(scooter.heading)).toBeLessThan(-0.90);
     const roads = JSON.parse(readFileSync(join(REAL_WORLD_DIR, 'roads.json'), 'utf8')) as {
       roads: { name?: string; points: [number, number][] }[];
     };
-    const near = roads.roads.find(
+    const onIvens = roads.roads.some(
       (road) =>
-        road.name !== undefined &&
+        road.name === 'Rua Ivens' &&
         road.points.some(([x, z]) => Math.hypot(x - scooter.x, z - scooter.z) < 25),
     );
-    expect(near?.name).toBe('Avenida do Mar e das Comunidades Madeirenses');
+    expect(onIvens).toBe(true);
   });
 
   it('puts the empty trailer and the blocker behind the scooter and the goal at the flat', () => {
@@ -192,9 +194,15 @@ describe.skipIf(!hasWorld)('arrival handover in the baked world', () => {
     expect(blocker.x).toBeGreaterThan(scooter.x + 50);
     expect(goal.nr).toBe(3);
     const distance = Math.hypot(goal.x - scooter.x, goal.z - scooter.z);
-    // A short first ride (docs/FIRST-HOUR.md 4.1): about 0.8 km by road, 0.65 km straight.
-    expect(distance).toBeGreaterThan(500);
-    expect(distance).toBeLessThan(800);
+    // The last few blocks should be a half-minute ride with the trailer.
+    expect(distance).toBeGreaterThan(240);
+    expect(distance).toBeLessThan(300);
+    const ride = findRoute(buildRoadGraph(world.roads), {
+      mode: 'ride', from: scooter, to: goal, heading: scooter.heading,
+    });
+    expect(ride?.length).toBeGreaterThan(distance - 1);
+    expect(ride?.length).toBeLessThan(360);
+    expect(ride?.ignoresOneway).toBeFalsy();
   });
 
   it('frames scooter, trailer and goal in the first playable view', () => {

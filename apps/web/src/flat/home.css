@@ -16,9 +16,26 @@
 .flat-home footer { margin: 0 auto; width: min(100%, 56em); }
 .flat-home p { text-wrap: balance; margin-top: .55em; font-size: clamp(15px, 2.45vh, 22px); }
 .flat-home footer nav:last-child { font-size: clamp(14px, 2vh, 18px); }
-.flat-home footer nav:last-child button { min-height: 2.65em; }
-.flat-home footer nav:last-child button { min-width: 8.5em; }
+.flat-home footer nav:last-child button { min-height: 2.65em; min-width: 8.5em; }
 .flat-home nav button[hidden], .flat-home nav[hidden] { display: none; }
+.poncha-hint, .poncha-guesses { width: 100%; }
+.poncha-hint { color: #ffd28a; font-size: .92em; }
+.poncha-guesses:not([hidden]) { display: flex; justify-content: center; gap: .4em; }
+.flat-home footer .poncha-guesses button {
+  min-width: 0;
+  border-color: #577e85;
+  color: #e7fcf8;
+  background: #203c47;
+  font-weight: 600;
+  padding: .4em .7em;
+}
+.flat-home footer .poncha-guesses button:hover,
+.flat-home footer .poncha-guesses button:focus-visible,
+.flat-home footer .poncha-guesses button[aria-pressed=true] {
+  background: #92edd0;
+  border-color: #fff;
+  color: #132534;
+}
 @media (max-width: 560px) {
   .flat-home header { letter-spacing: .03em; }
   .flat-home footer nav:last-child button { min-width: 0; }

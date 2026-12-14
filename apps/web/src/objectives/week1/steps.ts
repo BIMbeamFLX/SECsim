@@ -10,11 +10,11 @@ export type Help = NonNullable<ObjectiveDef['help']>;
 
 /** Every bed step: E at the flat door ends the day, the shared beat "sleep" plays the card. */
 export const BED = {
-  text: 'Sleep · E at the door',
-  label: 'Bed',
+  text: 'Poncha with the flatmates · E at the door',
+  label: 'Poncha',
   frontM: 0.9,
   useM: 2.6,
-  usePrompt: 'E: go to bed',
+  usePrompt: 'E: Join the flatmates',
 } as const;
 
 /** One night's bed step; `next` is the first step of the morning. */
@@ -28,11 +28,11 @@ export function sleepStep(
   return {
     id,
     verb: 'sleep',
-    text: day === 'sunday' ? BED.text : 'Poncha with the flatmates · E at the door',
+    text: BED.text,
     label: BED.label,
     target: { kind: 'door', frontM: BED.frontM },
     useM: BED.useM,
-    usePrompt: day === 'sunday' ? BED.usePrompt : 'E · Join the flatmates',
+    usePrompt: BED.usePrompt,
     beat: 'sleep',
     next,
     ringM: 1,

@@ -66,7 +66,8 @@ export interface ShowModel {
 /** Everything the view draws. */
 export interface ViewModel {
   shot?: Shot;
-  arriving?: boolean;
+  paused?: boolean;
+  departure?: string;
   mode: 'title' | 'room' | 'show';
   wall: Wall;
   room: RoomState;
@@ -94,6 +95,9 @@ export interface LockinViewHandlers {
   onConfirm(index: number): void;
   onChoice(index: number): void;
   onTitle(): void;
+  onPause(): void;
+  onNext(): void;
+  onDepart(): void;
   onSelf(): void;
   onSkip(): void;
 }
@@ -183,7 +187,7 @@ function iconButton(name: IconName, attrs: string, extra = ''): string {
 /** Elements a click on the overlay acts on. */
 const CLICKABLE =
   '[data-act],[data-hot],[data-item],[data-help],[data-turn],[data-confirm],[data-choice],' +
-  '[data-title],[data-self],[data-skip]';
+  '[data-title],[data-self],[data-skip],[data-pause],[data-next],[data-depart]';
 const LIVE = 'role="status" aria-live="polite"';
 const BANK_CARD = '"Bank Rules: unlimited coins, ask us."';
 const REAL_CARD = '"Real rules: at most 3 new coins a page."';
@@ -463,7 +467,8 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
           (lit && !s.brewed
             ? button('Brew', `data-act="${act({ type: 'brew' })}"`, 'li-primary')
             : '') +
-          '<p class="li-dim">Pick an item, then click the machine to feed it.</p>';
+          (s.brewed ? '<p>Coffee brewed. Your cart is ready.</p>'
+            : '<p class="li-dim">Pick an item, then click the machine to feed it.</p>');
         break;
       }
       default:
@@ -478,20 +483,25 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
     const helpDisabled = (on: boolean): string => (on ? '' : 'disabled');
     const solo = button('S · I’ll do it myself', 'data-self="1"');
     const scene =
-      `<div class="li-top"><span class="li-clock">${esc(T.clock)} ` +
-      `<span class="li-clock-text">${esc(m.clock)}</span></span>` +
+      '<div class="li-top">' +
+      (m.departure ? button(m.departure, 'data-depart="1"', 'li-primary') :
+        `<span class="li-clock">${esc(T.clock)} ` +
+        `<span class="li-clock-text">${esc(m.clock)}</span></span>`) +
       `<span class="li-lamps">${lampsBar(m.room)}</span>` +
       `<span class="li-wallname">${m.wall.toUpperCase()} WALL</span></div>` +
       `<div class="li-stage" data-colour="${colour(m, m.wall) ? 1 : 0}" ` +
       `data-reveal="${m.reveal ? 1 : 0}" data-selected="${m.selected ? 1 : 0}" ` +
       `title="${esc(label)}">${wallSvg(m.wall, wallModel(m))}`;
     if (m.shot) {
-      const { speaker, text, sound } = m.shot;
+      const { speaker, text, sound, lesson } = m.shot;
       return scene +
         `<div class="li-guest" data-sound="${esc(sound)}">${sandwichMask(sound)}` +
         `<strong>SANDWICH</strong></div><i class="li-impact">${esc(sound)}</i></div>` +
-        `<div class="li-bottom li-guest-line"><div ${LIVE}>${bubble({ speaker, text })}</div>` +
-        `<div class="li-help">${solo}${button('Space · Skip', 'data-skip="1"')}</div></div>` +
+        `<div class="li-bottom li-guest-line"><div ${LIVE}>${bubble({ speaker, text })}` +
+        `<div class="li-caption">${esc(lesson)}</div></div><div class="li-help">` +
+        button(m.paused ? 'P · Resume' : 'P · Pause', 'data-pause="1"', 'li-primary') +
+        button('Enter · Next', 'data-next="1"') + solo +
+        button('Space · Skip to coffee', 'data-skip="1"') + '</div></div>' +
         '<div class="li-keys">Esc · Exit and keep progress</div>';
     }
     return (
@@ -506,8 +516,6 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       button('Clanker it', `data-help="clanker" ${helpDisabled(m.help.clanker)}`) +
       button('Back', 'data-help="back"') +
       '</div></div>' +
-      (m.arriving && !m.confirm && !m.panel
-        ? `<div class="li-knock">Knock knock… ${solo}</div>` : '') +
       '<div class="li-keys">A/D turn · click or Tab+E examine · 1-6 item · H hint · ' +
       'hold Space ' +
       `hotspots · Esc back · wall ${index + 1}/4</div>` +
@@ -558,17 +566,19 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
       `<div class="li-top"><span class="li-clock">FRIDAY 14:00 · DEMO DAY</span>` +
       `<span class="li-ticker">${show.ticker.map(esc).join(' · ')}</span>` +
       `<span class="li-zaptotal">Zaps: ${show.zaps}</span></div>` +
-      `<div class="li-stage" data-colour="1">${stageSvg(screen)}</div>` +
-      // On the result card the closing lines sit lower, so they leave its moral line readable.
-      `<div class="li-lines"${result ? ' data-result="1"' : ''} ${LIVE}>` +
-      `${show.said.map(bubble).join('')}</div>` +
+      (result
+        ? `<div class="li-stage" data-colour="1">${stageSvg('')}` +
+          `<div class="li-finale" ${LIVE}><section class="li-summary">${screen}</section>` +
+          `<div class="li-goodbye">${show.said.map(bubble).join('')}</div></div></div>`
+        : `<div class="li-stage" data-colour="1">${stageSvg(screen)}</div>` +
+          `<div class="li-lines" ${LIVE}>${show.said.map(bubble).join('')}</div>`) +
       `<div class="li-bottom li-choices">${show.choices
         .map((label, i) =>
           button(
             label.includes(' · ') ? label : `${i + 1} · ${label}`,
             `data-choice="${i}"`,
             // No highlighted pick where the buttons are a choice: it would give the answer away.
-            i === 0 && show.choices.length <= 2 ? 'li-primary' : '',
+            (result ? i === 1 : show.choices.length === 1) ? 'li-primary' : '',
           ),
         )
         .join('')}</div>`
@@ -584,8 +594,13 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
     let html = `<svg class="li-defs" aria-hidden="true">${svgDefs()}</svg>`;
     if (m.mode === 'title') {
       html +=
-        `<div class="li-title" data-title="1"><div class="li-title-card">${esc(T.title)}</div>` +
-        `<p>Click or press E</p></div>`;
+        `<div class="li-title" role="dialog" aria-label="Proof of Coffee">` +
+        `<div class="li-title-card">${esc(T.title)}</div>` +
+        '<div class="li-brief"><strong>Sandwich wants your mouse.</strong>' +
+        '<p>The bank locked the coffee cart. Let an agent light the three lamps, ' +
+        'or solve the room yourself. You can take back the mouse at any time.</p>' +
+        button('E · Watch Sandwich', 'data-title="1"', 'li-primary') +
+        button('S · Play it myself', 'data-self="1"') + '</div></div>';
     } else if (m.mode === 'show') html += showHtml(m);
     else html += roomHtml(m);
     root.dataset.mode = m.mode;
@@ -615,6 +630,9 @@ export function createLockinView(container: HTMLElement, handlers: LockinViewHan
     const d = el.dataset;
     if (d.self) handlers.onSelf();
     else if (d.skip) handlers.onSkip();
+    else if (d.pause) handlers.onPause();
+    else if (d.next) handlers.onNext();
+    else if (d.depart) handlers.onDepart();
     else if (last?.shot) return;
     else if (d.act) handlers.onAct(JSON.parse(d.act) as Action);
     else if (d.hot) handlers.onHot(d.hot as HotspotId);

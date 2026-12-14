@@ -15,6 +15,7 @@ export type HowtoId =
   | 'levada'
   | 'mesh'
   | 'pingpong'
+  | 'notices'
   | 'lockin'
   | 'decline'
   | 'catch'
@@ -63,6 +64,7 @@ export const HOWTO_IDS: readonly HowtoId[] = [
   'levada',
   'mesh',
   'pingpong',
+  'notices',
   'lockin',
   'bench',
   'decline',
@@ -118,34 +120,49 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
     icon: HOWTO_ICONS.pingpong,
     goal: 'First match: first to 3, win by 2. Mandatory, obviously.',
     steps: [
-      { keys: ['Space'], text: 'Serve. The first serve waits for you. Later, wait too long and you serve anyway.' },
+      { keys: ['Space'], text: 'The first serve waits for you. It hits the orange tape.' },
       {
         keys: ['A', 'D'],
-        text: 'Move under the ball (or use the mouse). Hit it with the paddle edge to angle it away from him.',
+        text: 'Move with keys or mouse. Line up your paddle and it hits automatically.',
       },
       // needs Pablo's release
       { keys: ['1', '2', '3'], text: 'Rematches go to 7. Pick how hard Pablo plays (chill, cohort, Demo Day).' },
     ],
-    idea: 'Catch the ball on the edge of your paddle to send it wide.',
+    idea: 'The tape kicks the ball sideways. Use the edge of your paddle to aim wide.',
     diagram: { you: 'you', pablo: 'Pablo' },
     controls: [
       { keys: ['A', 'D'], label: 'Move the paddle (arrow keys and mouse work too)' },
-      { keys: ['Space'], label: 'Serve, start, rematch' },
+      { keys: ['Space'], label: 'Serve or start. Retry a loss, continue a story win' },
       { keys: ['1', '2', '3'], label: 'Pick the difficulty in the lobby' },
       { keys: ['M'], label: 'Sound on or off' },
       { keys: ['Esc'], label: 'Leave the table' },
     ],
     wired: true,
   },
+  notices: {
+    title: 'Who changed the time?',
+    where: 'Wednesday · Cowork courtyard',
+    icon: HOWTO_ICONS.seal,
+    goal: 'Find the fake 06:00 summons before the cat wins by default.',
+    steps: [
+      { keys: ['Click'], text: 'Open Captain’s notices. Compare Monday with the new notices.' },
+      { keys: ['Click'], text: 'Check a seal. Did the captain sign these exact words?' },
+      { keys: ['Click'], text: 'Spot a different key or changed words. Go back to BrainOrb.' },
+    ],
+    idea: 'Anyone can copy a photo. Change the time and the signature check fails.',
+    diagram: { seal: '18:00', broken: '06:00' },
+    controls: [{ keys: ['Click'], label: 'Open the notices, compare names or check a seal' }],
+    wired: true,
+  },
   lockin: {
     title: 'Lock-in: Proof of Coffee',
     where: 'Friday · Cowork annex',
     icon: HOWTO_ICONS.lockin,
-    goal: 'Light three lamps. Brew one coffee. Get it to Demo Day.',
+    goal: 'Unlock the coffee cart. Three lamps check the payment, ledger and new coins.',
     steps: [
-      { keys: ['A', 'D'], text: 'Turn to another wall. Click anything that looks suspicious.' },
+      { keys: ['A', 'D'], text: 'Turn to the west wall. Click your fob, then your box.' },
       { keys: ['1–6'], text: 'Pick an item from your bag, then click where it goes, or click a second item to combine them.' },
-      { keys: ['H'], text: 'Stuck? Press H for a hint.' },
+      { keys: ['S'], text: 'Sandwich can play for you. Press S to take over, then H for a hint.' },
     ],
     idea: 'A lamp checks a fingerprint. Same text in, same print out: lamp on. One letter changed: a stranger, lamp off.',
     diagram: { a: 'Hello', b: 'Cello', lamp: 'lamps' },
@@ -154,7 +171,10 @@ export const HOWTO: Readonly<Record<HowtoId, HowtoEntry>> = {
       { keys: ['Click'], label: 'Look closer, use, press' },
       { keys: ['1–6'], label: 'Pick an item from the bag' },
       { keys: ['H'], label: 'A hint' },
-      { keys: ['Space'], label: 'Hold to light up everything you can click' },
+      { keys: ['S'], label: 'Take the mouse back from Sandwich' },
+      { keys: ['P'], label: 'Pause or resume the agent' },
+      { keys: ['Enter'], label: 'Next move during the agent’s turn' },
+      { keys: ['Space'], label: 'Skip the agent’s turn or hold to reveal objects' },
       { keys: ['Tab'], label: 'Move the focus; E or Enter presses it' },
       { keys: ['Up', 'Down'], label: 'Turn a dial' },
       { keys: ['Esc'], label: 'Back, and out to the courtyard' },

@@ -116,6 +116,18 @@ describe('the welcome match on the board', () => {
     games.dispose();
   });
 
+  it.each(['player', 'pablo'] as const)('continues a story win on Space (%s)', (winner) => {
+    const host = new EventTarget();
+    vi.stubGlobal('window', host);
+    const games = table(0);
+    games.update(0.1, AT_TABLE, true, false);
+    games.debug.finish(winner);
+    host.dispatchEvent(Object.assign(new Event('keydown'), { code: 'Space' }));
+    games.update(0.1, AT_TABLE, false, false);
+    expect(games.debug.state().phase).toBe(winner === 'player' ? 'closed' : 'serve');
+    games.dispose();
+  });
+
   it('keeps the handheld with Pablo when the player loses', () => {
     const games = table(0);
     games.update(0.1, AT_TABLE, true, false);

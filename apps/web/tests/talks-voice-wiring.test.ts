@@ -255,6 +255,21 @@ describe('the auto path of the voice', () => {
 });
 
 describe('the voice in a talk', () => {
+  it('holds a running clip in autoplay and stops immediately on Skip talk', () => {
+    const talks = open();
+    const buttons = fx.views.at(-1)!.handlers;
+    buttons.onAutoplay();
+    expect(shown()?.autoplay).toBe(true);
+    talks.update(20, { x: 0, z: 0 }, false, false);
+    expect(talks.debug.state().beat).toBe(0);
+    FakeAudio.made[0].onended?.();
+    talks.update(0.1, { x: 0, z: 0 }, false, false);
+    expect(talks.debug.state().beat).toBe(1);
+    buttons.onSkip();
+    expect(talks.active).toBe(false);
+    expect(talks.debug.state().voice.clip).toBeNull();
+  });
+
   it('plays the line on screen, stops it on the next line and loads the next voiced line', () => {
     const talks = open();
     expect(talks.debug.state().voice).toEqual({

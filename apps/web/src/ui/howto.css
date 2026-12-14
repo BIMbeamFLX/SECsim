@@ -33,6 +33,11 @@
   animation: howto-in 0.22s ease-out;
 }
 
+/* Keep the first-run instructions legible on a native 4K desktop. */
+@media (min-width: 2300px) and (min-height: 1250px) {
+  .howto-card.hud-panel { zoom: 1.55; }
+}
+
 .howto-head {
   display: flex;
   gap: 12px;
@@ -461,6 +466,7 @@
 @keyframes hd-ping {
   0% { transform: translate(110px, 92px); }
   12% { transform: translate(124px, 92px); }
+  33% { transform: translate(120px, 32px); }
   45% { transform: translate(162px, 18px); }
   100% { transform: translate(162px, 18px); }
 }

@@ -1119,6 +1119,7 @@ export async function createGame(
   const handAt = new Vector3(); // flat hook
   // flat hook: CATCH! at the door, the dinner table and the sleep card (src/flat).
   const flat = createFlat({
+    hasOfen: () => w1Flags.has('ofen'),
     dinnerPlaying: () => story.state().beat === 'dinner',
     goToBed: step => { story.complete(step); },
     cue: characterSounds.cue,
@@ -1185,7 +1186,10 @@ export async function createGame(
         onStart: (listener) => story.onStart(listener),
       },
       flags: w1Flags,
-      wallet: { pay: (what, sats) => wallet.pay(what, sats) },
+      wallet: {
+        pay: (what, sats) => wallet.pay(what, sats),
+        exchange: () => wallet.exchange(),
+      },
       taxi: { know: (nr) => taxi.know(nr) },
       player: () => {
         const at = subject();
@@ -1933,14 +1937,12 @@ export async function createGame(
       camera.lookAt(followed.x+forward.x, camera.position.y-Math.tan(rig.pitch), followed.z+forward.z);
       camera.updateMatrixWorld();
     }
-    let filmCut = false;
     if (cinematic?.camera) followCinematic(cinematic.camera);
     if (auto && integrated && cinematic?.camera && cinematic.render && post.enabled) {
       if (hasFilmPosition) {
         const distanceSq = camera.position.distanceToSquared(previousFilmPosition);
         const next = afterCinematicCut(autoState, distanceSq, autoConfig);
         if (next !== autoState) {
-          filmCut = true;
           autoState = next;
           applySceneScale();
         }
@@ -1964,7 +1966,10 @@ export async function createGame(
       if(cameraPhone) avatar.object.visible=false;
       post.render(dt);
       avatar.object.visible=showAvatar;
-      if (auto && post.enabled && !lateMaterials && !filmCut) adaptQuality(rawDt * 1000);
+      // Film uploads and decoded video are not samples of riding performance.
+      if (auto && !cinematic && post.enabled && !lateMaterials) {
+        adaptQuality(rawDt * 1000);
+      }
     }
     drawCalls = renderer.info.render.calls;
     triangles = renderer.info.render.triangles;

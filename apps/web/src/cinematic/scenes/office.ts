@@ -283,8 +283,11 @@ export function createOfficeSet(): OfficeSet {
     torsos.instanceMatrix.needsUpdate = true;
     heads.instanceMatrix.needsUpdate = true;
     hair.instanceMatrix.needsUpdate = true;
-    // The seated figures pop up with the busts in shot 3.
-    for (const w of workers) w.figure.object.position.y = w.y + headLift(shot, t, w.delay);
+    // Keep seated hips anchored. A glance towards the lift leads the rows behind them.
+    for (const w of workers) {
+      const turn = headLift(shot, t, w.delay);
+      w.figure.setHeadTurn(-1.35 * turn, 0.28 * turn);
+    }
   }
 
   /** Colleague indices nearest the player's seat, nearest first. */
@@ -385,7 +388,8 @@ export function createOfficeSet(): OfficeSet {
     props.press.visible = shot === 's05c';
     props.hands.visible = shot === 's05c';
     const pressX = PIZZA.x + 0.32 - 0.64 * cut.roller;
-    props.press.position.set(pressX, PIZZA.y, PIZZA.z + 0.05);
+    props.press.rotation.y = Math.PI / 2;
+    props.press.position.set(pressX + 0.05, PIZZA.y + 0.005, PIZZA.z);
     props.hands.position.set(pressX, PIZZA.y, PIZZA.z + 0.05);
     props.insert.visible = shot === 's05c';
     // Zine out of the printer and into the player's hand.

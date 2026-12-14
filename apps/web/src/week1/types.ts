@@ -6,7 +6,7 @@
 import type { Object3D, Scene } from 'three';
 import type { NpcSystem } from '../npc/system';
 import type { PhysicsWorld } from '../physics/world';
-import type { PayOutcome } from '../wallet/logic';
+import type { PayOutcome, SwapReceipt } from '../wallet/logic';
 import type { W1Flag, W1Flags } from './flags';
 
 /** A place and a look: where a cut lands, where the flat door is. */
@@ -43,8 +43,11 @@ export interface Week1Context {
     onStart(listener: (id: string) => void): () => void;
   };
   flags: W1Flags;
-  /** Sats only: nobody pays by card in the game. */
-  wallet: { pay(what: string, sats: number): PayOutcome };
+  /** Purchases use sats. Only a deliberate exchange draws on the simulated euro balance. */
+  wallet: {
+    pay(what: string, sats: number): PayOutcome;
+    exchange?(): SwapReceipt | null;
+  };
   taxi: { know(nr: number): void };
   player(): { x: number; z: number; riding: boolean };
   placePlayer(x: number, z: number, yaw: number): void;

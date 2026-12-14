@@ -61,6 +61,8 @@ export const PRICES = {
     source: 'W1-DEMO-SPEC row 15 (P4 proposal)',
     confidence: 'proposal',
   },
+  /** Optional Tuesday add-on for the flat's after-hours story, paid with the coffee. */
+  ofen: { value: 1000, unit: 'sats', source: 'Week 1 fictional market', confidence: 'proposal' },
   /** The B-word jar: one sat per slip (docs/GAME-DESIGN.md, section 8). */
   bWordJar: { value: 1, unit: 'sats', source: 'GAME-DESIGN 8, BUILT gag', confidence: 'proposal' },
 } as const satisfies Record<string, Price>;

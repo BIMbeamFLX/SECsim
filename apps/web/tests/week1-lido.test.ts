@@ -6,17 +6,21 @@ import { lineSeconds } from '../src/objectives/logic';
 import type { PhysicsWorld } from '../src/physics/world';
 import { type KickRental, provideKickRental } from '../src/vehicles/kick';
 import { HERD, HERD_FRONT_M } from '../src/walk/herd';
-import { CALL_STALE_M, LINE_GAP_S } from '../src/walk/lines';
+import { BELL_CAPTION_S, CALL_STALE_M, LINE_GAP_S } from '../src/walk/lines';
 import { RIDER_SLOTS } from '../src/walk/riders';
 import {
   CUT_AT_M,
+  PICKUP_M,
+  rentalLimit,
   routeHeading,
   routePoint,
   SLOW_ZONE,
   WALK_ROUTE_LENGTH_M,
   WALK_START,
 } from '../src/walk/route';
-import { BANTER_AT_M, RENTAL_ROW, TURN_CALLS, WALK_BANTER, WALK_CREW } from '../src/walk/walk.data';
+import {
+  BANTER_AT_M, KICK_SCOOTER, RENTAL_ROW, TURN_CALLS, WALK_BANTER, WALK_CREW,
+} from '../src/walk/walk.data';
 import { createW1Flags } from '../src/week1/flags';
 import {
   createLido,
@@ -349,18 +353,17 @@ describe("Monday's Walk", () => {
     expect(world.log.filter((entry) => entry === 'complete follow-rabbit')).toHaveLength(1);
     expect(world.said[0].line).toBe(`SHADRACH: ${TURN_CALLS[0].text}`);
     for (let i = 1; i < world.said.length; i += 1) {
-      const text = world.said[i - 1].line.replace(/^[A-Z]+: /, '');
-      expect(world.said[i].t - world.said[i - 1].t).toBeGreaterThan(
-        lineSeconds(text) + LINE_GAP_S - 0.05,
-      );
+      const text = world.said[i - 1].line.replace(/^[A-Z]*: /, '');
+      const duration = text === LIDO_UI.ring ? BELL_CAPTION_S : lineSeconds(text) + LINE_GAP_S;
+      expect(world.said[i].t - world.said[i - 1].t).toBeGreaterThan(duration - 0.05);
     }
     expect(world.said.every((entry) => !/^GIGI/.test(entry.line))).toBe(true);
     const calls = world.said.filter((entry) => entry.line.startsWith('SHADRACH: '));
     expect(calls.map((entry) => entry.line)).toEqual(
       expect.arrayContaining(TURN_CALLS.map((call) => `SHADRACH: ${call.text}`)),
     );
-    // In a straight line it is never farther than its 12 m lead along the route.
-    expect(leadMax).toBeLessThanOrEqual(12 + 1e-6);
+    // The lead is measured along the lane. Leave room for the lateral weave.
+    expect(leadMax).toBeLessThan(13);
     expect(leadMax).toBeGreaterThan(9);
     expect(CUT_AT_M).toBeLessThan(WALK_ROUTE_LENGTH_M);
     // Gate hairpin, ramp, crest, then the last sharp bend. Release each time.
@@ -401,7 +404,7 @@ describe("Monday's Walk", () => {
     const banter = routePoint(BANTER_AT_M[0] + 1);
     world.player.x = banter.x;
     world.player.z = banter.z;
-    world.run(6);
+    world.run(4);
     const call = routePoint(TURN_CALLS[1].atM + 1);
     world.player.x = call.x;
     world.player.z = call.z;
@@ -457,6 +460,36 @@ describe("Monday's Walk", () => {
     expect(WALK_CREW.map(({ id }) => world.npcs.at(id))).toEqual(before);
   });
 
+  it('starts just before the tourists and rides through to the tunnel without stopping', () => {
+    const { physics, herd } = fakePhysics();
+    const world = made(walkPart(undefined, physics));
+    const at = OBJECTIVES.find((step) => step.id === 'rent-kick')?.startAt;
+    if (!at) throw new Error('missing pickup');
+    Object.assign(world.player, { x: at.x, z: at.z });
+    world.start('rent-kick');
+    expect(world.part.prompt()).toBe(LIDO_UI.unlock);
+    world.run(0.1, true);
+    expect(rental.rides[0].heading).toBeCloseTo(routeHeading(PICKUP_M), 4);
+    world.start('follow-rabbit');
+    const dt = 1 / 30;
+    let elapsed = 0;
+    let alongM = PICKUP_M;
+    while (alongM < CUT_AT_M + 1) {
+      Object.assign(world.player, routePoint(alongM));
+      world.run(dt);
+      if (alongM >= HERD_FRONT_M - 8) expect(herd().size).toBe(0);
+      alongM += dt * (rentalLimit(alongM) ?? KICK_SCOOTER.topSpeedMps);
+      elapsed += dt;
+    }
+    expect(elapsed).toBeLessThan(55);
+    expect(world.log).toContain('complete follow-rabbit');
+    expect(world.said.map((entry) => entry.line)).toContain(`: ${LIDO_UI.ring}`);
+    const guide = world.said.find(({ line }) => line.startsWith('TOURIST:'));
+    expect(guide?.t).toBeLessThan(4);
+    expect(world.said.some(({ line }) => line.includes('ramp'))).toBe(false);
+    expect(world.said.some(({ line }) => line.includes('Sardine tin'))).toBe(true);
+  });
+
   it('blocks at the cruise herd until the bell rings: a box, the crowd held off', () => {
     const { physics, standing, herd } = fakePhysics();
     const world = made(walkPart(undefined, physics));
@@ -466,8 +499,8 @@ describe("Monday's Walk", () => {
     world.run(0.1, true);
     world.start('follow-rabbit');
     const dt = 1 / 30;
-    const rideTo = (fromM: number, toM: number) => {
-      for (let alongM = fromM; alongM < toM; alongM += 10 * dt) {
+    const rideTo = (fromM: number, toM: number, speed = 10) => {
+      for (let alongM = fromM; alongM < toM; alongM += speed * dt) {
         const at = routePoint(alongM);
         world.player.x = at.x;
         world.player.z = at.z;
@@ -477,7 +510,8 @@ describe("Monday's Walk", () => {
     rideTo(0, HERD.spawnM - 1);
     expect(herd().size).toBe(0);
     expect(world.part.prompt()).toBeNull();
-    rideTo(HERD.spawnM - 1, HERD_FRONT_M - 1);
+    // Approach slowly to ring manually.
+    rideTo(HERD.spawnM - 1, HERD_FRONT_M - 1, 3);
     // One box, 6 x 2 x 2 m, out of the camera's rays; the crowd keeps 60 m off.
     expect(herd().size).toBe(1);
     const [box] = herd();

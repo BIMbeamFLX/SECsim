@@ -4,12 +4,11 @@
  * - `to-lido`: Gigi waits by the cowork door. E at him is the director's; its beat `lido` lets
  *   the white rabbit hop out beside him and look back ("rabbit-door"), then cuts to the Lido at
  *   half four ("lido-cut").
- * - `rent-kick`: the rental row at the gate, the crew beside it, the rabbit waiting down the
- *   ramp. E unlocks a kick for 500 sats (an empty wallet is trusted), mounts the player and ends
- *   the step; a reload finds the kick paid (flag `kick`) and nobody pays twice.
+ * - `rent-kick`: the crew waits at the promenade pickup. E rents a kick for 500 sats and
+ *   mounts the player. A reload finds the kick paid (flag `kick`) so nobody pays twice.
  * - From the moment the kick rolls, the rabbit leads 12 m ahead along the measured route, and
  *   the crew takes the row's other kicks and rides along (walk/riders.ts, the NPC system's ride).
- *   The ride's lines (walk/walk.ts) count from the gate; they show one at a time once the kick
+ *   The ride's lines (walk/walk.ts) count from the pickup; they show one at a time once the kick
  *   beat is over, in `follow-rabbit`, which ends at 981 m, where the beat `camara` cuts to the
  *   barbecue (P3a's "camara-cut").
  * - The cut to the barbecue shows the rabbit hole, a still inside the tunnel (world/walk/still.ts).
@@ -19,8 +18,7 @@
  *
  * - At 450 m the cruise herd blocks the Passeio (walk/herd.ts): a temporary box through the
  *   physics world, the ambient crowd held off, progress capped at its front. E rings the bell
- *   within 8 m; after 8 s there it opens by itself. The rabbit weaves through, the riders wait
- *   2 m behind its front.
+ *   within 8 m. At riding speed the bell rings automatically before the rabbit reaches them.
  * The riders and the kick-off: the kick-off's staging lets go of the cohort when `to-lido`
  * starts, and the riders mount only at the rental. A jump back to `hear-kickoff` runs the
  * kick-off's staging first: its sit and moveTo take the riders off their kicks, so the Walk's
@@ -56,9 +54,11 @@ import {
 } from '../../walk/rabbit';
 import { RIDER_SLOTS, type RidersState, stepRiders } from '../../walk/riders';
 import { counterDistanceM } from '../../walk/rental';
-import { makeWalkRoute, rentalLimit, routeHeading, WALK_START, type WalkRoute } from '../../walk/route';
+import {
+  makeWalkRoute, PICKUP, PICKUP_M, rentalLimit, routeHeading, WALK_START, type WalkRoute,
+} from '../../walk/route';
 import { createWalk, finishTunnel, stepWalk, type WalkState } from '../../walk/walk';
-import { BELL, RENTAL_ROW } from '../../walk/walk.data';
+import { BELL, KICK_SCOOTER, RENTAL_ROW } from '../../walk/walk.data';
 import { PRICES } from '../../wallet/prices.data';
 import { setCrowdHold } from '../../world/layers/crowd';
 import { createHerdView } from '../../world/walk/herd';
@@ -187,18 +187,18 @@ export function createLido(
   let unblock: (() => void) | null = null;
   let crowdHeld = false;
   /** The player's last distance along the route, metres. */
-  let fixM = 0;
+  let fixM = PICKUP_M;
   let crew = new Map<string, CrewHold>();
   /** True while the rental kick this part put out stands in the world. */
   let rented = false;
-  /** A jump straight into the ride: mount once the director has put the player at the gate. */
+  /** A jump straight into the ride: mount once the director has put the player at the pickup. */
   let mountDue = false;
 
   const objective = (): string | null => ctx.story.objective();
   const nearRow = (): boolean => {
     const at = ctx.player();
     // Contactless pickup on the open promenade, including the old landing point.
-    // The player need not enter the narrow passage between the two buildings.
+    if (Math.hypot(at.x - PICKUP.x, at.z - PICKUP.z) <= 8) return true;
     if (Math.hypot(at.x - WALK_START.x, at.z - WALK_START.z) <= 8) return true;
     return Math.min(row.nearestM(at.x, at.z), counterDistanceM(at.x, at.z)) <= RENTAL_ROW.reachM;
   };
@@ -222,20 +222,20 @@ export function createLido(
 
   /**
    * The ride starts where the player is now: the rabbit leads, the ride's lines count from the
-   * gate, and the crew takes the row's other kicks and rides along.
+   * pickup, and the crew takes the row's other kicks and rides along.
    */
   function lead(): void {
     const at = ctx.player();
     fixM = locateWalk(at.x, at.z, fixM).alongM;
-    rabbit ??= createRabbit({ playerM: fixM });
+    rabbit = createRabbit({ playerM: fixM });
     phase = 'ride';
-    walk = createWalk(0);
+    walk = createWalk(fixM);
     clearLines(lines);
     herd ??= createHerd();
     herdView.preload();
     still.preload();
     if (riders) return;
-    // A jump into the ride had no staging at the gate: hold the riders where they are.
+    // A jump into the ride had no staging at the pickup: hold the riders where they are.
     holdAsIs(ctx.npcs, RIDER_SLOTS.map((slot) => slot.id), crew);
     for (const npc of ctx.npcs.list()) {
       if (crew.has(npc.id) && npc.visible) row.take(npc.x, npc.z);
@@ -312,9 +312,9 @@ export function createLido(
     row.reset();
     releaseCrew(ctx.npcs, crew);
     crew = stageCrew(ctx.npcs);
-    rabbit = createRabbit({ playerM: 0 });
+    fixM = PICKUP_M;
+    rabbit = createRabbit({ playerM: fixM });
     walk = null;
-    fixM = 0;
     mountDue = false;
     clearLines(lines);
     phase = 'rental';
@@ -323,7 +323,7 @@ export function createLido(
 
   /** `follow-rabbit`: the ride's lines show; a jump mounts the player first. */
   function toRide(): void {
-    // A jump: the director puts the player at the gate, so mount on the next frame.
+    // A jump: the director puts the player at the pickup, so mount on the next frame.
     if (phase !== 'ride') mountDue = true;
   }
 
@@ -418,18 +418,23 @@ export function createLido(
       view.show(sitting, rabbitY);
       return;
     }
-    let playerM = phase === 'door' ? DOOR_RUN_M : 0;
+    let playerM = phase === 'door' ? DOOR_RUN_M : PICKUP_M;
     let astray = false;
     /** A blocking herd's front holds progress; a parted herd lets the rabbit weave. */
     let capM: number | undefined;
     let weave: HerdOutput['span'] = null;
     if (phase === 'ride') {
       const fix = locateWalk(at.x, at.z, fixM);
+      // A route snap or restored position is not a moving scooter.
+      const advance = fix.alongM - fixM;
+      const speed = dt > 0 && advance <= dt * (KICK_SCOOTER.topSpeedMps + 2) ? advance / dt : 0;
       fixM = fix.alongM;
       playerM = fix.alongM;
       if (rented) kickRental()?.limit(rentalLimit(fix.alongM));
       if (herd) {
-        herdOut = stepHerd(herd, dt, { playerM, offsetM: fix.offsetM, bell: bellDue });
+        herdOut = stepHerd(herd, dt, {
+          playerM, offsetM: fix.offsetM, bell: bellDue, speedMps: speed,
+        });
         bellDue = false;
         onHerd(herdOut);
         herdView.show(herdOut.figures, dt, at);
