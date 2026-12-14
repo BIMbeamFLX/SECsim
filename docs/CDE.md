@@ -5,7 +5,8 @@ Everyone submits reviewed changes through a GitHub pull request.
 
 ## Open the editor
 
-Complete [Getting started](DEVELOPMENT.md#getting-started), then run this from the repository root on your working branch.
+On Linux, run `./dev.sh cde` from the repository root on your working branch. On any
+platform with the [dependencies installed](DEVELOPMENT.md#getting-started), you can also run
 
 ```sh
 corepack pnpm cde

@@ -11,6 +11,7 @@ import {
 } from './scripts/cde';
 import { draftBackup } from './scripts/cde-backup';
 import { rapierWasmFile } from './scripts/rapier-wasm';
+import { localWorld } from './scripts/local-world';
 
 /** Marker of every CDE endpoint in a URL path. */
 const API = '/__cde/';
@@ -155,7 +156,7 @@ function cdePlugin(): Plugin {
 export default defineConfig({
   base: './',
   publicDir: process.env.CDE_PUBLIC ?? 'public',
-  plugins: [rapierWasmFile(), cdePlugin()],
+  plugins: [rapierWasmFile(), localWorld(), cdePlugin()],
   server: {
     // Only the editor's own origin can use the CDE. Route preflights to the method guard.
     cors: false,

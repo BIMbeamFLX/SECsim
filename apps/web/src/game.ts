@@ -51,7 +51,7 @@ import { GUARD, ITEMS, OBJECTIVES, STORY } from './objectives/data'; // flow hoo
 import { doorOffset, easeYaw, holdsAtFlat, viewYawAwayFrom } from './objectives/logic';
 import { createPhysicsWorld, initRapier } from './physics/world';
 import { type AvatarInfo, createBuilderAvatar } from './player/avatar';
-import { showHudWarning } from './player/avatar/warning';
+import { modelWarnings, showHudWarning } from './player/avatar/warning';
 import {
   createCameraRig,
   isValidPhotoPose,
@@ -587,7 +587,8 @@ export async function createGame(
   if (streetDetails) scene.add(streetDetails.root);
   const lifts = forts ? createFortLifts(physics, player, (x, z) => heightAt(grid, x, z)) : null;
   if (forts && lifts) { scene.add(forts.scene, lifts.root); }
-  const warn = (message: string): void => showHudWarning(hudContainer, message);
+  const fixture = new URLSearchParams(window.location.search).get('world') === 'fixture';
+  const warn = modelWarnings(fixture, (message) => showHudWarning(hudContainer, message));
   const theme = options.theme ?? null;
   const avatar = createBuilderAvatar(assetBase, warn);
   scene.add(avatar.object);

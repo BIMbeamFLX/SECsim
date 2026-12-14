@@ -37,17 +37,30 @@ remains private while clearance for the Sovereign Engineering name is pending.
 
 ## Run the test world
 
-Use Node.js 24 with Corepack. Run these commands from the repository root.
+**Linux quick start** uses Git, Node.js 24 and Corepack or pnpm 9.12.0.
+The first run installs the dependencies from the lockfile. Python is optional for playing.
+
+```sh
+git clone https://github.com/BIMbeamFLX/SECsim.git
+cd SECsim
+./dev.sh
+```
+
+Open the local address Vite prints, usually [127.0.0.1:5183](http://127.0.0.1:5183/).
+A fresh checkout opens the bundled test world with local audio and skips the opening.
+Walk with **WASD**, drag to look around and press **Esc** for the phone. Press **Ctrl+C**
+in the terminal to stop. Run `./dev.sh cde` for the [story editor](#common-data-environment-cde).
+Keep editor exports on your computer. GitHub issues are public. Share reviewed changes by PR.
+
+On Windows or Linux you can also start Vite directly from the repository root.
 
 ```sh
 corepack pnpm install --frozen-lockfile
 corepack pnpm --filter @secsim/web dev
 ```
 
-Open the address Vite prints and append `?world=fixture&theme=local&intro=0`.
-The default is `http://localhost:5183/?world=fixture&theme=local&intro=0`.
-The query selects the bundled test world, uses local audio and skips the opening.
-You can check movement, the camera and the phone here. Week 1 locations need the full island.
+With the full island installed, [open the test world explicitly](http://127.0.0.1:5183/?world=fixture&theme=local&intro=0)
+to check movement without starting the story. Week 1 locations need the full island.
 
 Run two quick tests in a second terminal.
 
@@ -76,7 +89,7 @@ browser profile, host and port.
 
 ### Linux
 
-Open a terminal in the extracted folder and run
+Run `sh Play-W1.sh` from the extracted folder. For older builds without that script, run
 
 ```sh
 node serve-private.mjs dist 5378 127.0.0.1 --local-play
