@@ -1,0 +1,36 @@
+.pad-notice {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 60;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 12px 14px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius);
+  background: var(--ui-panel);
+  color: var(--ui-text);
+  font: 13px/1.35 Inter, system-ui, sans-serif;
+  pointer-events: none;
+}
+
+.pad-notice strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--ui-orange);
+  font-family: 'Chakra Petch', Inter, system-ui, sans-serif;
+}
+
+.pad-notice dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.pad-notice dt {
+  color: var(--ui-dim);
+}
+
+.pad-notice dd {
+  margin: 0;
+}
